@@ -76,6 +76,10 @@ work. The former `https://kg-hub.berkeleybop.io/kg-microbe/...` dated and
 `current` URLs are no longer served (they return 404); GitHub releases are the
 supported distribution channel.
 
+Preserved January 2026 graphs need the [legacy TSV reading convention](docs/LEGACY_TSV_READING.md)
+for embedded Rhea carriage returns. Keep original artifact hashes separate from
+any cleaned derivative. Current canonical validation rejects these legacy defects.
+
 ## Release
  ### Requirements
  In order to be able to make KG releases on this repository, you'll need:

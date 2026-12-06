@@ -1,0 +1,27 @@
+{
+  "profile": "kg-microbe-reviewed-culturemech-ingredient-identifiers/v1",
+  "owner_transitions": {
+    "path": ".temp/scoped-cm-transition-740-4662-v1/owner-transitions.json",
+    "sha256": "921909d57c79210692c61a177816290d61d60c63ef9a56f2f257f63f8c09b455"
+  },
+  "reviewed_positions": [
+    {
+      "source_position": 740,
+      "source_id": "MIMCMREFv1:08b80e723e284e4d256343d4357d170943d2a6ffdf2301636b4137bab973ac2f",
+      "target_sha256": "312a6855cb41a2d05f06e9cec187c824f416146cb71d70e67e26f9aa303d4cae",
+      "disposition": "SUPPORTED",
+      "occurrences": 1,
+      "primary_sha256": "f3b4e3f2c7c3c17fd2f8de188a9c5235b70b8f6737d64e77d2b2634450c75b4a",
+      "skeptic_sha256": "6a98698c21d403555c8b45058ac2087b7081f715eedf9d56866becf8c4edd6c7"
+    },
+    {
+      "source_position": 4662,
+      "source_id": "MIMCMREFv1:03f8f21be8dddd4268056ceadad05912fe05364074bb63fb22eaf3031a3c227f",
+      "target_sha256": "ba19299639c7101cdbb2d3d867ef1585776422c8465e36f91f57326deb7caeb6",
+      "disposition": "SUPPORTED",
+      "occurrences": 564,
+      "primary_sha256": "592a8dd44cb2c71e479cc32e4f856d8046e7ecbbe031cf81bd198438b2c329f1",
+      "skeptic_sha256": "f47c70356f90c4eb87555292494e4d480d6367d3efa08a2c3cb6eb9cd405e8a7"
+    }
+  ]
+}

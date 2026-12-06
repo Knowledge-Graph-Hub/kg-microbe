@@ -9,7 +9,7 @@ import tarfile
 
 import pytest
 
-from kg_microbe.merge_utils.external_node_closure import resolve_external_references
+from kg_microbe.merge_utils.external_node_closure import _AssertedSubclassAdapter, resolve_external_references
 from kg_microbe.transform_utils.metatraits_gtdb.metatraits_gtdb import MetaTraitsGTDBTransform
 from kg_microbe.utils.external_identifiers import load_assembly_aliases, load_taxid_merges
 
@@ -333,6 +333,35 @@ def test_chebi_uses_asserted_ancestry_of_canonical_replacements(tmp_path):
     assert actual["CHEBI:33839"] == actual["CHEBI:4"] == "biolink:MacromolecularComplex"
     assert actual["CHEBI:5"] == "biolink:ChemicalEntity"
     assert "CHEBI:1" not in actual
+
+
+def test_asserted_parent_cache_preserves_cycles_and_shared_ancestors():
+    """A reached seed counts as its own ancestor only when the authority contains a cycle."""
+    subclass = "rdfs:subClassOf"
+    with sqlite3.connect(":memory:") as connection:
+        connection.execute("CREATE TABLE statements(subject,predicate,object)")
+        connection.executemany(
+            "INSERT INTO statements VALUES(?,?,?)",
+            [
+                ("CHEBI:1", subclass, "_:x"),
+                ("CHEBI:1", subclass, "CHEBI:2"),
+                ("_:x", subclass, "CHEBI:2"),
+                ("CHEBI:2", subclass, "CHEBI:1"),
+                ("CHEBI:3", subclass, "_:x"),
+                ("CHEBI:3", subclass, None),
+                ("CHEBI:3", "RO:0000087", "CHEBI:4"),
+            ],
+        )
+        queries = []
+        connection.set_trace_callback(queries.append)
+        traversal = _AssertedSubclassAdapter(connection)
+        assert traversal.ancestors("CHEBI:1", [subclass]) == {"CHEBI:1", "CHEBI:2", "_:x"}
+        assert len(queries) == 3
+        assert traversal.ancestors("CHEBI:3", [subclass]) == {"CHEBI:1", "CHEBI:2", "_:x"}
+        assert len(queries) == 4
+        assert traversal.ancestors("CHEBI:4", [subclass]) == set()
+        with pytest.raises(ValueError, match="asserted subclass ancestry"):
+            traversal.ancestors("CHEBI:1", ["RO:0000087"])
 
 
 def test_micro_does_not_prefix_default_to_procedure(tmp_path):

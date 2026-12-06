@@ -65,11 +65,11 @@ class StableMIMBuild:
             "external_manifest_sha256": spec["external_manifest_sha256"],
         }
 
-    def verify_rows(self, directory, prefix=""):
+    def verify_rows(self, directory):
         """Require complete native assertions and stable identifiers after finalization or serialization."""
         rows = []
         for name, is_node in (("nodes.tsv", True), ("edges.tsv", False)):
-            path = Path(directory) / (prefix + name)
+            path = Path(directory) / name
             with path.open(encoding="utf-8", newline="") as stream:
                 rows.append(list(canonical_tsv_rows(stream, path=path, is_node=is_node)))
         self.candidate.verify_graph_rows(*rows)
@@ -125,6 +125,7 @@ class StableMIMCandidateTransform(Transform):
         raw = Path(input_dir or "data/raw").absolute()
         _require(
             chosen.resolve() == chosen
+            and (chosen / SOURCE).resolve() == chosen / SOURCE
             and raw.resolve() == raw
             and raw.name == "raw"
             and chosen == raw.parent / "transformed"
@@ -151,6 +152,7 @@ class StableMIMCandidateTransform(Transform):
                 "Private stable MIM workspace overlaps a selected checkout",
             )
         super().__init__(SOURCE, input_dir, chosen)
+        self.private_directory = self.output_dir.resolve()
         self.selector_sha256 = hashlib.sha256(checks.files[raw / SOURCE / "selection.json"][0]).hexdigest()
         self.build = None
         self.producer_native_inputs = None
@@ -188,6 +190,7 @@ class StableMIMCandidateTransform(Transform):
 
     def verify_native_inputs(self, *, byte_verified=False, output_dir=None):
         """Recheck original selected directories, revisions and finalized graph rows."""
+        _require(self.output_dir.resolve() == self.private_directory, "Private stable MIM source directory changed")
         if self.build is None:
             snapshot = self.consumed_input_snapshots[SELECTION]
             _require(snapshot["sha256"] == self.selector_sha256, "Recorded stable MIM selection differs")
@@ -200,7 +203,13 @@ class StableMIMCandidateTransform(Transform):
     @staticmethod
     def verify_recorded_native_inputs(report, report_path, *, admission):
         """Reconstruct native approval, source-byte closure and finalized graph during strict merge admission."""
-        expected = Path(report["raw_input_directory"]) / SOURCE / "selection.json"
+        raw = Path(report["raw_input_directory"])
+        directory = raw.parent / "transformed" / SOURCE
+        _require(
+            raw.name == "raw" and admission.bind_path(directory) == directory == report_path.parent,
+            "Finalized stable MIM source is outside its selected private workspace",
+        )
+        expected = raw / SOURCE / "selection.json"
         snapshot = report["consumed_inputs"][SELECTION]
         _require(Path(snapshot["path"]) == expected, "Wrong stable MIM input selection")
         build = StableMIMBuild(expected, snapshot["sha256"])

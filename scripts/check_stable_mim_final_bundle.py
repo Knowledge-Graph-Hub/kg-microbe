@@ -20,6 +20,7 @@ from pathlib import Path
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, read_json
 from kg_microbe.utils.stable_source_candidate import StableSourceCandidate, _git, _head, _require, _Snapshots
 from kg_microbe.utils.stable_source_candidate import bind_external_release as _external_release
+from scripts.mim_reviewed_release import PRODUCT_FILES as PRODUCT_FILES
 
 
 def _write(path, value):

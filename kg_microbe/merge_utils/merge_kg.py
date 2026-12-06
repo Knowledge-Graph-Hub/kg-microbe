@@ -1,5 +1,6 @@
 """Merging module."""
 
+import csv
 import os
 import shutil
 import tarfile
@@ -7,6 +8,7 @@ import tempfile
 import time
 from contextlib import contextmanager
 from copy import deepcopy
+from functools import partial
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -19,7 +21,8 @@ from kg_microbe.merge_utils.artifact_manifest import (
     write_graph_archive,
     write_loose_manifest,
 )
-from kg_microbe.merge_utils.invariants import check_merged_invariants, unmerged_declaration_files
+from kg_microbe.merge_utils.invariants import check_merged_invariants as check_graph_invariants
+from kg_microbe.merge_utils.invariants import unmerged_declaration_files
 from kg_microbe.merge_utils.merge_contract import validate_merge_semantics
 from kg_microbe.merge_utils.progress import merge_phase
 from kg_microbe.merge_utils.source_qualifications import (
@@ -31,6 +34,9 @@ from kg_microbe.merge_utils.stats_provenance import STATS_OPERATION, annotate_gr
 from kg_microbe.utils.atomic_io import atomic_write
 from kg_microbe.utils.graph_schema import validate_canonical_tsv
 from kg_microbe.utils.source_finalization import verify_finalized_source_files, write_merge_validation_report
+
+# The serializer writes literal canonical TSV. The direct historical invariant reader accepts quoted TSV.
+check_merged_invariants = partial(check_graph_invariants, edge_quoting=csv.QUOTE_NONE)
 
 
 def merge(*args, **kwargs):

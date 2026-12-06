@@ -180,6 +180,17 @@ def test_private_stable_mim_strict_build(combined_selection, tmp_path, local_sou
     assert receipt["native_selection_sha256"] == sha(fixture["native_path"])
     assert manifest["provenance"]["source_finalization"] == {"required": True, "diagnostic_opt_out": False}
     original = sha(graph)
+    copied = tmp_path / "copied" / "transformed" / "stable_mim_candidate"
+    shutil.copytree(private / "transformed/stable_mim_candidate", copied)
+    copied_config = yaml.safe_load(config.read_text())
+    copied_config["merged_graph"]["source"]["stable_mim_candidate"]["input"]["filename"] = [
+        str(copied / name) for name in ("nodes.tsv", "edges.tsv")
+    ]
+    copy_path = private / "copied-source.yaml"
+    copy_path.write_text(yaml.safe_dump(copied_config))
+    result = runner.invoke(main, ["merge", "-y", str(copy_path)])
+    assert result.exit_code != 0 and "outside its selected private workspace" in str(result.exception)
+    assert sha(graph) == original
     mixed = yaml.safe_load(config.read_text())
     mixed["merged_graph"]["source"]["legacy_mediadive"] = mixed["merged_graph"]["source"]["stable_mim_candidate"]
     mixed_config = private / "mixed.yaml"

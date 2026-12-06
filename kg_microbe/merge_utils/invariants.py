@@ -30,7 +30,7 @@ from kg_microbe.transform_utils.constants import (
     SUBJECT_COLUMN,
 )
 from kg_microbe.utils.atomic_io import atomic_write
-from kg_microbe.utils.tsv_io import tsv_writer
+from kg_microbe.utils.tsv_io import tsv_rows, tsv_writer
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +42,8 @@ STRAIN_PARENT_REPORT_HEADER = ["strain_id", "parent_count", "parents", "knowledg
 
 def find_multi_parent_strains(
     edges_file: Path,
+    *,
+    quoting=csv.QUOTE_MINIMAL,
 ) -> Dict[str, Tuple[Set[str], Set[str]]]:
     """
     Return strain nodes carrying more than one NCBITaxon parent in the merged graph.
@@ -56,7 +58,7 @@ def find_multi_parent_strains(
     parents: Dict[str, Set[str]] = defaultdict(set)
     sources: Dict[str, Set[str]] = defaultdict(set)
     with edges_file.open(encoding="utf-8", errors="replace", newline="") as handle:
-        reader = csv.reader(handle, delimiter="\t")
+        reader = tsv_rows(handle, quoting=quoting)
         try:
             header = next(reader)
         except StopIteration:
@@ -112,6 +114,8 @@ def check_merged_invariants(
     nodes_file: Optional[Path] = None,
     native_declarations=None,
     unmerged_declarations: Iterable[Path] = (),
+    *,
+    edge_quoting=csv.QUOTE_MINIMAL,
 ) -> int:
     """
     Run the merged-graph invariants and write their report.
@@ -134,7 +138,7 @@ def check_merged_invariants(
         with it in the detail report (#1556).
     :return: Number of violating strain nodes.
     """
-    violations = find_multi_parent_strains(edges_file)
+    violations = find_multi_parent_strains(edges_file, quoting=edge_quoting)
     destination = Path(output_dir or edges_file.parent) / STRAIN_PARENT_REPORT
     with atomic_write(destination, newline="") as handle:
         writer = tsv_writer(handle)
@@ -160,7 +164,7 @@ def check_merged_invariants(
         with atomic_write(detail_destination, encoding="utf-8", newline="") as handle:
             writer = tsv_writer(handle)
             writer.writerow(STUB_NODE_DETAILS_HEADER)
-            writer.writerows(stub_incident_rows(edges_file, stubs, declared_outside))
+            writer.writerows(stub_incident_rows(edges_file, stubs, declared_outside, quoting=edge_quoting))
         if declared_outside:
             by_file: Dict[str, int] = defaultdict(int)
             for names in declared_outside.values():
@@ -426,7 +430,11 @@ def stubs_declared_in(stubs: Dict[str, List[str]], node_files: Iterable[Path]) -
 
 
 def stub_incident_rows(
-    edges_file: Path, stubs: Dict[str, List[str]], declared_outside: Optional[Dict[str, List[str]]] = None
+    edges_file: Path,
+    stubs: Dict[str, List[str]],
+    declared_outside: Optional[Dict[str, List[str]]] = None,
+    *,
+    quoting=csv.QUOTE_MINIMAL,
 ) -> List[List]:
     """
     Attribute every anonymous node to its incident assertions, not just prefix samples.
@@ -442,7 +450,7 @@ def stub_incident_rows(
     sources: Dict[str, Set[str]] = defaultdict(set)
     if counts:
         with edges_file.open(encoding="utf-8", newline="") as handle:
-            reader = csv.reader(handle, delimiter="\t")
+            reader = tsv_rows(handle, quoting=quoting)
             header = next(reader, [])
             required = [SUBJECT_COLUMN, OBJECT_COLUMN, PREDICATE_COLUMN, PRIMARY_KNOWLEDGE_SOURCE_COLUMN]
             missing = [column for column in required if column not in header]

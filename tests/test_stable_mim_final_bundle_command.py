@@ -148,6 +148,20 @@ def test_persisted_candidate_remains_guarded(tmp_path, kind):
         snapshots.verify()
 
 
+def test_private_transform_refuses_aliased_source_directory(tmp_path):
+    """Reject a redirected source before constructing a producer or touching its existing files."""
+    from kg_microbe.transform_utils.stable_mim_candidate.stable_mim_candidate import StableMIMCandidateTransform
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    transformed = tmp_path / "transformed"
+    transformed.mkdir()
+    (transformed / "stable_mim_candidate").symlink_to(raw, target_is_directory=True)
+    with pytest.raises(ValueError, match="private raw and transformed"):
+        StableMIMCandidateTransform(raw, transformed)
+    assert not list(raw.iterdir())
+
+
 def test_oversized_source_information_roundtrips_losslessly(tmp_path):
     """Large native occurrence payloads survive validation and archive readback verbatim."""
     import csv

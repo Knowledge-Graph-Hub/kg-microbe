@@ -1,0 +1,8 @@
+{
+  "profile": "kg-microbe-reviewed-culturemech-ingredient-identifiers/v1",
+  "owner_transitions": {
+    "path": ".temp/scoped-cm-transition-740-4662-v1/owner-transitions.json",
+    "sha256": "921909d57c79210692c61a177816290d61d60c63ef9a56f2f257f63f8c09b455"
+  },
+  "reviewed_positions": []
+}

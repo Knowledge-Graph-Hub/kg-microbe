@@ -53,18 +53,14 @@ def _rows(raw):
         yield row
 
 
-class _IntegrationGuard:
-    """Keep diagnostic inputs and the selected upstream KG checkout live."""
+class NativeIntegrationInputs:
+    """Read complete, byte-pinned historical evidence from a validated native manifest."""
 
-    def __init__(self, candidate, selection_path, selection_sha256):
-        """Capture the independently selected contract without altering persistence."""
+    def __init__(self, root, inputs):
+        """Retain the actual selected root and pinned native inventory."""
         self.snapshots = _Snapshots()
-        self.root = candidate.root
-        self.inputs = candidate.payload()["provenance"]["source_manifest"]["inputs"]
-        self.selection = read_json(self.snapshots.add(Path(selection_path).absolute(), selection_sha256))
-        self.kg_root = None
-        self.kg_revision = None
-        self.kg_identity = None
+        self.root = root
+        self.inputs = inputs
 
     def read(self, declaration):
         """Require actual bytes to be selected by the admitted native manifest."""
@@ -84,13 +80,29 @@ class _IntegrationGuard:
         return raw
 
     def verify(self):
+        """Recheck every historical evidence file after evaluation."""
+        self.snapshots.verify()
+
+
+class _IntegrationGuard(NativeIntegrationInputs):
+    """Keep diagnostic inputs and the selected upstream KG checkout live."""
+
+    def __init__(self, candidate, selection_path, selection_sha256):
+        """Capture the independently selected contract without altering persistence."""
+        super().__init__(candidate.root, candidate.payload()["provenance"]["source_manifest"]["inputs"])
+        self.selection = read_json(self.snapshots.add(Path(selection_path).absolute(), selection_sha256))
+        self.kg_root = None
+        self.kg_revision = None
+        self.kg_identity = None
+
+    def verify(self):
         """Reject late file replacement or a moved selected KG revision."""
         if self.kg_root is not None:
             _root(str(self.kg_root))
             state = self.kg_root.stat()
             _require((state.st_dev, state.st_ino) == self.kg_identity, "current KG root identity changed")
             _require(_head(self.kg_root) == self.kg_revision, "current KG revision changed")
-        self.snapshots.verify()
+        super().verify()
 
 
 def _consumed_release(guard, declaration, receipt, consumed):

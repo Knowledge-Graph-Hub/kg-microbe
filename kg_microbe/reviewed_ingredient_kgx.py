@@ -22,7 +22,10 @@ from kg_microbe.utils.tsv_io import tsv_dict_writer
 
 REGISTRY_PIN = "91925ea2de16236bea1f48068cc593b3c2dfd907dc1f4618ee532815616573b0"
 PROVIDER_PIN = "914951889945e1900b2433d9e36f1fd5008f22aab4da9b78677b88baf8c80207"
-PROVIDER_PINS = {PROVIDER_PIN}
+PROVIDER_PINS = {
+    PROVIDER_PIN,
+    "2708ada2aef169b265bf737737ec0abafa8acdb1975a7e3af7b28d6f4a47e4c7",  # Signed MediaDive source position 5368
+}
 REGISTRY_MEMBERS = {
     "registered-ingredients.tsv",
     "external-mappings.tsv",

@@ -1,0 +1,15 @@
+{
+  "profile": "kg-microbe-native-source-subset-producers/v1",
+  "producers": {
+    "120b71ce1a6e42585d4d1b41d492d6afe51fd8be": {
+      "source_bindings_sha256": "9323fc24d86cc6d1d2a45e032d020c006d2f6a16730d38959dade57d116a9cda",
+      "qualification_native_manifest_sha256": "ae4ed254469b5c646470fb1f2fb92b9cf0823d2dd5181fca7dfe61bb961ccff8",
+      "qualification_receipt_sha256": "e4c6014701c3fcb40b5b9c6affd98bff0e1be0eb3876621425840d486e64120f"
+    },
+    "b4f26bdf607f2563c9e502fb5391c7c7b0a4efa6": {
+      "source_bindings_sha256": "fab5e222106d96725b79a5c40806fa923dbf50b143b5ebb3499790a5dec21f2a",
+      "qualification_native_manifest_sha256": "15d5b55ea7f28510fcd1c4592e8c13134623f70f2b5b98210f616a49da4a8200",
+      "qualification_receipt_sha256": "0eabc9de149cce9ba0a6d8d8f453c8b24305d5c2b0ca3fc58a01bcc4a9756ce8"
+    }
+  }
+}

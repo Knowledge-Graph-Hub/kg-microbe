@@ -4,12 +4,29 @@ from copy import deepcopy
 
 import pytest
 
-from kg_microbe.original_ingredient_subset import CAPABILITIES, INVENTORY, REVIEWED, _selected
+from kg_microbe.merge_utils.source_admission import SourceAdmission
+from kg_microbe.original_ingredient_subset import (
+    CAPABILITIES,
+    FIELDS,
+    INVENTORY,
+    _coverage,
+    parse_position_policy,
+    reviewed_positions,
+)
+from kg_microbe.original_ingredient_subset import (
+    _selected as provider_scope,
+)
+
+
+def _selected(science, manifest, decisions):
+    """Exercise both the mandatory shared coverage and the versioned provider policy."""
+    _coverage(science, manifest, decisions)
+    provider_scope(manifest, decisions, reviewed_positions(SourceAdmission()))
 
 
 def example(position=5368):
     """Prepare signed metadata and a selected original coordinate without any provider content."""
-    source, target, primary, skeptic, disposition, count = REVIEWED[position]
+    source, target, primary, skeptic, disposition, count = reviewed_positions(SourceAdmission())[position]
     science = {
         "capability": "reviewed-original-source-subset-v1",
         "source": {"nodes_sha256": INVENTORY[0], "occurrences_sha256": INVENTORY[1]},
@@ -79,7 +96,6 @@ def test_same_executable_different_venv_is_refused(tmp_path, monkeypatch):
     import os
 
     from kg_microbe import original_ingredient_subset as subset
-    from kg_microbe.merge_utils.source_admission import SourceAdmission
 
     executable = tmp_path / "binary"
     executable.write_bytes(b"same Python binary")
@@ -92,3 +108,16 @@ def test_same_executable_different_venv_is_refused(tmp_path, monkeypatch):
     assert subset.reviewed_interpreter(str(primary), SourceAdmission()) == primary
     with pytest.raises(ValueError, match="deployment"):
         subset.reviewed_interpreter(str(other), SourceAdmission())
+
+
+def test_position_policy_is_versioned_and_rejects_invalid_scopes():
+    """Unrelated namespaces, duplicate positions, malformed evidence and free text cannot become review entries."""
+    header = "\t".join(FIELDS)
+    values = ["5368", "mediadive.ingredient:2439", "1" * 64, "2" * 64, "3" * 64, "SUPPORTED", "1"]
+    row = "\t".join(values)
+    assert 5368 in parse_position_policy((header + "\n" + row + "\n").encode())
+    for extra in (row, row.replace("5368", "5369"), row.replace("2439", "free text"), row.replace("3" * 64, "2" * 64)):
+        with pytest.raises(ValueError):
+            parse_position_policy((header + "\n" + row + "\n" + extra + "\n").encode())
+    with pytest.raises(ValueError):
+        parse_position_policy((header + "\tprivate\n" + row + "\n").encode())

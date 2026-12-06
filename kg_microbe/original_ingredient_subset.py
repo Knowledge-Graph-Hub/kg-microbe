@@ -1,6 +1,9 @@
 """Admit a signed native source subset solely for identifier-level evidence and lookup."""
 
+import csv
+import io
 import os
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -25,36 +28,55 @@ CAPABILITIES = {
     "cm-v3-kgm-source-conservation-v1",
     "reviewed-original-source-subset-v1",
 }
-# Original provider, native target, two independent reports, disposition and reviewed occurrence count.
-REVIEWED = {
-    5118: (
-        "mediadive.ingredient:11",
-        "3688210a788a969e9da56cfbd2e0906ab1b45e96cb24f53ddc0e550cd0b79b4e",
-        "eb5ad76dba70690e769351507fc8dfb0712ef2699f60b12e430c67bc0527f89e",
-        "e841478019c18347494ae743ded1fda6410019d801120914bf5a97d3c79e369b",
-        "SUPPORTED",
-        1311,
-    ),
-    5368: (
-        "mediadive.ingredient:2439",
-        "da70e6fd080d17b4cad6974504b9048283d4d7f3e8358cca4dd8482ffb76f026",
-        "757baa2f3aff2ac35cba5b3c96cad6eb7ed33cac3b81aab875fba9a8699d95e0",
-        "963e71114e6625b16809b934df195759e6f1a930009e556f7c9db92fe0627794",
-        "SUPPORTED",
-        1,
-    ),
-    5512: (
-        "mediadive.ingredient:99",
-        "648ad608cbb5b734f1c018c95436e06b13ceb238d74ac9ca4f81f0fe376baac8",
-        "5285a33866f1b79a6b2dc7613306eb807963b7cd662e2f9dcaf5fb9ca5997e66",
-        "0cb096d86e046b4302fb9c5c5db7453ace46bb56105d781c69e08a4aae5be4fb",
-        "WITHHOLD",
-        35,
-    ),
-}
+POLICY = "kg_microbe/profiles/reviewed_ingredient_positions_v1.tsv"
+FIELDS = (
+    "source_position",
+    "source_id",
+    "target_sha256",
+    "primary_report_sha256",
+    "skeptic_report_sha256",
+    "disposition",
+    "occurrences",
+)
 
 
-def _selected(science, manifest, decisions):
+def parse_position_policy(raw):
+    """Validate unique IDs/positions and the closed, scalar source review policy schema."""
+    reader = csv.reader(io.StringIO(raw.decode(), newline=""), delimiter="\t", quoting=csv.QUOTE_NONE)
+    require(tuple(next(reader, ())) == FIELDS, "Unexpected review policy columns")
+    records, sources = {}, set()
+    previous = 0
+    for row in reader:
+        require(len(row) == len(FIELDS), "Invalid review policy row")
+        position, source, target, primary, skeptic, status, occurrences = row
+        require(
+            re.fullmatch(r"[1-9][0-9]*", position)
+            and previous < int(position) <= 5514
+            and re.fullmatch(r"mediadive\.ingredient:[1-9][0-9]*", source)
+            and source not in sources
+            and all(re.fullmatch(r"[0-9a-f]{64}", v) for v in (target, primary, skeptic))
+            and primary != skeptic
+            and status in {"SUPPORTED", "WITHHOLD"}
+            and re.fullmatch(r"[1-9][0-9]*", occurrences),
+            "Invalid or duplicate review policy",
+        )
+        previous = int(position)
+        records[previous] = (source, target, primary, skeptic, status, int(occurrences))
+        sources.add(source)
+    require(records, "Empty review policy")
+    return records
+
+
+def reviewed_positions(audit):
+    """Read the committed review data for the executing KGM revision and bind it to this admission."""
+    root = Path(__file__).resolve().parents[1]
+    revision = audit.capture_resolution(_head, root)
+    raw = audit.capture(_path(root, POLICY), retain=True)
+    require(raw == _git(root, "show", revision + ":" + POLICY), "Changed versioned original-position policy")
+    return parse_position_policy(raw)
+
+
+def _coverage(science, manifest, decisions):
     """Match the selected native bundle to frozen full-scope source and independent report hashes."""
     require(
         science["capability"] == "reviewed-original-source-subset-v1"
@@ -79,15 +101,19 @@ def _selected(science, manifest, decisions):
         and sum(len(case["payload"]["occurrences"]) for case in decisions) == coverage["reviewed_occurrences"],
         "Different selected review coordinates",
     )
+
+
+def _selected(manifest, decisions, policy):
+    """Enforce the committed KGM provider policy on the exact positions selected by the native request."""
     for case in decisions:
         record = case["payload"]
         pos = record["source_position"]
         roles = [manifest["inputs"][case[role]["reference"]["path"]] for role in ("primary", "skeptic")]
         require(
             type(pos) is int
-            and pos in REVIEWED
+            and pos in policy
             and (record["source_id"], case["payload_sha256"], *roles, case["disposition"], len(record["occurrences"]))
-            == REVIEWED[pos],
+            == policy[pos],
             "Unrecognized scientific review, position, or provider",
         )
         require(
@@ -174,7 +200,7 @@ def _native(root, runtime, review_path, product, audit):
     return read_json(child.stdout)
 
 
-def subset_decisions(option, registry, audit):
+def load_native_subset(option, registry, audit, validate_scope):
     """Replay the original paired scientific contract and return the exact authorized decision bytes."""
     require(
         set(option) == {"native_root", "python", "request", "request_sha256", "directory", "manifest_sha256"},
@@ -200,7 +226,8 @@ def subset_decisions(option, registry, audit):
         origin["executable"] == option["python"] and origin["root"] == str(root),
         "Different original producer runtime or checkout",
     )
-    _selected(science, manifest, decisions)
+    _coverage(science, manifest, decisions)
+    validate_scope(science, manifest, decisions)
     external_partition(manifest, product, registry, audit)
     for case in decisions:
         for role in ("primary", "skeptic"):
@@ -212,4 +239,16 @@ def subset_decisions(option, registry, audit):
     require(
         _native(root, option["python"], request, product, audit) == manifest, "Different reconstructed native manifest"
     )
-    return [(case, manifest, pin) for case in decisions]
+    return science, manifest, decisions
+
+
+def subset_decisions(option, registry, audit):
+    """Select only current KGM provider decisions that match the committed independent review policy."""
+    policy = reviewed_positions(audit)
+
+    def validate_scope(science, manifest, decisions):
+        """Apply the source-specific scientific authority in addition to full native admission."""
+        _selected(manifest, decisions, policy)
+
+    _, manifest, decisions = load_native_subset(option, registry, audit, validate_scope)
+    return [(case, manifest, option["manifest_sha256"]) for case in decisions]

@@ -185,7 +185,12 @@ def ingredient_cas_annotations(target):
 
 def accepted_name_scope(subject, target, resolved, explicit_target):
     """Accept only the reviewed generic/specific Xanthine distinction with both routes intact."""
-    return subject == "MIM:Xanthine" and target == explicit_target == "CHEBI:17712" and resolved == "CHEBI:15318"
+    # The permanent MIM owner retains MIM:Xanthine as its legacy identifier (#1918).
+    return (
+        subject in ("MIM:Xanthine", "MIM:0002647")
+        and target == explicit_target == "CHEBI:17712"
+        and resolved == "CHEBI:15318"
+    )
 
 
 @lru_cache(maxsize=1)

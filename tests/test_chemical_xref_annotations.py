@@ -11,6 +11,7 @@ import pytest
 from kg_microbe.transform_utils.constants import ID_COLUMN, OBJECT_COLUMN, SOURCE_RECORD_COLUMN, XREF_COLUMN
 from kg_microbe.utils import chemical_mapping_utils as runtime
 from kg_microbe.utils.ingredient_bundle import ReviewedIngredientBundle
+from kg_microbe.utils.stable_ingredient_kgx import STABLE_PREFIX
 from tests.mediadive_consumer_fixtures import CARRIER_SOLUTION
 from tests.test_chemical_mapping_utils import reset_cache as reset_cache
 from tests.test_mediadive_material_scope_audit import _producer
@@ -18,6 +19,51 @@ from tests.test_mim_conservative_refresh import FIELDS, _metadata, _row, _table
 
 CANONICAL = "kegg.compound:C00865"
 ALIAS = "kegg.compound:cpd:C00865"
+
+
+def test_permanent_mim_xrefs_follow_input_namespace_and_preserve_literal_lookup(tmp_path):
+    """The same raw CURIE in another selection retains its own declared meaning."""
+    owner = "MIM:0001400"
+    target = "CHEBI:7070"
+    rows = [_row(value, target, "Fixture") for value in (owner, CANONICAL, "OMIM:123456")]
+    for index, (base, expected) in enumerate(
+        [
+            (STABLE_PREFIX, False),
+            ("https://omim.org/entry/", True),
+            (None, True),
+            ("https://github.com/CultureBotAI/MediaIngredientMech/blob/main/data/ingredients/mapped/", True),
+            (STABLE_PREFIX, False),
+        ]
+    ):
+        metadata = _metadata()
+        if base is None:
+            del metadata["curie_map"]["MIM"]
+            metadata["description"] = STABLE_PREFIX
+        else:
+            metadata["curie_map"]["MIM"] = base
+        path = tmp_path / f"selection-{index}.tsv"
+        _table(path, FIELDS, rows, metadata)
+        loader = runtime.ChemicalMappingLoader(path)
+        assert loader.find_chebi_by_xref(owner) == target
+        assert loader.get_xrefs(target) == sorted((owner, CANONICAL, "OMIM:123456"))
+        graph = loader.get_node_enrichment(target)
+        assert (owner in graph[XREF_COLUMN].split("|")) is expected
+        assert set(graph[XREF_COLUMN].split("|")) - {owner} == {CANONICAL, "OMIM:123456"}
+        assert graph == runtime.get_node_enrichment(target)
+
+
+def test_permanent_mim_annotation_does_not_override_independent_bundle_evidence(tmp_path):
+    """An explicitly selected companion has its own namespace and evidence."""
+    owner, target = "MIM:0001400", "CHEBI:7070"
+    metadata = _metadata()
+    metadata["curie_map"]["MIM"] = STABLE_PREFIX
+    path = tmp_path / "mappings.tsv"
+    _table(path, FIELDS, [_row(owner, target, "Fixture")], metadata)
+    loader = runtime.ChemicalMappingLoader(path)
+    bundle = ReviewedIngredientBundle.__new__(ReviewedIngredientBundle)
+    bundle._covered, bundle._identities, bundle._xrefs = {target}, {}, {target: {"OMIM:123456"}}
+    assert runtime.get_node_enrichment(target, ingredient_bundle=bundle)[XREF_COLUMN] == "OMIM:123456"
+    assert loader.find_chebi_by_xref(owner) == target
 
 
 def _load(tmp_path, rows, filename="mappings.tsv"):
@@ -161,7 +207,10 @@ def test_actual_mediadive_producer_uses_canonical_annotations_on_every_identity_
         embedded={"99": {"name": name, **({"ChEBI": "7070"} if route == "embedded" else {})}},
     )
     source = tmp_path / "tiny.tsv"
-    _table(source, FIELDS, [_row(ALIAS, "CHEBI:7070", "Fixture salt")], _metadata())
+    metadata = _metadata()
+    metadata["curie_map"]["MIM"] = STABLE_PREFIX
+    rows = [_row(value, "CHEBI:7070", "Fixture salt") for value in (ALIAS, "MIM:0001400")]
+    _table(source, FIELDS, rows, metadata)
     with gzip.open(mapping, "wt", encoding="utf-8") as stream:
         stream.write(source.read_text())
     producer.chemical_loader = runtime.ChemicalMappingLoader(mapping)
@@ -191,4 +240,5 @@ def test_actual_mediadive_producer_uses_canonical_annotations_on_every_identity_
     assert edges[0]["value"] == "1.0" and edges[0]["unit"] == "g"
     assert json.loads(edges[0][SOURCE_RECORD_COLUMN]) == raw
     assert runtime.find_chebi_by_xref(ALIAS) == "CHEBI:7070"
+    assert runtime.find_chebi_by_xref("MIM:0001400") == "CHEBI:7070"
     assert runtime.find_chebi_by_xref(CANONICAL) is None

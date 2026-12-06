@@ -185,9 +185,9 @@ def _load_yaml(content: str):
         loader.dispose()
 
 
-def read_scope_metadata(header: str) -> dict:
-    """Parse declared scope metadata without accepting duplicate YAML keys."""
-    if "ext_scope_profile" not in header:
+def read_scope_metadata(header: str, *, include_prefixes: bool = False) -> dict:
+    """Read declared scope or requested prefix metadata, rejecting duplicate YAML keys."""
+    if "ext_scope_profile" not in header and not (include_prefixes and "curie_map" in header):
         return {}
     metadata = _load_yaml(header)
     if not isinstance(metadata, dict):

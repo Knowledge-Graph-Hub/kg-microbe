@@ -13,6 +13,8 @@ PIN_FILE = Path("mappings/mim_reviewed_release.json")
 UPSTREAM = "https://github.com/CultureBotAI/MediaIngredientMech"
 SOURCE_SSSOM = "mappings/ingredient_mappings.sssom.tsv"
 SOURCE_REVIEW = "reports/sssom_completion_20260921/review.json"
+STABLE_REVIEW = "reports/stable_ids_1265_20261108/mapping-review.json"
+STABLE_RECIPE = "reviewed_sssom_stable_ids_withdrawals_v1"
 SOURCE_WORKFLOW = ".github/workflows/qc-reviewed-sssom.yaml"
 PRODUCT_FILES = {"ingredient_mappings.sssom.tsv", "withheld_mappings.sssom.tsv", "mapping-dispositions.tsv"}
 # Reviewed repository metadata only. These entries are recorded, never followed
@@ -112,7 +114,7 @@ def load_release_pin(repo_root: Path) -> dict:
     _digest(pin["source_archive"]["sha256"], "source archive SHA-256")
     recipe = pin["export_recipe"]
     _fields(recipe, {"id", "python_version", "lock_sha256", "workflow_sha256"}, "export recipe")
-    if recipe["id"] != "reviewed_sssom_v1" or recipe["python_version"] != "3.13":
+    if recipe["id"] not in ("reviewed_sssom_v1", STABLE_RECIPE) or recipe["python_version"] != "3.13":
         raise ValueError("Unsupported immutable export recipe or Python version")
     for field in ("lock_sha256", "workflow_sha256"):
         _digest(recipe[field], field)
@@ -128,7 +130,9 @@ def load_release_pin(repo_root: Path) -> dict:
     return pin
 
 
-def validate_immutable_export(pin: dict, source_archive: Path, release_directory: Path) -> dict:
+def validate_immutable_export(
+    pin: dict, source_archive: Path, release_directory: Path, *, owner_documents=None
+) -> dict:
     """Bind the export to archived source/review/locked workflow bytes without extraction or execution."""
     if source_archive is None:
         raise ValueError("Immutable commit exports require --source-archive")
@@ -148,15 +152,40 @@ def validate_immutable_export(pin: dict, source_archive: Path, release_directory
     for name, digest in pin["files"].items():
         if _file_hash(release_directory / name) != digest:
             raise ValueError(f"Export product SHA-256 mismatch: {name}")
+    stable = pin["export_recipe"]["id"] == STABLE_RECIPE
     expected = {
         SOURCE_SSSOM: manifest.get("source_sha256"),
-        SOURCE_REVIEW: manifest.get("review_sha256"),
+        STABLE_REVIEW if stable else SOURCE_REVIEW: manifest.get("review_sha256"),
         "uv.lock": pin["export_recipe"]["lock_sha256"],
         SOURCE_WORKFLOW: pin["export_recipe"]["workflow_sha256"],
     }
+    owners = {}
+    if stable:
+        from scripts.mim_reviewed_release import DISPOSITIONS_FILE, _table, stable_broader_owners
+
+        content = (release_directory / DISPOSITIONS_FILE).read_bytes()
+        if hashlib.sha256(content).hexdigest() != pin["files"][DISPOSITIONS_FILE]:
+            raise ValueError("Immutable disposition bytes changed")
+        _, dispositions = _table(content.decode("utf-8"), DISPOSITIONS_FILE)
+        owners = dict(stable_broader_owners(dispositions).values())
+        expected.update(owners)
+        policy = manifest.get("withdrawals", {})
+        if (
+            policy.get("kind") != "mim-projected-sssom-withdrawals/v1"
+            or policy.get("manifest") != "conf/sssom-release-withdrawals.json"
+            or not isinstance(policy.get("evidence"), dict)
+            or not policy["evidence"]
+        ):
+            raise ValueError("Missing stable MIM withdrawal authority")
+        expected[policy["manifest"]] = policy.get("manifest_sha256")
+        for name, checksum in policy["evidence"].items():
+            if not re.fullmatch(r"reports/sssom_release_[0-9]{8}/[A-Za-z0-9_-]+\.json", name):
+                raise ValueError("Invalid withdrawal evidence path")
+            expected[name] = checksum
     for name, digest in expected.items():
         _digest(digest, name)
     root = "MediaIngredientMech-" + pin["source_commit"]
+    captured_owners = {}
     seen, observed, member_types, ignored_links = set(), {}, {}, []
     with tarfile.open(source_archive, "r:gz") as archive:
         for member in archive:
@@ -189,7 +218,12 @@ def validate_immutable_export(pin: dict, source_archive: Path, release_directory
                 if not member.isfile():
                     raise ValueError(f"Source provenance member is not a regular file: {relative}")
                 with archive.extractfile(member) as stream:
-                    observed[relative] = _hash_stream(stream)
+                    if relative in owners:
+                        raw = stream.read()
+                        observed[relative] = hashlib.sha256(raw).hexdigest()
+                        captured_owners[relative] = raw
+                    else:
+                        observed[relative] = _hash_stream(stream)
     # Check after the complete inventory so a linked/file ancestor cannot hide
     # behind archive ordering. No archive member is ever materialized.
     for relative in member_types:
@@ -209,6 +243,8 @@ def validate_immutable_export(pin: dict, source_archive: Path, release_directory
     result = {"archive_members_sha256": observed, "verification": "verified_archived_source_and_manifest_binding"}
     if ignored_links:
         result["ignored_metadata_symlinks"] = sorted(ignored_links, key=lambda link: link["path"])
+    if owner_documents is not None:
+        owner_documents.update(captured_owners)
     return result
 
 
@@ -230,8 +266,10 @@ def build_candidate(
         raise ValueError("Reviewed MIM pin changed while being read")
     provenance_inputs = {pin_path.resolve(): pin_digest, Path(__file__).resolve(): _file_hash(Path(__file__).resolve())}
     provenance = {"pin": pin}
+    owner_documents = {}
     if pin["schema_version"] == 2:
-        provenance.update(validate_immutable_export(pin, source_archive, release_directory))
+        capture = {"owner_documents": owner_documents} if pin["export_recipe"]["id"] == STABLE_RECIPE else {}
+        provenance.update(validate_immutable_export(pin, source_archive, release_directory, **capture))
         provenance_inputs[Path(source_archive).resolve()] = pin["source_archive"]["sha256"]
     elif source_archive is not None:
         raise ValueError("--source-archive is only valid for an immutable commit export pin")
@@ -245,6 +283,7 @@ def build_candidate(
         output_directory=output_directory,
         provenance_inputs=provenance_inputs,
         upstream_provenance=provenance,
+        owner_documents=owner_documents,
     )
 
 

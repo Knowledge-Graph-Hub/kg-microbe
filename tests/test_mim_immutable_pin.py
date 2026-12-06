@@ -89,6 +89,57 @@ def test_v2_checks_archived_source_and_manifest(export_fixture):
     assert result["verification"] == "verified_archived_source_and_manifest_binding"
 
 
+@pytest.mark.parametrize("defect", ["", "wrong_review", "wrong_owner", "wrong_withdrawal", "missing_evidence"])
+def test_stable_recipe_selects_exact_science_and_owner_files(export_fixture, defect):
+    """Acquire permanent-owner evidence only after the complete source and withdrawal pins agree."""
+    pin, archive, release, members = export_fixture
+    pin["export_recipe"]["id"] = cli.STABLE_RECIPE
+    members[cli.STABLE_REVIEW] = members.pop(cli.SOURCE_REVIEW)
+    owner = "data/ingredients/mapped/Fixture.yaml"
+    members[owner] = b"mim_id: MIM:0000001\nlegacy_identifiers: [MIM:Fixture]\n"
+    policy = "conf/sssom-release-withdrawals.json"
+    evidence = "reports/sssom_release_20261203/withdrawal-evidence.json"
+    members[policy] = b'{"policy":"fixture"}'
+    members[evidence] = b'{"dispositions":"fixture"}'
+    filename = "mapping-dispositions.tsv"
+    data = (
+        "subject_id\tpredicate_id\tdisposition\towner_record\towner_record_sha256\n"
+        f"MIM:0000001\tskos:broadMatch\tSUPPORTED\t{owner}\t{_sha(members[owner])}\n"
+    ).encode()
+    (release / filename).write_bytes(data)
+    pin["files"][filename] = _sha(data)
+    manifest = json.loads((release / "manifest.json").read_bytes())
+    manifest.update(
+        files=pin["files"],
+        withdrawals={
+            "kind": "mim-projected-sssom-withdrawals/v1",
+            "manifest": policy,
+            "manifest_sha256": _sha(members[policy]),
+            "evidence": {evidence: _sha(members[evidence])},
+        },
+    )
+    (release / "manifest.json").write_text(json.dumps(manifest))
+    pin["manifest_sha256"] = _sha((release / "manifest.json").read_bytes())
+    if defect == "wrong_review":
+        members[cli.SOURCE_REVIEW] = members.pop(cli.STABLE_REVIEW)
+    elif defect == "wrong_owner":
+        members[owner] += b" "
+    elif defect == "wrong_withdrawal":
+        members[policy] += b" "
+    elif defect == "missing_evidence":
+        del members[evidence]
+    _archive(archive, pin, members)
+    owners = {}
+    if defect:
+        with pytest.raises(ValueError, match="disagrees with the export provenance"):
+            cli.validate_immutable_export(pin, archive, release, owner_documents=owners)
+        assert not owners
+    else:
+        receipt = cli.validate_immutable_export(pin, archive, release, owner_documents=owners)
+        assert owners == {owner: members[owner]}
+        assert receipt["archive_members_sha256"] == {k: _sha(v) for k, v in members.items()}
+
+
 def test_legacy_v1_pin_is_still_supported(tmp_path):
     """Do not silently force existing immutable release-tag consumers onto v2."""
     pin = {

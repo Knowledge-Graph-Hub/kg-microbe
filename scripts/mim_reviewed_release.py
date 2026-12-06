@@ -81,6 +81,15 @@ def _yaml_mapping(loader, node):
 _UniqueSafeLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _yaml_mapping)
 
 
+def _read_unique_yaml(content):
+    """Parse a single plain YAML document and reject duplicate keys."""
+    loader = _UniqueSafeLoader(content)
+    try:
+        return loader.get_single_data()
+    finally:
+        loader.dispose()
+
+
 def _sha256(value: Any, label: str) -> str:
     """Require a canonical SHA-256 digest string."""
     if not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value) is None:
@@ -130,11 +139,7 @@ def _sssom(content: bytes, label: str):
     end = 0
     while end < len(lines) and lines[end].startswith("#"):
         end += 1
-    loader = _UniqueSafeLoader("".join(line[1:].removeprefix(" ") for line in lines[:end]))
-    try:
-        metadata = loader.get_single_data()
-    finally:
-        loader.dispose()
+    metadata = _read_unique_yaml("".join(line[1:].removeprefix(" ") for line in lines[:end]))
     if not isinstance(metadata, dict) or metadata.get("predicate_semantics") != "skos":
         raise ValueError(f"SSSOM needs predicate_semantics: skos in {label}")
     fields, rows = _table("".join(lines[end:]), label)
@@ -230,24 +235,76 @@ def _validate_subset_dates(supported_metadata, supported, withheld_metadata, wit
             raise ValueError("Undated reviewed subset must omit mapping_date and mapping_set_version")
 
 
-def _validate_supported_predicates(rows):
+def stable_broader_owners(dispositions):
+    """Find the disposition-pinned owner of each permanent subject with a supported broader row."""
+    owners = {}
+    subjects = {
+        row["subject_id"]
+        for row in dispositions
+        if row["disposition"] == "SUPPORTED"
+        and row["predicate_id"] == "skos:broadMatch"
+        and re.fullmatch(r"MIM:[0-9]{7}", row["subject_id"])
+    }
+    for row in dispositions:
+        subject = row["subject_id"]
+        if subject in subjects:
+            path = row["owner_record"]
+            _safe_relative(path, "owner_record")
+            if not path.startswith("data/ingredients/") or not path.endswith(".yaml"):
+                raise ValueError(f"Invalid permanent MIM owner path for {subject}")
+            owner = (path, _sha256(row["owner_record_sha256"], "permanent owner"))
+            if owners.setdefault(subject, owner) != owner:
+                raise ValueError(f"Conflicting permanent MIM owners for {subject}")
+    subjects_by_path = {path: subject for subject, (path, _) in owners.items()}
+    if any(
+        row["owner_record"] in subjects_by_path and subjects_by_path[row["owner_record"]] != row["subject_id"]
+        for row in dispositions
+    ):
+        raise ValueError("Multiple permanent MIM subjects claim the same owner path")
+    return owners
+
+
+def _registry_slug(subject, owner, owner_documents):
+    """Use the archived owner's own historical MIM subject when validating a permanent ID."""
+    if owner is None:
+        return subject.removeprefix("MIM:").lower()
+    path, digest = owner
+    raw = owner_documents.get(path)
+    if raw is None or hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError(f"Supported broadMatch needs its disposition-pinned permanent owner: {subject}")
+    record = _read_unique_yaml(raw)
+    if not isinstance(record, dict) or record.get("mim_id") != subject:
+        raise ValueError(f"Archived MIM owner ID differs for {subject}")
+    aliases = record.get("legacy_identifiers")
+    if not isinstance(aliases, list) or not all(isinstance(alias, str) for alias in aliases):
+        raise ValueError(f"Invalid archived legacy identifiers for {subject}")
+    old = [alias for alias in aliases if re.fullmatch(r"MIM:\S+", alias) and not re.fullmatch(r"MIM:[0-9]{7}", alias)]
+    if len(old) != 1:
+        raise ValueError(f"Permanent MIM owner lacks one unambiguous historical MIM subject: {subject}")
+    return old[0].removeprefix("MIM:").lower()
+
+
+def _validate_supported_predicates(rows, dispositions, owner_documents):
     """Admit reviewed identity and broader relations without interpreting either as the other."""
     if any(row.get("predicate_modifier", "").strip() for row in rows):
         raise ValueError("Supported MIM predicate modifiers cannot become positive assertions")
     exact = {(row["subject_id"], row["object_id"]) for row in rows if row["predicate_id"] == "skos:exactMatch"}
+    owners = stable_broader_owners(dispositions)
     for row in rows:
         if row["predicate_id"] not in {"skos:exactMatch", "skos:broadMatch"}:
             raise ValueError("Supported MIM mappings must use skos:exactMatch or skos:broadMatch")
         if row["predicate_id"] == "skos:broadMatch":
             subject = row["subject_id"]
-            slug = subject.removeprefix("MIM:").lower()
+            slug = _registry_slug(subject, owners.get(subject), owner_documents)
             if not any(
                 (subject, prefix + slug) in exact for prefix in ("kgmicrobe.compound:", "kgmicrobe.ingredient:")
             ):
                 raise ValueError("Supported broadMatch needs a same-subject exact registry handle")
 
 
-def validate_reviewed_bundle(directory: Path, *, expected_manifest_sha256: str) -> ReviewedBundle:
+def validate_reviewed_bundle(
+    directory: Path, *, expected_manifest_sha256: str, owner_documents: dict[str, bytes] | None = None
+) -> ReviewedBundle:
     """
     Validate a complete pinned release before callers perform integration writes.
 
@@ -315,10 +372,10 @@ def validate_reviewed_bundle(directory: Path, *, expected_manifest_sha256: str) 
         if len(rows) != counts[group]:
             raise ValueError(f"SSSOM row count disagrees with manifest: {group}")
     _validate_subset_dates(supported_metadata, supported, withheld_metadata, withheld)
-    _validate_supported_predicates(supported)
     fields, dispositions = _table(snapshots[DISPOSITIONS_FILE].decode("utf-8"), DISPOSITIONS_FILE)
     if tuple(fields) != DISPOSITION_FIELDS or len(dispositions) != counts["source"]:
         raise ValueError("Invalid disposition columns or source row count")
+    _validate_supported_predicates(supported, dispositions, owner_documents or {})
     _validate_partition(supported, withheld, dispositions, counts["source"])
     return ReviewedBundle(
         directory=directory,

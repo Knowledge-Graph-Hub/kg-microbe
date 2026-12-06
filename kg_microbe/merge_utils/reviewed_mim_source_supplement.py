@@ -132,9 +132,10 @@ class ReviewedSourceSupplement(ReviewedMediaDiveOverlay):
             "withheld_mappings.sssom.tsv",
             "mapping-dispositions.tsv",
         ):
+            key = "registry_manifest" if name == "manifest.json" else "registry_release/" + name
             require(
                 admission.capture(self.candidate.source_output / ("external-" + name))["sha256"]
-                == build.inputs["registry_release/" + name]["sha256"],
+                == build.inputs[key]["sha256"],
                 "Source candidate external partition differs from the admitted registry",
             )
         claims, evidence = source_assertions(self.candidate)

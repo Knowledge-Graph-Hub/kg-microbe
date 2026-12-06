@@ -20,6 +20,7 @@ ARCHIVE = "mim-registry-mediadive"
 SUPPORTED = "e170af70812d976709b9792070ecb82c7c6559dc95dd8f2f17ae72ae1f682865"
 UNIFIED = "2f538fa6d6e3ae9f5067b0f07ced70ec2a7a6d750d092f18346daa294f642afe"
 PARENT_CLASS = "CHEBI:60004"
+RESERVED = ("MIM:", "MIM.ingredient:", "MIM.assertion:")
 
 
 def read_graph(path, *, nodes):
@@ -170,7 +171,12 @@ class ReviewedMediaDiveOverlay:
                 identifier = row["id"]
                 if source == media:
                     require(
-                        not identifier.startswith(("MIM:", "MIM.ingredient:", "MIM.assertion:"))
+                        not identifier.startswith(RESERVED)
+                        and not any(
+                            part.strip().startswith(RESERVED)
+                            for key in ("same_as", "xref", "synonym")
+                            for part in row.get(key, "").split("|")
+                        )
                         and not any(value for key, value in row.items() if key.startswith("ingredient_")),
                         "Ordinary source conflicts with a reserved ingredient scope",
                     )
@@ -182,6 +188,12 @@ class ReviewedMediaDiveOverlay:
                     if source == registry:
                         self.staged_nodes.append(row)
             for row in read_graph(source / "edges.tsv", nodes=False):
+                if source == media:
+                    require(
+                        not any(row[key].startswith(RESERVED) for key in ("subject", "object"))
+                        and not any(value for key, value in row.items() if key.startswith("ingredient_")),
+                        "Ordinary assertion reaches a reserved MIM source scope",
+                    )
                 self.edges[assertion_key(row)] += 1
                 self.referenced.update((row["subject"], row["object"]))
         require(all(count == 1 for count in self.edges.values()), "Duplicate original observations in mixed graph")

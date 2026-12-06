@@ -104,3 +104,11 @@ def test_mixed_graph_preserves_colliding_source_label_aliases_and_whole_observat
     config["merged_graph"]["destination"]["registry_mediadive"]["compression"] = "tar.gz"
     with pytest.raises(ValueError, match="corrected December"):
         ReviewedMediaDiveOverlay(config, SourceAdmission(), files, output, registry, build)
+    roles["material_scope_unified"]["sha256"] = UNIFIED
+    (media / "source_finalization.json").write_text(json.dumps(source))
+    write_graph(media / "edges.tsv", [dict(relation, subject=b["id"], object=c["id"])], nodes=False)
+    with pytest.raises(ValueError, match="reaches a reserved MIM"):
+        ReviewedMediaDiveOverlay(config, SourceAdmission(), files, output, registry, build)
+    write_graph(media / "nodes.tsv", [a, dict(b, same_as=c["id"])], nodes=True)
+    with pytest.raises(ValueError, match="reserved ingredient scope"):
+        ReviewedMediaDiveOverlay(config, SourceAdmission(), files, output, registry, build)

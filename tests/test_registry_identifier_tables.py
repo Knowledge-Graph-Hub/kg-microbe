@@ -135,3 +135,26 @@ def test_verify_rejects_path_replacement_after_read(tmp_path, monkeypatch):
     monkeypatch.setattr(registry, "_regular_open", replace_after_read)
     with pytest.raises(ValueError, match="replaced during verification"):
         registry.verify_archive(archive, members)
+
+
+def test_verify_allows_different_stable_path_and_handle_timestamps(tmp_path, monkeypatch):
+    """Model Windows path and handle observations that agree on the file but differ on a timestamp."""
+    members = {"ids.tsv": b"id\nMIM:0000001\n"}
+    archive = tmp_path / "selected.zip"
+    registry.publish(archive, members)
+    original_fstat = registry.os.fstat
+
+    def handle_stat(fd):
+        """Return a consistent timestamp offset only for handle metadata."""
+        actual = original_fstat(fd)
+        return SimpleNamespace(
+            st_mode=actual.st_mode,
+            st_dev=actual.st_dev,
+            st_ino=actual.st_ino,
+            st_size=actual.st_size,
+            st_mtime_ns=actual.st_mtime_ns + 1,
+            st_ctime_ns=actual.st_ctime_ns,
+        )
+
+    monkeypatch.setattr(registry.os, "fstat", handle_stat)
+    registry.verify_archive(archive, members)

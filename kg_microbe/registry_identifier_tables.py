@@ -124,15 +124,20 @@ def archive_members(selection, migration):
 def verify_archive(archive, members):
     """Compare every member to an independently reconstructed projection and reject extra or duplicate members."""
     path = Path(archive)
+    selected = path.stat()
     with _regular_open(path.resolve(strict=True)) as stream:
-        initial = _signature(os.fstat(stream.fileno()))
+        opened = os.fstat(stream.fileno())
+        require(os.path.samestat(selected, opened), "Registry archive replaced while opening")
         with zipfile.ZipFile(stream) as package:
             require(sorted(package.namelist()) == sorted(members), "Unexpected registry identifier archive members")
             for name, raw in members.items():
                 require(package.getinfo(name).file_size == len(raw), f"Unexpected size for {name}")
                 require(package.read(name) == raw, f"Registry identifier archive differs at {name}")
-        require(_signature(os.fstat(stream.fileno())) == initial, "Registry archive changed during verification")
-    require(_signature(path.stat()) == initial, "Registry archive replaced during verification")
+        require(
+            _signature(os.fstat(stream.fileno())) == _signature(opened), "Registry archive changed during verification"
+        )
+    # Path and handle metadata can differ on Windows. Compare both to their own before-images.
+    require(_signature(path.stat()) == _signature(selected), "Registry archive replaced during verification")
 
 
 def publish(archive, members):

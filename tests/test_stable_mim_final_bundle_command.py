@@ -148,6 +148,34 @@ def test_persisted_candidate_remains_guarded(tmp_path, kind):
         snapshots.verify()
 
 
+def test_oversized_source_information_roundtrips_losslessly(tmp_path):
+    """Large native occurrence payloads survive validation and archive readback verbatim."""
+    import csv
+
+    from kg_microbe.utils.stable_ingredient_kgx import project_stable_candidate
+    from tests.test_stable_ingredient_kgx import MANIFEST, source_payload
+
+    ambient_limit = csv.field_size_limit()
+    payload = source_payload()
+    evidence = 'literal é, quote ", tab\tand line\n' * 7500
+    payload["source_decisions"].append({"payload": {"source_id": "SOURCE:transport", "occurrences": [evidence]}})
+    nodes, edges = project_stable_candidate(payload, manifest_sha256=MANIFEST)
+
+    def verify(read_nodes, read_edges):
+        assert read_nodes == nodes
+        assert read_edges == edges
+
+    candidate = SimpleNamespace(
+        fingerprint=MANIFEST,
+        selection={"source_output": {"manifest_sha256": MANIFEST}},
+        graph_rows=lambda: (nodes, edges),
+        verify_graph_rows=verify,
+    )
+    result = command._graph(candidate, tmp_path, _Snapshots())
+    assert result["nodes"] == len(nodes) and result["edges"] == len(edges)
+    assert csv.field_size_limit() == ambient_limit
+
+
 @pytest.mark.parametrize("kind", ["nodes.tsv", "edges.tsv", "candidate-projection.tar.gz"])
 def test_generated_graph_drift_refused(tmp_path, monkeypatch, kind):
     """Mutation after archive readback cannot produce a successful canary result."""

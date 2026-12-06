@@ -1,6 +1,5 @@
 """One published KGX TSV schema shared by source finalization and merge serialization."""
 
-import csv
 from pathlib import Path
 
 from kg_microbe.transform_utils.constants import (
@@ -62,39 +61,40 @@ def canonical_header(header, is_node):
     return [column for column in canonical if column in columns] + sorted(columns - set(canonical))
 
 
+def canonical_tsv_rows(stream, *, path, is_node):
+    """Yield validated graph rows from a literal tab-separated, LF-terminated text stream."""
+
+    def cells():
+        """Split only the delimiter and remove exactly the required LF."""
+        for line in stream:
+            if "\x00" in line:
+                raise ValueError(f"{path}: NUL bytes are forbidden in canonical TSV records")
+            if "\r" in line or not line.endswith("\n"):
+                raise ValueError(f"{path}: canonical TSV requires LF-terminated records without carriage returns")
+            yield line[:-1].split("\t") if line != "\n" else []
+
+    reader = cells()
+    header = next(reader, [])
+    if not header or len(header) != len(set(header)) or header != canonical_header(header, is_node):
+        raise ValueError(f"{path}: missing, duplicate, or noncanonical TSV header")
+    if not is_node and FORBIDDEN_EDGE_COLUMNS.intersection(header):
+        raise ValueError(f"{path}: legacy/internal edge columns require source finalization")
+    ingredient_fields = any(column.startswith("ingredient_") for column in header)
+    for line, values in enumerate(reader, 2):
+        if len(values) != len(header):
+            raise ValueError(f"{path}:{line}: malformed TSV field count")
+        row = dict(zip(header, values, strict=True))
+        if ingredient_fields:
+            validate_ingredient_fields(row, is_node=is_node)
+        identity = (ID_COLUMN,) if is_node else (SUBJECT_COLUMN, PREDICATE_COLUMN, OBJECT_COLUMN)
+        if any(not row[column] for column in identity):
+            raise ValueError(f"{path}:{line}: empty graph identity")
+        if not is_node:
+            validate_primary_source_and_publications(row[PRIMARY_KNOWLEDGE_SOURCE_COLUMN], row.get(PUBLICATIONS_COLUMN))
+        yield row
+
+
 def validate_canonical_tsv(path, *, is_node):
-    """Stream a literal LF TSV contract without changing headers, values, or provenance."""
-    count = 0
+    """Count validated rows without retaining the entire graph."""
     with Path(path).open(encoding="utf-8", newline="") as stream:
-
-        def lines():
-            """Reject transport defects rather than rewriting finalized graph bytes."""
-            for line in stream:
-                if "\x00" in line:
-                    raise ValueError(f"{path}: NUL bytes are forbidden in canonical TSV records")
-                if "\r" in line or not line.endswith("\n"):
-                    raise ValueError(f"{path}: canonical TSV requires LF-terminated records without carriage returns")
-                yield line
-
-        reader = csv.reader(lines(), delimiter="\t", quoting=csv.QUOTE_NONE)
-        header = next(reader, [])
-        if not header or len(header) != len(set(header)) or header != canonical_header(header, is_node):
-            raise ValueError(f"{path}: missing, duplicate, or noncanonical TSV header")
-        if not is_node and FORBIDDEN_EDGE_COLUMNS.intersection(header):
-            raise ValueError(f"{path}: legacy/internal edge columns require source finalization")
-        ingredient_fields = any(column.startswith("ingredient_") for column in header)
-        for line, values in enumerate(reader, 2):
-            if len(values) != len(header):
-                raise ValueError(f"{path}:{line}: malformed TSV field count")
-            row = dict(zip(header, values, strict=True))
-            if ingredient_fields:
-                validate_ingredient_fields(row, is_node=is_node)
-            identity = (ID_COLUMN,) if is_node else (SUBJECT_COLUMN, PREDICATE_COLUMN, OBJECT_COLUMN)
-            if any(not row[column] for column in identity):
-                raise ValueError(f"{path}:{line}: empty graph identity")
-            if not is_node:
-                validate_primary_source_and_publications(
-                    row[PRIMARY_KNOWLEDGE_SOURCE_COLUMN], row.get(PUBLICATIONS_COLUMN)
-                )
-            count += 1
-    return count
+        return sum(1 for _ in canonical_tsv_rows(stream, path=path, is_node=is_node))

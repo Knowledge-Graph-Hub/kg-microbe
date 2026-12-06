@@ -70,7 +70,7 @@ def _output(candidate, integration_path, integration_sha256, output):
 def _graph(candidate, output, snapshots):
     """Round-trip the complete candidate projection through literal TSVs and archive."""
     from kg_microbe.merge_utils.artifact_manifest import file_identity, write_graph_archive
-    from kg_microbe.utils.graph_schema import canonical_header, validate_canonical_tsv
+    from kg_microbe.utils.graph_schema import canonical_header, canonical_tsv_rows, validate_canonical_tsv
     from kg_microbe.utils.tsv_io import tsv_dict_writer
 
     projected = candidate.graph_rows()
@@ -103,10 +103,11 @@ def _graph(candidate, output, snapshots):
         _require(set(archive.getnames()) == {"manifest.json", "nodes.tsv", "edges.tsv"}, "archive inventory differs")
         manifest = json.load(archive.extractfile("manifest.json"))
         _require(manifest["members"] == identities and manifest["provenance"] == provenance, "archive manifest differs")
-        for path in paths:
+        for path, is_node in zip(paths, (True, False), strict=True):
             raw = archive.extractfile(path.name).read()
             _require(hashlib.sha256(raw).hexdigest() == identities[path.name]["sha256"], "archive bytes differ")
-            roundtrip.append(list(csv.DictReader(io.StringIO(raw.decode()), delimiter="\t", quoting=csv.QUOTE_NONE)))
+            with io.StringIO(raw.decode("utf-8"), newline="") as stream:
+                roundtrip.append(list(canonical_tsv_rows(stream, path=path.name, is_node=is_node)))
     candidate.verify_graph_rows(*roundtrip)
     snapshots.verify()
     return {"members": identities, "archive": archive_identity, "nodes": len(projected[0]), "edges": len(projected[1])}

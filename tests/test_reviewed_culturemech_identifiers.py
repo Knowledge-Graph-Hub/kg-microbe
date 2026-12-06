@@ -1,12 +1,38 @@
 """Scope-aware CM identity review must retain actual signed transition evidence and old coordinates."""
 
+import json
 from copy import deepcopy
 
 import pytest
 
-from kg_microbe.reviewed_culturemech_identifiers import PROFILE, _scope
+from kg_microbe.reviewed_culturemech_identifiers import PROFILE, _scope, build
 from kg_microbe.utils.stable_source_transitions import TransitionReconciliation, _digest
 from tests.test_stable_source_transitions import _fixture, _Guard
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"profile":"one","profile":"two"}',
+        '{"native_subset":{"directory":"one","directory":"two"}}',
+    ],
+)
+def test_selector_rejects_duplicate_fields_before_using_inputs(tmp_path, raw):
+    """Ambiguity in an outer or nested selection is an input error."""
+    selector = tmp_path / "selection.json"
+    selector.write_text(raw, encoding="utf-8")
+    with pytest.raises(ValueError, match="Duplicate bundle JSON key"):
+        build(selector)
+
+
+def test_selector_reaches_native_registry_checks(tmp_path):
+    """A normal selector still delegates to the original registry validator."""
+    registry = tmp_path / "registry.json"
+    registry.write_text("{}", encoding="utf-8")
+    selector = tmp_path / "selection.json"
+    selector.write_text(json.dumps({"profile": PROFILE, "registry": str(registry), "native_subset": {}}))
+    with pytest.raises(ValueError, match="Invalid MIM registry selection"):
+        build(selector)
 
 
 def test_original_position_transition_uses_both_unchanged_scientific_gates(tmp_path):

@@ -145,7 +145,7 @@ def build(selector):
     audit = SourceAdmission()
     selector = Path(selector).absolute()
     require(selector.resolve(strict=True) == selector, "Aliased CM identifier selector")
-    selected = audit.read_json(selector)
+    selected = read_json(audit.capture(selector, retain=True))
     require(
         set(selected) == {"profile", "registry", "native_subset"} and selected["profile"] == PROFILE,
         "Unexpected CM identifier request",

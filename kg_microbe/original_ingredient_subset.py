@@ -174,12 +174,31 @@ def reviewed_interpreter(runtime, audit):
     return executable
 
 
+def _native_import_inventory(root):
+    """Bind the selected package directory and reject unreviewed importable siblings or artifacts."""
+    source = root / "src"
+    package = _path(root, "src/mediaingredientmech")
+    require(set(source.iterdir()) == {package} and package.is_dir(), "Unexpected native import root")
+    for item in package.rglob("*"):
+        require(not item.is_symlink(), "Aliased native package member")
+        if "__pycache__" in item.relative_to(package).parts:
+            # The isolated child redirects standard caches to its own empty directory.
+            require(
+                (item.is_dir() and item.name == "__pycache__")
+                or (item.is_file() and item.parent.name == "__pycache__" and item.suffix == ".pyc"),
+                "Unexpected native cache member",
+            )
+        else:
+            require(item.suffix not in {".pyc", ".pyo"}, "Unexpected standalone native bytecode")
+    return tuple(producer_members(root))
+
+
 def _native(root, runtime, review_path, product, audit, revision):
     """Run the maintained subset validator using the committed producer closure and known native runtime."""
     require(_head(root) == revision, "Different native producer revision")
     # Git object IDs authenticate every first-party file that can enter the native
     # interpreter, including the package initializer, before importing the package.
-    members = producer_members(root)
+    members = audit.capture_resolution(_native_import_inventory, root)
     listing = _git(
         root,
         "ls-tree",

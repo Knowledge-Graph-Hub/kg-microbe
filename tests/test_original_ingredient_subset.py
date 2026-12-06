@@ -111,6 +111,53 @@ def test_same_executable_different_venv_is_refused(tmp_path, monkeypatch):
         subset.reviewed_interpreter(str(other), SourceAdmission())
 
 
+def test_native_imports_bind_only_the_original_verified_package(tmp_path, monkeypatch):
+    """An inert package retains its original path without exposing its parent as an import root."""
+    import sys
+
+    from kg_microbe.original_ingredient_subset import _native_import_inventory
+    from kg_microbe.reviewed_subset_native import bind_native_package
+
+    source = tmp_path / "src"
+    package = source / "mediaingredientmech"
+    (package / "export").mkdir(parents=True)
+    initializer = package / "__init__.py"
+    initializer.touch()
+    (package / "export/source_producer.py").touch()
+    audit = SourceAdmission()
+    assert "src/mediaingredientmech/__init__.py" in audit.capture_resolution(_native_import_inventory, tmp_path)
+    monkeypatch.setattr(sys, "path", [str(source), *sys.path])
+    monkeypatch.setitem(sys.modules, "mediaingredientmech", None)
+    bind_native_package(tmp_path)
+    assert sys.modules["mediaingredientmech"].__file__ == str(initializer)
+    assert sys.modules["mediaingredientmech"].__path__ == [str(package)]
+    assert str(source) not in sys.path
+    audit.verify()
+    (source / "unused_sibling.py").touch()
+    with pytest.raises(ValueError, match="Unexpected native import root"):
+        audit.verify()
+
+
+def test_native_source_rejects_importable_artifacts_outside_the_verified_members(tmp_path):
+    """Reject inert standalone bytecode and unexpected content in otherwise redirectable caches."""
+    from kg_microbe.original_ingredient_subset import _native_import_inventory
+
+    package = tmp_path / "src/mediaingredientmech"
+    (package / "export").mkdir(parents=True)
+    (package / "export/source_producer.py").touch()
+    (package / "__pycache__").mkdir()
+    (package / "__pycache__/unused.cpython-313.pyc").touch()
+    _native_import_inventory(tmp_path)
+    standalone = package / "unused.pyc"
+    standalone.touch()
+    with pytest.raises(ValueError, match="Unexpected standalone native bytecode"):
+        _native_import_inventory(tmp_path)
+    standalone.unlink()
+    (package / "__pycache__/unused.py").touch()
+    with pytest.raises(ValueError, match="Unexpected native cache member"):
+        _native_import_inventory(tmp_path)
+
+
 def test_position_policy_is_versioned_and_rejects_invalid_scopes():
     """Unrelated namespaces, duplicate positions, malformed evidence and free text cannot become review entries."""
     header = "\t".join(FIELDS)

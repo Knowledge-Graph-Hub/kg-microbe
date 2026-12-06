@@ -36,6 +36,7 @@ from kg_microbe.utils.ingredient_identity import (
 )
 from kg_microbe.utils.ingredient_scope import read_scope_metadata
 from kg_microbe.utils.sssom_identity_policy import classify_mapping_row
+from kg_microbe.utils.stable_ingredient_kgx import STABLE_PREFIX
 
 # Module-level cache (loaded once per process). We no longer store a
 # DataFrame — the SSSOM is parsed row-streamed and aggregated into the
@@ -73,6 +74,7 @@ _PRIMARY_FORMULA_INDEX: Optional[Dict[str, str]] = None
 _NATIVE_HYDRATION_NAMES: Dict[str, set] = {}
 _CACHED_PATH: Optional[Path] = None
 _CACHED_DIGEST: Optional[str] = None
+_PERMANENT_MIM_NAMESPACE = False
 _MAPPING_LOAD_AUDIT: dict = {}
 
 # Matches a trailing hydrate specifier:
@@ -245,7 +247,7 @@ def get_mapping_load_audit() -> dict:
     return deepcopy(_MAPPING_LOAD_AUDIT)
 
 
-def _scope_metadata(path: Path) -> dict:
+def _scope_metadata(path: Path, *, include_prefixes: bool = False) -> dict:
     opener = gzip.open if str(path).endswith(".gz") else open
     with opener(path, "rt", encoding="utf-8", newline="") as stream:
         header = []
@@ -253,7 +255,7 @@ def _scope_metadata(path: Path) -> dict:
             if not line.startswith("#"):
                 break
             header.append(line[1:].removeprefix(" "))
-    return read_scope_metadata("".join(header))
+    return read_scope_metadata("".join(header), include_prefixes=include_prefixes)
 
 
 def load_unified_mappings(mappings_path: Optional[Path] = None, *, expected_sha256: Optional[str] = None) -> int:
@@ -340,6 +342,7 @@ def _build_indices(mappings_path: Path):
     global _HYDRATE_EQUIV_INDEX
     global _ENTITY_COUNT
     global _MAPPING_LOAD_AUDIT
+    global _PERMANENT_MIM_NAMESPACE
 
     counts: Counter = Counter()
     exclusions: Counter = Counter()
@@ -371,7 +374,8 @@ def _build_indices(mappings_path: Path):
     hydrate_sets: Dict[str, set] = {}
     broader_categories: Dict[str, set] = {}
     hydrate_lexicals = []
-    scope_metadata = _scope_metadata(mappings_path)
+    scope_metadata = _scope_metadata(mappings_path, include_prefixes=True)
+    _PERMANENT_MIM_NAMESPACE = scope_metadata.get("curie_map", {}).get("MIM") == STABLE_PREFIX
 
     # Which way round the asymmetric predicates read. Absence means legacy, so
     # this repo's behaviour cannot change until MIM declares the flip (#822).
@@ -911,7 +915,13 @@ def get_node_enrichment(curie: str, *, ingredient_bundle=None) -> Dict[str, str]
     empty = {"xref": "", "synonym": "", "name": ""}
     if not curie:
         return empty
-    xrefs = sorted(set(get_xrefs(curie)) | set(ingredient_cas_annotations(curie)))
+    xrefs = get_xrefs(curie)
+    # Here MIM identifies permanent ingredients in the selected SSSOM, but
+    # ordinary KGX expands MIM as a biomedical namespace. Keep the mapping
+    # available to the resolver and omit it from generic node aliases.
+    if _PERMANENT_MIM_NAMESPACE:
+        xrefs = [value for value in xrefs if not re.fullmatch(r"MIM:[0-9]{7}", value)]
+    xrefs = sorted(set(xrefs) | set(ingredient_cas_annotations(curie)))
     synonyms = get_synonyms(curie)
     name = get_canonical_name(curie) or ""
     result = {

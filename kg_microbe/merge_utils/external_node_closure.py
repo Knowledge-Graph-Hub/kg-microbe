@@ -38,7 +38,7 @@ from kg_microbe.utils.external_identifiers import load_taxid_merges, load_taxid_
 from kg_microbe.utils.ontology_resolution import chebi_category
 from kg_microbe.utils.provenance import knowledge_source_tokens, serialize_knowledge_sources
 from kg_microbe.utils.sqlite_read import read_only_sqlite
-from kg_microbe.utils.tsv_io import tsv_dict_writer
+from kg_microbe.utils.tsv_io import tsv_dict_rows, tsv_dict_writer
 
 _SUPPORTED = ("NCBITaxon:", "GO:", "CHEBI:", "MICRO:", "OBI:", "gold:")
 _RDF_ABOUT = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about"
@@ -71,7 +71,7 @@ def _rows(path, quoting=csv.QUOTE_MINIMAL):
             yield from _rows(member, quoting=quoting)
         return
     with Path(path).open(encoding="utf-8", newline="") as handle:
-        yield from csv.DictReader(handle, delimiter="\t", quoting=quoting)
+        yield from tsv_dict_rows(handle, quoting=quoting)
 
 
 def _digest(path):

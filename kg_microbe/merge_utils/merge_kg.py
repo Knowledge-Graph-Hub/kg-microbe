@@ -1,5 +1,6 @@
 """Merging module."""
 
+import csv
 import os
 import shutil
 import tarfile
@@ -7,6 +8,7 @@ import tempfile
 import time
 from contextlib import contextmanager
 from copy import deepcopy
+from functools import partial
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -19,7 +21,8 @@ from kg_microbe.merge_utils.artifact_manifest import (
     write_graph_archive,
     write_loose_manifest,
 )
-from kg_microbe.merge_utils.invariants import check_merged_invariants, unmerged_declaration_files
+from kg_microbe.merge_utils.invariants import check_merged_invariants as check_graph_invariants
+from kg_microbe.merge_utils.invariants import unmerged_declaration_files
 from kg_microbe.merge_utils.merge_contract import validate_merge_semantics
 from kg_microbe.merge_utils.progress import merge_phase
 from kg_microbe.merge_utils.source_qualifications import (
@@ -31,6 +34,9 @@ from kg_microbe.merge_utils.stats_provenance import STATS_OPERATION, annotate_gr
 from kg_microbe.utils.atomic_io import atomic_write
 from kg_microbe.utils.graph_schema import validate_canonical_tsv
 from kg_microbe.utils.source_finalization import verify_finalized_source_files, write_merge_validation_report
+
+# The serializer writes literal canonical TSV. The direct historical invariant reader accepts quoted TSV.
+check_merged_invariants = partial(check_graph_invariants, edge_quoting=csv.QUOTE_NONE)
 
 
 def merge(*args, **kwargs):
@@ -227,6 +233,18 @@ def load_and_merge(
         )
     ]
     qualifications = selected_qualifications(admission, selected_paths)
+    stable_mim = getattr(admission, "stable_mim_build", None)
+    configured = config["merged_graph"].get("source", {}) if not sources else sources
+    if not stable_mim and (
+        "stable_mim_candidate" in configured
+        or any(Path(path).parent.name == "stable_mim_candidate" for path in selected_paths)
+    ):
+        raise ValueError("Private stable MIM requires native source finalization and strict merge admission")
+    if stable_mim:
+        directory, build = stable_mim
+        build.require_destination(
+            config, directory, selected_paths, _validate_publication_paths(config, Path(yaml_file))
+        )
     # KGX writes the destination before post-processing starts. Never give it
     # a published pathname: a later required failure must preserve the old
     # artifact, not merely propagate after KGX has already overwritten it.
@@ -250,7 +268,10 @@ def load_and_merge(
             expected_graph_members=identities,
             native_declarations=getattr(admission, "gold_native_declarations", None),
             source_qualifications=qualifications,
+            **({"stable_mim_receipt": build.receipt} if stable_mim else {}),
         )
+        if stable_mim:
+            build.verify_archive(staged_output)
         if admission is not None:
             admission.verify()
         written = _publish_staged_outputs(staged_output, final_output, stats_outputs, failed_stats)
@@ -459,6 +480,7 @@ def _cleanup_merged_outputs(
     expected_graph_members: Optional[Dict] = None,
     native_declarations=None,
     source_qualifications=(),
+    stable_mim_receipt=None,
 ) -> set:
     r"""
     Validate canonical KGX serialization and package the result without rewriting it.
@@ -590,6 +612,8 @@ def _cleanup_merged_outputs(
             )
             diagnostic = config.get("configuration", {}).get("allow_unfinalized_sources", False)
             provenance["source_finalization"] = {"required": not diagnostic, "diagnostic_opt_out": diagnostic}
+            if stable_mim_receipt is not None:
+                provenance["stable_mim_candidate"] = stable_mim_receipt
             qualification_files, qualification_identities, qualifications = package_qualifications(
                 source_qualifications, output_dir, base
             )

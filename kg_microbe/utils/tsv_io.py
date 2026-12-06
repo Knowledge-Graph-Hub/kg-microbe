@@ -21,6 +21,40 @@ from typing import Any
 LINE_TERMINATOR = "\n"
 
 
+class _LiteralRows:
+    """Iterate unquoted TSV records, retaining the line number expected by DictReader."""
+
+    def __init__(self, lines):
+        """Keep the stream's physical record boundaries and start before the first line."""
+        self.lines = iter(lines)
+        self.line_num = 0
+
+    def __iter__(self):
+        """Return the current reader without restarting the input."""
+        return self
+
+    def __next__(self):
+        """Split only tabs, accepting the same physical line endings as an unquoted reader."""
+        line = next(self.lines).removesuffix("\n").removesuffix("\r")
+        self.line_num += 1
+        return line.split("\t") if line else []
+
+
+def tsv_rows(lines, *, quoting):
+    """Read producer TSV in its declared dialect, including arbitrarily large literal fields."""
+    if quoting == csv.QUOTE_NONE:
+        return _LiteralRows(lines)
+    return csv.reader(lines, delimiter="\t", quoting=quoting)
+
+
+def tsv_dict_rows(lines, *, quoting, strict=False):
+    """Retain DictReader's exact blank, header and ragged-row handling in either dialect."""
+    reader = csv.DictReader(lines, delimiter="\t", quoting=quoting, strict=strict)
+    if quoting == csv.QUOTE_NONE:
+        reader.reader = _LiteralRows(lines)
+    return reader
+
+
 def tsv_writer(handle: Any, **kwargs: Any):
     r"""
     Return a tab-delimited ``csv.writer`` that terminates lines with ``\n``.
@@ -50,4 +84,4 @@ def tsv_dict_writer(handle: Any, fieldnames, **kwargs: Any):
     return csv.DictWriter(handle, fieldnames=fieldnames, **kwargs)
 
 
-__all__ = ["LINE_TERMINATOR", "tsv_dict_writer", "tsv_writer"]
+__all__ = ["LINE_TERMINATOR", "tsv_dict_rows", "tsv_dict_writer", "tsv_rows", "tsv_writer"]

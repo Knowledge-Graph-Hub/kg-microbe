@@ -125,6 +125,94 @@ def candidate_for(fixture):
     return StableSourceCandidate(fixture["native_path"], selection_sha256=sha(fixture["native_path"]))
 
 
+def test_private_stable_mim_strict_build(combined_selection, tmp_path, local_source_schema, monkeypatch):
+    """The explicit CLI source undergoes real native reconstruction, finalization, KGX and archived readback."""
+    import tarfile
+    from multiprocessing.pool import ThreadPool
+
+    import yaml
+    from click.testing import CliRunner
+
+    from kg_microbe.merge_utils import source_freshness
+    from kg_microbe.run import main
+    from kg_microbe.utils import transform_fingerprint
+    from kg_microbe.utils.biolink_model import prepare_kgx
+    from kg_microbe.utils.stable_source_candidate import REGISTERED_OWNER_CONTRACT
+
+    native = Path(__file__).parent / "resources/ingredient_bundle/native"
+    model = tuple(native / file for file in ("biolink-model.yaml", "attributes.yaml", "predicate_mapping.yaml"))
+    monkeypatch.setenv("KG_MICROBE_BIOLINK_MODEL", str(model[0]))
+    monkeypatch.setenv("KG_MICROBE_BIOLINK_PREDICATE_MAP", str(model[2]))
+    monkeypatch.setattr(transform_fingerprint, "SCHEMA_FILES", model)
+    monkeypatch.setattr(source_freshness, "SCHEMA_FILES", model)
+    prepare_kgx()
+    from kgx.cli import cli_utils
+
+    monkeypatch.setattr(cli_utils, "Pool", ThreadPool)
+    fixture = combined_selection
+    fixture["native"]["contract"] = REGISTERED_OWNER_CONTRACT
+    put(fixture["native_path"], fixture["native"])
+    private = tmp_path / "private-build"
+    raw = private / "raw"
+    selection = raw / "stable_mim_candidate" / "selection.json"
+    selection.parent.mkdir(parents=True)
+    external = fixture["root"] / fixture["native"]["source_output"]["path"] / "external-manifest.json"
+    build = {
+        "native_selection": {"path": str(fixture["native_path"]), "sha256": sha(fixture["native_path"])},
+        "integration_selection": {"path": str(fixture["path"]), "sha256": sha(fixture["path"])},
+        "external_manifest_sha256": sha(external),
+    }
+    put(selection, build)
+    config = private / "merge.yaml"
+    shutil.copyfile(Path(__file__).parents[1] / "config/merge.stable-mim-candidate.yaml", config)
+    runner = CliRunner()
+    transform = ["transform", "-s", "stable_mim_candidate", "-i", str(raw), "-o", str(private / "transformed")]
+    merge = ["merge", "-y", str(config)]
+    result = runner.invoke(main, transform, catch_exceptions=False)
+    assert result.exit_code == 0, result.output
+    result = runner.invoke(main, merge, catch_exceptions=False)
+    assert result.exit_code == 0, result.output
+    graph = private / "merged/stable-mim-candidate.tar.gz"
+    with tarfile.open(graph) as archive:
+        manifest = json.load(archive.extractfile("manifest.json"))
+    receipt = manifest["provenance"]["stable_mim_candidate"]
+    assert receipt["production_authorized"] is False and receipt["external_manifest_sha256"] == sha(external)
+    assert receipt["native_selection_sha256"] == sha(fixture["native_path"])
+    assert manifest["provenance"]["source_finalization"] == {"required": True, "diagnostic_opt_out": False}
+    original = sha(graph)
+    copied = tmp_path / "copied" / "transformed" / "stable_mim_candidate"
+    shutil.copytree(private / "transformed/stable_mim_candidate", copied)
+    copied_config = yaml.safe_load(config.read_text())
+    copied_config["merged_graph"]["source"]["stable_mim_candidate"]["input"]["filename"] = [
+        str(copied / name) for name in ("nodes.tsv", "edges.tsv")
+    ]
+    copy_path = private / "copied-source.yaml"
+    copy_path.write_text(yaml.safe_dump(copied_config))
+    result = runner.invoke(main, ["merge", "-y", str(copy_path)])
+    assert result.exit_code != 0 and "outside its selected private workspace" in str(result.exception)
+    assert sha(graph) == original
+    mixed = yaml.safe_load(config.read_text())
+    mixed["merged_graph"]["source"]["legacy_mediadive"] = mixed["merged_graph"]["source"]["stable_mim_candidate"]
+    mixed_config = private / "mixed.yaml"
+    mixed_config.write_text(yaml.safe_dump(mixed))
+    result = runner.invoke(main, ["merge", "-y", str(mixed_config), "-s", "stable_mim_candidate"])
+    assert result.exit_code != 0 and "isolated source-only" in str(result.exception) and sha(graph) == original
+    mixed["configuration"]["allow_unfinalized_sources"] = True
+    mixed_config.write_text(yaml.safe_dump(mixed))
+    result = runner.invoke(main, ["merge", "-y", str(mixed_config), "-s", "stable_mim_candidate"])
+    assert result.exit_code != 0 and "strict merge admission" in str(result.exception) and sha(graph) == original
+    integration_bytes = fixture["path"].read_bytes()
+    fixture["path"].write_bytes(integration_bytes + b" ")
+    result = runner.invoke(main, merge)
+    assert result.exit_code != 0 and sha(graph) == original
+    fixture["path"].write_bytes(integration_bytes)
+    put(selection, {**build, "external_manifest_sha256": "0" * 64})
+    result = runner.invoke(main, merge)
+    assert result.exit_code != 0 and sha(graph) == original
+    result = runner.invoke(main, transform)
+    assert result.exit_code != 0 and "pin differs" in result.output and sha(graph) == original
+
+
 def test_genuine_combined_final_admission_persistence_and_archive(combined_selection, tmp_path, local_source_schema):
     """Real native proof, reviewed transitions, graph persistence and archive agree."""
     fixture = combined_selection

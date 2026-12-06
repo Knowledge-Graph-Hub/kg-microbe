@@ -1,0 +1,18 @@
+# Copy alongside the private raw/ and transformed/ directories before using kg merge -y.
+configuration:
+  output_directory: merged
+merged_graph:
+  name: Private stable MIM final-combined candidate
+  source:
+    stable_mim_candidate:
+      name: stable_mim_candidate
+      input:
+        format: tsv
+        filename:
+          - transformed/stable_mim_candidate/nodes.tsv
+          - transformed/stable_mim_candidate/edges.tsv
+  destination:
+    candidate:
+      format: tsv
+      compression: tar.gz
+      filename: stable-mim-candidate

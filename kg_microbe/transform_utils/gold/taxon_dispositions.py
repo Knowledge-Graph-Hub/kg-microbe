@@ -44,7 +44,7 @@ from kg_microbe.transform_utils.gold.fold_restoration import FoldRestoration
 from kg_microbe.utils.atomic_io import atomic_write
 from kg_microbe.utils.graph_canonicalization import compact_identifier
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired
-from kg_microbe.utils.tsv_io import tsv_writer
+from kg_microbe.utils.tsv_io import tsv_dict_rows, tsv_writer
 
 ROOT = Path(__file__).resolve().parents[3]
 POLICY_PATH = ROOT / "mappings/gold_taxon_dispositions.json"
@@ -151,7 +151,7 @@ def gold_reference_requests(node_paths, edge_paths, *, own_gold=False, quoting=c
 def _rows(path, fields, *, quoting=csv.QUOTE_MINIMAL):
     """Stream strict complete rows and retain physical native coordinates."""
     with Path(path).open(encoding="utf-8", newline="") as stream:
-        reader = csv.DictReader(stream, delimiter="\t", quoting=quoting, strict=True)
+        reader = tsv_dict_rows(stream, quoting=quoting, strict=True)
         header = reader.fieldnames or []
         if len(header) != len(set(header)) or not set(fields).issubset(header):
             raise SourceFinalizationRequired(f"Invalid GOLD disposition input header: {path}")

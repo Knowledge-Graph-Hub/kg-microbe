@@ -1,6 +1,7 @@
 """Check strict, identifier-only reconstruction and publication of the reviewed registry tables."""
 
 import zipfile
+from contextlib import contextmanager
 from types import SimpleNamespace
 
 import pytest
@@ -76,3 +77,59 @@ def test_reproducible_closed_archive(tmp_path):
         package.writestr("free-text.tsv", b"unadmitted content")
     with pytest.raises(ValueError, match="members"):
         registry.verify_archive(other, members)
+
+
+def test_archive_keeps_published_creator_and_closes_file_before_verification(tmp_path, monkeypatch):
+    """Windows and Unix ZIP defaults must yield the same bytes with the writer closed before reopening."""
+    members = {"ids.tsv": b"id\nMIM:0000001\n"}
+    original = tmp_path / "original.zip"
+    registry.publish(original, members)
+    real_init = zipfile.ZipInfo.__init__
+    real_temp = registry.tempfile.NamedTemporaryFile
+    real_verify = registry.verify_archive
+    writers = []
+
+    def windows_creator(entry, *args, **kwargs):
+        """Model the Windows creator default in CPython ZipInfo."""
+        real_init(entry, *args, **kwargs)
+        entry.create_system = 0
+
+    def track_writer(*args, **kwargs):
+        """Retain the staged writer so its closed state is observable."""
+        writer = real_temp(*args, **kwargs)
+        writers.append(writer)
+        return writer
+
+    def verify_closed(path, expected):
+        """Require a closed writer before reopening the archive on disk."""
+        assert len(writers) == 1 and writers[0].closed
+        real_verify(path, expected)
+
+    monkeypatch.setattr(zipfile.ZipInfo, "__init__", windows_creator)
+    monkeypatch.setattr(registry.tempfile, "NamedTemporaryFile", track_writer)
+    monkeypatch.setattr(registry, "verify_archive", verify_closed)
+    second = tmp_path / "second.zip"
+    registry.publish(second, members)
+    assert second.read_bytes() == original.read_bytes()
+    with zipfile.ZipFile(second) as package:
+        assert package.getinfo("ids.tsv").create_system == 3
+
+
+def test_verify_rejects_path_replacement_after_read(tmp_path, monkeypatch):
+    """Even replacement by a separately created byte-identical file must invalidate the open-file observation."""
+    members = {"ids.tsv": b"id\nMIM:0000001\n"}
+    archive, replacement = tmp_path / "selected.zip", tmp_path / "replacement.zip"
+    registry.publish(archive, members)
+    registry.publish(replacement, members)
+    original_open = registry._regular_open
+
+    @contextmanager
+    def replace_after_read(path):
+        """Swap the selected file after the ZIP stream closes and before the final path check."""
+        with original_open(path) as stream:
+            yield stream
+        replacement.replace(path)
+
+    monkeypatch.setattr(registry, "_regular_open", replace_after_read)
+    with pytest.raises(ValueError, match="replaced during verification"):
+        registry.verify_archive(archive, members)

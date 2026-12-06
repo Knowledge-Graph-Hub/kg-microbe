@@ -9,6 +9,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from kg_microbe.edge_snapshot import _regular_open, _signature
 from kg_microbe.transform_utils.mim_registry.graph import RegistryGraph
 from kg_microbe.transform_utils.mim_registry.registry import load_registry_release, require, sha
 from kg_microbe.utils.stable_ingredient_kgx import STABLE_PREFIX, stable_graph_id
@@ -122,22 +123,30 @@ def archive_members(selection, migration):
 
 def verify_archive(archive, members):
     """Compare every member to an independently reconstructed projection and reject extra or duplicate members."""
-    with zipfile.ZipFile(archive) as package:
-        require(sorted(package.namelist()) == sorted(members), "Unexpected registry identifier archive members")
-        for name, raw in members.items():
-            require(package.getinfo(name).file_size == len(raw), f"Unexpected size for {name}")
-            require(package.read(name) == raw, f"Registry identifier archive differs at {name}")
+    path = Path(archive)
+    with _regular_open(path.resolve(strict=True)) as stream:
+        initial = _signature(os.fstat(stream.fileno()))
+        with zipfile.ZipFile(stream) as package:
+            require(sorted(package.namelist()) == sorted(members), "Unexpected registry identifier archive members")
+            for name, raw in members.items():
+                require(package.getinfo(name).file_size == len(raw), f"Unexpected size for {name}")
+                require(package.read(name) == raw, f"Registry identifier archive differs at {name}")
+        require(_signature(os.fstat(stream.fileno())) == initial, "Registry archive changed during verification")
+    require(_signature(path.stat()) == initial, "Registry archive replaced during verification")
 
 
 def publish(archive, members):
     """Read back a reproducible archive in its destination directory before making it visible without clobbering."""
-    with tempfile.NamedTemporaryFile(dir=archive.parent, prefix=".registry-identifiers-") as temporary:
-        with zipfile.ZipFile(temporary, "w") as package:
+    with tempfile.TemporaryDirectory(dir=archive.parent, prefix=".registry-identifiers-") as stage:
+        with (
+            tempfile.NamedTemporaryFile(dir=stage, delete=False) as temporary,
+            zipfile.ZipFile(temporary, "w") as package,
+        ):
             for name, raw in sorted(members.items()):
                 entry = zipfile.ZipInfo(name)
+                entry.create_system = 3  # The published December archive uses the Unix creator on every platform.
                 entry.external_attr = 0o100644 << 16
                 package.writestr(entry, raw, compress_type=zipfile.ZIP_DEFLATED)
-        temporary.flush()
         verify_archive(temporary.name, members)
         os.link(temporary.name, archive)
 

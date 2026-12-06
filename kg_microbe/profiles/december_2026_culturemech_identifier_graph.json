@@ -5,5 +5,12 @@
   "base_graph_archives_sha256": [
     "ad223341291ff7140695d22e8953fcb9c7880e79ed0b0a20cbdcc9daf79aaf36"
   ],
-  "culturemech_results": []
+  "culturemech_results": [
+    {
+      "result_sha256": "8d33a1f250e1d23d79d1859137908ff278dd29006b207bda6b797df5f3b72dde",
+      "native_manifest_sha256": "640b4ad0ff5235bce358b06e8d75482e58688713f600b007b3a4e2f8494fc77b",
+      "transition_ledger_sha256": "921909d57c79210692c61a177816290d61d60c63ef9a56f2f257f63f8c09b455",
+      "producer_commit": "2eba4df99209ba47dc4f4db55efe3352a184b28c"
+    }
+  ]
 }

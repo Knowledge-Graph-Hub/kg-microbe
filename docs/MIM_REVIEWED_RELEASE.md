@@ -141,9 +141,11 @@ selects the stable-ID mapping review, the withdrawal policy and its evidence
 from the same immutable archive. A supported broader mapping must have a
 supported exact KG-Microbe registry handle on its own permanent subject. The
 reader verifies the original registry spelling against the historical MIM ID
-in the disposition-pinned owner YAML. A changed owner file, ambiguous legacy ID
-or withheld exact sibling fails this check. The native SSSOM predicates and
-withdrawal dispositions carry through to candidate reconstruction.
+in the disposition-pinned owner YAML. It rejects a shared registry handle, a
+changed owner file, an ambiguous legacy ID or a withheld exact sibling. For
+every withdrawal, it compares the archived decision and evidence to the emitted
+position, owner, row checksum, reason and disposition. The native SSSOM
+predicates and withdrawal dispositions carry through to candidate reconstruction.
 
 Pinned archive SHA256:
 `51c6029b88a2d1d73ca1cbe13029c9cf60991dc65af2556cec6b1413ee52eb9d`.

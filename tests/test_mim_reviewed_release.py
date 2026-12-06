@@ -446,6 +446,7 @@ def test_supported_broad_relation_retains_all_original_fields_and_predicate(bund
         ("wrong_slug", "same-subject exact registry handle"),
         ("mismatched_sibling", "Conflicting permanent MIM owners"),
         ("reused_owner", "same owner path"),
+        ("shared_exact_handle", "shares its exact registry handle"),
     ],
 )
 def test_stable_broad_match_uses_exact_owner_and_supported_sibling(bundle, defect, message):
@@ -457,8 +458,12 @@ def test_stable_broad_match_uses_exact_owner_and_supported_sibling(bundle, defec
     if defect == "wrong_slug":
         handle["object_id"] = "kgmicrobe.compound:other"
     withheld = dict(zip(FIELDS, WITHHELD, strict=True))
-    _replace_reviewed_rows(directory, [broad, handle], [withheld])
-    rows = [_decision(broad, 1, "SUPPORTED"), _decision(handle, 2, "SUPPORTED"), _decision(withheld, 3, "WITHHOLD")]
+    positive = [broad, handle]
+    if defect == "shared_exact_handle":
+        positive.append(dict(handle, subject_id="MIM:Another"))
+    _replace_reviewed_rows(directory, positive, [withheld])
+    rows = [_decision(row, i, "SUPPORTED") for i, row in enumerate(positive, 1)]
+    rows.append(_decision(withheld, len(rows) + 1, "WITHHOLD"))
     path = "data/ingredients/mapped/Monohydrate.yaml"
     aliases = ["MIM:Monohydrate", "cas:1234"]
     if defect == "ambiguous":

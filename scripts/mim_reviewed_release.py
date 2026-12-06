@@ -296,10 +296,15 @@ def _validate_supported_predicates(rows, dispositions, owner_documents):
         if row["predicate_id"] == "skos:broadMatch":
             subject = row["subject_id"]
             slug = _registry_slug(subject, owners.get(subject), owner_documents)
-            if not any(
-                (subject, prefix + slug) in exact for prefix in ("kgmicrobe.compound:", "kgmicrobe.ingredient:")
-            ):
+            handles = {
+                prefix + slug
+                for prefix in ("kgmicrobe.compound:", "kgmicrobe.ingredient:")
+                if (subject, prefix + slug) in exact
+            }
+            if not handles:
                 raise ValueError("Supported broadMatch needs a same-subject exact registry handle")
+            if subject in owners and any(other != subject and handle in handles for other, handle in exact):
+                raise ValueError("Permanent broader subject shares its exact registry handle with another subject")
 
 
 def validate_reviewed_bundle(

@@ -141,9 +141,10 @@ class NativeSourceReview:
             "withheld_mappings.sssom.tsv",
             "mapping-dispositions.tsv",
         ):
+            key = "registry_manifest" if name == "manifest.json" else "registry_release/" + name
             require(
                 admission.capture(self.candidate.source_output / ("external-" + name))["sha256"]
-                == build.inputs["registry_release/" + name]["sha256"],
+                == build.inputs[key]["sha256"],
                 "Source candidate external partition differs from the admitted registry",
             )
         manifest = singleton.native if singleton else NATIVE_MANIFEST

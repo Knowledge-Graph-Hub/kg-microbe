@@ -228,8 +228,9 @@ def test_separate_kgx_profile_preserves_source_rows_and_rechecks_archive(tmp_pat
     candidate.source_output = tmp_path / "native-source"
     candidate.source_output.mkdir()
     build = SimpleNamespace(inputs={}, graph=SimpleNamespace(nodes=owners), receipt={})
+    (candidate.source_output / "external-manifest.json").write_text("manifest.json")
+    build.inputs["registry_manifest"] = {"sha256": hashlib.sha256(b"manifest.json").hexdigest()}
     for name in (
-        "manifest.json",
         "ingredient_mappings.sssom.tsv",
         "withheld_mappings.sssom.tsv",
         "mapping-dispositions.tsv",
@@ -256,6 +257,7 @@ def test_separate_kgx_profile_preserves_source_rows_and_rechecks_archive(tmp_pat
         calls = []
 
         def native_reload(path, *, manifest_sha256):
+            """Record each pinned native replay at merge admission and archive verification."""
             calls.append((path, manifest_sha256))
             return candidate
 

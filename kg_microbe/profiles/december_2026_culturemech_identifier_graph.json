@@ -1,0 +1,18 @@
+{
+  "profile": "kg-microbe-reviewed-culturemech-identifier-graph/v1",
+  "registry_sha256": "91925ea2de16236bea1f48068cc593b3c2dfd907dc1f4618ee532815616573b0",
+  "release_sha256": "686f09628ae60a102af2e7199bf366663d1c90fd2672aa6470a65ad388423579",
+  "base_graph_archives_sha256": [
+    "ad223341291ff7140695d22e8953fcb9c7880e79ed0b0a20cbdcc9daf79aaf36",
+    "a735b38eaacf924580c396608bb79a33fb19168ff3f0e5e6e478bb7104c8cbee",
+    "4367471a8e69ef0a182725738c8f1183647f518c5bcbc4eb57d501d0cb1638d3"
+  ],
+  "culturemech_results": [
+    {
+      "result_sha256": "8d33a1f250e1d23d79d1859137908ff278dd29006b207bda6b797df5f3b72dde",
+      "native_manifest_sha256": "640b4ad0ff5235bce358b06e8d75482e58688713f600b007b3a4e2f8494fc77b",
+      "transition_ledger_sha256": "921909d57c79210692c61a177816290d61d60c63ef9a56f2f257f63f8c09b455",
+      "producer_commit": "2eba4df99209ba47dc4f4db55efe3352a184b28c"
+    }
+  ]
+}

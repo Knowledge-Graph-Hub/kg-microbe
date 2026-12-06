@@ -77,7 +77,7 @@ def _index(values, field, label):
 class TransitionReconciliation:
     """Require an exact paired-review entry for every final-route owner change."""
 
-    def __init__(self, guard, selection, payload, bindings):
+    def __init__(self, guard, selection, payload, bindings, *, original_subset=False):
         """Bind a selected ledger to immutable historical and native evidence."""
         self.guard = guard
         self.selection = selection
@@ -89,6 +89,7 @@ class TransitionReconciliation:
         self._seen = {}
         self._reports = {}
         self._checks = {}
+        self.original_subset = original_subset
         self.declaration = selection["owner_transitions"]
         if self.declaration is None:
             return
@@ -323,10 +324,26 @@ class TransitionReconciliation:
                 "transition current owner is not selected",
             )
             self.guard.read({"path": current_owner, "sha256": claim["owner_record_sha256"]})
-        cases = self.source_review["cases"]
         position = claim["source_position"]
-        _require(position <= len(cases), "transition native case is missing")
-        case = cases[position - 1]
+        if self.original_subset:
+            _require(
+                self.source_review.get("capability") == "reviewed-original-source-subset-v1"
+                and "cases" not in self.source_review,
+                "requires native original-position subset",
+            )
+            found = [
+                case
+                for case in self.source_review["reviewed_cases"]
+                if type(case["source_position"]) is int
+                and case["source_position"] == position
+                and case["source_id"] == claim["source_id"]
+            ]
+            _require(len(found) == 1, "transition original position or source differs")
+            case = found[0]
+        else:
+            cases = self.source_review["cases"]
+            _require(position <= len(cases), "transition native case is missing")
+            case = cases[position - 1]
         _require(
             case["source_position"] == position
             and case["owner_record"] == current_owner

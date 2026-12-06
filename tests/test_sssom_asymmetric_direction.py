@@ -170,7 +170,9 @@ class PromotedMappingPairTest(TestCase):
         )
         # The reviewed baseline had no asymmetric rows. The four new directed
         # relations require explicit SKOS semantics; legacy fixtures stay separate.
-        self.assertEqual(metadata["curie_map"]["MIM"], "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_")
+        self.assertEqual(
+            metadata["curie_map"]["MIM"], "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_"
+        )
         self.assertEqual(metadata["predicate_semantics"], "skos")
         self.assertEqual(read_predicate_semantics(UNIFIED), "skos")
         # The unified version preserves historical baseline metadata. It must not

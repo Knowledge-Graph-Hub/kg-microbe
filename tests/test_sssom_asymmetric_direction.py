@@ -11,6 +11,7 @@ asymmetric direction remains independently covered by
 import gzip
 import hashlib
 import json
+import re
 from collections import Counter
 from pathlib import Path
 from unittest import TestCase
@@ -35,12 +36,12 @@ CATALASE_SCOPE = REPO_ROOT / "tests" / "resources" / "mediadive" / "catalase_sco
 # Byte identities accepted together in the immutable-export promotion review.
 # Updating a release requires reviewing both products, not regenerating these
 # expectations from whichever files happen to be present in the checkout.
-SOURCE_COMMIT = "0dac278466699129a083343a921c2e0ca18a9ab4"
-MANIFEST_SHA256 = "b02a92446e8a613fd0d96b0dd8147d439733fcf73e731b363a6388e95d616703"
-SUPPORTED_SHA256 = "7e68fea7fd788928f29c7671156198af101baaa3b3051f19bab78a5479d2a940"
-UNIFIED_SHA256 = "f1314a41ede9b143c595399ada5178e52306364e69b467810cf71e7cdc4be23d"
-CONSERVATIVE_WRITER_SHA256 = "ade61c8ac18bd7f1883e7c43a7ef7c5637c4774af7b8f4593ae4e6f5682fd95f"
-RELEASE_PIN_SHA256 = "8c66be0b68dcb773a908b17de56ff34b6270dc9eebf114e759552b07c3907cd5"
+SOURCE_COMMIT = "865c13d8e6be03144d555babcc4e916ba98eef68"
+MANIFEST_SHA256 = "686f09628ae60a102af2e7199bf366663d1c90fd2672aa6470a65ad388423579"
+SUPPORTED_SHA256 = "e170af70812d976709b9792070ecb82c7c6559dc95dd8f2f17ae72ae1f682865"
+UNIFIED_SHA256 = "2f538fa6d6e3ae9f5067b0f07ced70ec2a7a6d750d092f18346daa294f642afe"
+CONSERVATIVE_WRITER_SHA256 = "b4a6b9d22aff75e88fa4b1d5370a1a76128d3f8e2ea8188c3c66a235c1408071"
+RELEASE_PIN_SHA256 = "70d6558cb9a0f8f014e3205cf9afd2fedcbb90ef2587550d8ccad1b594666705"
 PRIOR_CLAIMS_SHA256 = "629198d090f7e45f7f17ce97a124eb9cad879b0bb066930b11ea8cf80ce15b2c"
 POTATO_SCOPE_SHA256 = "b4755925efe8cde9871569b047e28c185ac56e2cba6295fca20fef2901062723"
 P3556_SCOPE_SHA256 = "7c06f4e2179356ddf1d917a6938cba5e3bdf6669f42a29019b93963e4a70646c"
@@ -95,15 +96,15 @@ class VendoredSetShapeTest(TestCase):
         self.assertEqual(self.pin["files"][SSSOM.name], SUPPORTED_SHA256)
         self.assertEqual(_sha256(SSSOM), SUPPORTED_SHA256)
 
-    def test_only_the_1739_supported_native_assertions_are_vendored(self):
-        """Retain native support, including the separately held downstream exact claim."""
+    def test_only_the_1723_supported_native_assertions_are_vendored(self):
+        """Retain the December supported partition and its two directed broader claims."""
         self.assertEqual(
-            Counter(row["predicate_id"] for row in self.rows), {"skos:exactMatch": 1737, "skos:broadMatch": 2}
+            Counter(row["predicate_id"] for row in self.rows), {"skos:exactMatch": 1721, "skos:broadMatch": 2}
         )
-        self.assertTrue(all(row["subject_id"].startswith("MIM:") for row in self.rows))
+        self.assertTrue(all(re.fullmatch(r"MIM:[0-9]{7}", row["subject_id"]) for row in self.rows))
         self.assertTrue(all(row["subject_label"] and row["object_id"] for row in self.rows))
-        self.assertEqual(len({row["subject_id"] for row in self.rows}), 1690)
-        self.assertEqual(len({row["subject_label"] for row in self.rows}), 1690)
+        self.assertEqual(len({row["subject_id"] for row in self.rows}), 1675)
+        self.assertEqual(len({row["subject_label"] for row in self.rows}), 1675)
 
     def test_supported_header_declares_skos_and_the_reviewed_version(self):
         """Keep explicit SKOS direction and the native supported subset date."""
@@ -117,7 +118,7 @@ class VendoredSetShapeTest(TestCase):
         self.assertEqual(self.metadata["curie_map"]["skos"], "http://www.w3.org/2004/02/skos/core#")
         self.assertEqual(
             self.metadata["curie_map"]["MIM"],
-            "https://github.com/CultureBotAI/MediaIngredientMech/blob/main/data/ingredients/mapped/",
+            "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_",
         )
 
 
@@ -169,6 +170,9 @@ class PromotedMappingPairTest(TestCase):
         )
         # The reviewed baseline had no asymmetric rows. The four new directed
         # relations require explicit SKOS semantics; legacy fixtures stay separate.
+        self.assertEqual(
+            metadata["curie_map"]["MIM"], "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_"
+        )
         self.assertEqual(metadata["predicate_semantics"], "skos")
         self.assertEqual(read_predicate_semantics(UNIFIED), "skos")
         # The unified version preserves historical baseline metadata. It must not
@@ -275,10 +279,10 @@ class PromotedMappingPairTest(TestCase):
         invalid_endpoints = Counter()
         retained_invalid = Counter()
         expected_native_rows = {
-            ("MIM:Mucin", "skos:exactMatch", "NCIT:C16883", "biolink:ChemicalEntity"): 1,
+            ("MIM:0001728", "skos:exactMatch", "NCIT:C16883", "biolink:ChemicalEntity"): 1,
             ("kgm.name:mucin", "skos:exactMatch", "NCIT:C16883", "biolink:ChemicalEntity"): 1,
             ("kgm.name:mucus_glycoprotein", "skos:closeMatch", "NCIT:C16883", "biolink:ChemicalEntity"): 1,
-            ("MIM:Sugar", "skos:exactMatch", "NCIT:C71939", "biolink:Food"): 1,
+            ("MIM:0002405", "skos:exactMatch", "NCIT:C71939", "biolink:Food"): 1,
             ("kgm.name:sugar", "skos:exactMatch", "NCIT:C71939", "biolink:Food"): 1,
         }
         rows = 0
@@ -320,11 +324,11 @@ class PromotedMappingPairTest(TestCase):
                     added_provenance[full_row] += 1
             if row["object_id"] in {"NCIT:C16883", "NCIT:C71939"}:
                 native_rows[(row["subject_id"], row["predicate_id"], row["object_id"], row["object_category"])] += 1
-        self.assertEqual(rows, 591914)
-        self.assertEqual(len(entities), 120173)
+        self.assertEqual(rows, 591882)
+        self.assertEqual(len(entities), 120164)
         self.assertEqual(
             predicates,
-            {"skos:exactMatch": 336027, "skos:closeMatch": 255879, "skos:broadMatch": 4, "skos:relatedMatch": 4},
+            {"skos:exactMatch": 336003, "skos:closeMatch": 255871, "skos:broadMatch": 4, "skos:relatedMatch": 4},
         )
         self.assertEqual(predicates["skos:broadMatch"], 4)
         self.assertEqual(predicates["skos:narrowMatch"], 0)

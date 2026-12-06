@@ -51,6 +51,8 @@ def export_fixture(tmp_path):
     """Provide source and artifact bytes, never actual scientific mapping approval."""
     data = {key: value.encode() for key, value in json.loads(FIXTURE.read_text()).items()}
     pin = cli.load_release_pin(REPO_ROOT)
+    # The immutable source fixture predates the permanent-ID and withdrawal recipe.
+    pin["export_recipe"]["id"] = "reviewed_sssom_v1"
     release = tmp_path / "release"
     release.mkdir()
     names = {

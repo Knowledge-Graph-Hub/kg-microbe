@@ -1,0 +1,203 @@
+{
+  "schema_version": 1,
+  "origin": {
+    "repository": "https://github.com/CultureBotAI/MediaIngredientMech",
+    "commit": "865c13d8e6be03144d555babcc4e916ba98eef68",
+    "source_path": "mappings/ingredient_mappings.sssom.tsv",
+    "source_sha256": "3d9f1ac412209266034319542f225918b78b4e6a8e0658b53ee0689b4fb4dafe",
+    "review_path": "reports/stable_ids_1265_20261108/mapping-review.json",
+    "review_sha256": "81b015e0757178a3793419205bd2db71c7040a35bab1a14af831c168c004eab7",
+    "source_archive_sha256": "27d5a1fa8a21b52e7d4583806f6fd92e7d9fa96f3bafdee316d7de4da2646501",
+    "release_manifest_sha256": "686f09628ae60a102af2e7199bf366663d1c90fd2672aa6470a65ad388423579",
+    "official_supported_sha256": "e170af70812d976709b9792070ecb82c7c6559dc95dd8f2f17ae72ae1f682865",
+    "migration_sha256": "176456535a350e72617d5223ce05d6f3338a19844f5269d49d364cc696b90ca9"
+  },
+  "claims": [
+    {
+      "position": 926,
+      "row": {
+        "subject_id": "MIM:0000836",
+        "subject_label": "D-(+)-melezitose monohydrate",
+        "predicate_id": "skos:broadMatch",
+        "object_id": "CHEBI:6731",
+        "object_label": "melezitose",
+        "object_source": "obo:chebi.owl",
+        "mapping_justification": "semapv:ManualMappingCuration",
+        "source": "MIM:CultureBotHT|MIM:anchor_cas_hydrate_records|MIM:MIM curation (#342)|MIM:MIM curation (#901); PubChem CID 16217716; ChEBI:6731|MIM:curator=claude|kgm:mediaingredientmech_reviewed[manifest=9bb29d5605d93dea351be9624d99c5d8ada57d4b9831b22764957b784bd685af]|kgm:native_ontology:chebi",
+        "mapping_date": "2026-11-01",
+        "confidence": "0.9",
+        "comment": "",
+        "other": "",
+        "validation_method": ""
+      },
+      "decision": {
+        "source_position": 926,
+        "row_sha256": "dc06594bf0650fb5a96014b45dffca40806d877b48ce20285de6113a8066ad75",
+        "subject_id": "MIM:0000836",
+        "predicate_id": "skos:broadMatch",
+        "object_id": "CHEBI:6731",
+        "owner_record": "data/ingredients/mapped/D-_-melezitose_Monohydrate.yaml",
+        "owner_record_sha256": "59ddf541b31427b16941c9fcedd7fac97537da2422dae47fdd49cd7a31204c1b",
+        "disposition": "SUPPORTED",
+        "review_reason": "Fresh row-specific assessment supports the monohydrate-to-melezitose form-of relation. The inspected monohydrate InChI minus its one water component equals both PubChem CID 92817 and active CHEBI:6731 exactly, including stereochemistry. MAPPING_SEMANTICS sections 1-3 require NARROW_MATCH to emit skos:broadMatch with a B1 handle; this is neither exact parent identity nor an ontology subclass claim. The actual parent row publishes no other tokens.",
+        "review_evidence": "reports/stable_ids_1265_20261108/mapping-evidence.json",
+        "evidence_key": "926"
+      }
+    },
+    {
+      "position": 927,
+      "row": {
+        "subject_id": "MIM:0000836",
+        "subject_label": "D-(+)-melezitose monohydrate",
+        "predicate_id": "skos:exactMatch",
+        "object_id": "cas:10030-67-8",
+        "object_label": "D-(+)-melezitose monohydrate",
+        "object_source": "registry:cas",
+        "mapping_justification": "semapv:ManualMappingCuration",
+        "source": "MIM:CultureBotHT|MIM:anchor_cas_hydrate_records|MIM:MIM curation (#342)|MIM:MIM curation (#901); PubChem CID 16217716; ChEBI:6731|MIM:curator=claude|kgm:mediaingredientmech_reviewed[manifest=9bb29d5605d93dea351be9624d99c5d8ada57d4b9831b22764957b784bd685af]|kgm:native_ontology:chebi",
+        "mapping_date": "2026-11-01",
+        "confidence": "0.99",
+        "comment": "Registry/identity row preserving cas:10030-67-8 alongside parent CHEBI:6731.",
+        "other": "CAS:10030-67-8",
+        "validation_method": "none|UNKNOWN_TERM|2026-07-07"
+      },
+      "decision": {
+        "source_position": 927,
+        "row_sha256": "bdea91cb103cbab9514e3f8528657bf7346a2592999baed24c0c174a5348e2a9",
+        "subject_id": "MIM:0000836",
+        "predicate_id": "skos:exactMatch",
+        "object_id": "cas:10030-67-8",
+        "owner_record": "data/ingredients/mapped/D-_-melezitose_Monohydrate.yaml",
+        "owner_record_sha256": "59ddf541b31427b16941c9fcedd7fac97537da2422dae47fdd49cd7a31204c1b",
+        "disposition": "SUPPORTED",
+        "review_reason": "Fresh assessment of corrected owner bytes supports exact cas:10030-67-8 identity for D-(+)-melezitose monohydrate. PubChem CID 16217716 names this CAS through its ChemIDplus, FDA GSRS and NZ EPA annotations and has the matching monohydrate formula and stereochemical InChI; CultureBotHT row 1142 separately records the same supplied form and CAS. The actual CAS:10030-67-8 other token is a same-subject display label. This conclusion replaces, rather than inherits, the withdrawn old-owner approval.",
+        "review_evidence": "reports/stable_ids_1265_20261108/mapping-evidence.json",
+        "evidence_key": "927"
+      }
+    },
+    {
+      "position": 2610,
+      "row": {
+        "subject_id": "MIM:0002339",
+        "subject_label": "Sodium perchlorate monohydrate",
+        "predicate_id": "skos:broadMatch",
+        "object_id": "CHEBI:132103",
+        "object_label": "sodium perchlorate",
+        "object_source": "obo:chebi.owl",
+        "mapping_justification": "semapv:ManualMappingCuration",
+        "source": "MIM:CultureBotHT|MIM:CHEBI via OLS (stem-substring)|MIM:MIM curation (#342)|MIM:MIM curation (#901); PubChem CID 516899; ChEBI:132103|MIM:curator=claude|kgm:native_ontology:chebi",
+        "mapping_date": "2026-11-01",
+        "confidence": "0.9",
+        "comment": "",
+        "other": "",
+        "validation_method": ""
+      },
+      "decision": {
+        "source_position": 2610,
+        "row_sha256": "59ebab5665b5691ff39bb9aeb89ab641392e9b64e19d8938a7cf9500f32741dd",
+        "subject_id": "MIM:0002339",
+        "predicate_id": "skos:broadMatch",
+        "object_id": "CHEBI:132103",
+        "owner_record": "data/ingredients/mapped/Sodium_Perchlorate_Monohydrate.yaml",
+        "owner_record_sha256": "8d177236510aa2186d3e43e53c095a80c596e804c97d09a4f45fed234c03522c",
+        "disposition": "SUPPORTED",
+        "review_reason": "The actual sodium perchlorate monohydrate row is supported as a form-of skos:broadMatch to CHEBI:132103 sodium perchlorate. Archived PubChem CID516899 has one water component in addition to the sodium/perchlorate structure represented by the water-free ChEBI parent. The parent row has empty other and validation_method cells, resolving the old hydrate-CAS alias leakage and providing an explicit asymmetric relation instead of inherited closeMatch approval. This supports the bounded relation, not global exhaustion of exact ontology alternatives.",
+        "review_evidence": "reports/stable_ids_1265_20261108/mapping-evidence.json",
+        "evidence_key": "2610"
+      }
+    },
+    {
+      "position": 2611,
+      "row": {
+        "subject_id": "MIM:0002339",
+        "subject_label": "Sodium perchlorate monohydrate",
+        "predicate_id": "skos:exactMatch",
+        "object_id": "cas:7791-07-3",
+        "object_label": "Sodium perchlorate monohydrate",
+        "object_source": "registry:cas",
+        "mapping_justification": "semapv:ManualMappingCuration",
+        "source": "MIM:CultureBotHT|MIM:CHEBI via OLS (stem-substring)|MIM:MIM curation (#342)|MIM:MIM curation (#901); PubChem CID 516899; ChEBI:132103|MIM:curator=claude|kgm:native_ontology:chebi",
+        "mapping_date": "2026-11-01",
+        "confidence": "0.99",
+        "comment": "Registry/identity row preserving cas:7791-07-3 alongside parent CHEBI:132103.",
+        "other": "CAS:7791-07-3",
+        "validation_method": "none|UNKNOWN_TERM|2026-07-07"
+      },
+      "decision": {
+        "source_position": 2611,
+        "row_sha256": "4670c89b82055b6aae87505d610e9d02482d7ebbcdbbb322d317d169f38809dc",
+        "subject_id": "MIM:0002339",
+        "predicate_id": "skos:exactMatch",
+        "object_id": "cas:7791-07-3",
+        "owner_record": "data/ingredients/mapped/Sodium_Perchlorate_Monohydrate.yaml",
+        "owner_record_sha256": "8d177236510aa2186d3e43e53c095a80c596e804c97d09a4f45fed234c03522c",
+        "disposition": "SUPPORTED",
+        "review_reason": "The actual exact cas:7791-07-3 row denotes the supplied sodium perchlorate monohydrate. PubChem CID516899 CAS annotations, complete water-containing InChI/formula and CultureBotHT physical row403 agree with the corrected owner. The sole CAS:7791-07-3 display alias denotes that same form. Both historical parent/CAS rows were WITHHOLD: this is a fresh claim assessment, not inherited or withdrawn prior CAS approval, and it does not certify CAS as globally optimal grounding.",
+        "review_evidence": "reports/stable_ids_1265_20261108/mapping-evidence.json",
+        "evidence_key": "2611"
+      }
+    },
+    {
+      "position": 3013,
+      "row": {
+        "subject_id": "MIM:0000836",
+        "subject_label": "D-(+)-melezitose monohydrate",
+        "predicate_id": "skos:exactMatch",
+        "object_id": "kgmicrobe.compound:d-_-melezitose_monohydrate",
+        "object_label": "D-(+)-melezitose monohydrate",
+        "object_source": "kgm:compound",
+        "mapping_justification": "semapv:ManualMappingCuration",
+        "source": "MIM:CultureBotHT|MIM:anchor_cas_hydrate_records|MIM:MIM curation (#342)|MIM:MIM curation (#901); PubChem CID 16217716; ChEBI:6731|MIM:curator=claude|kgm:mediaingredientmech_reviewed[manifest=9bb29d5605d93dea351be9624d99c5d8ada57d4b9831b22764957b784bd685af]|kgm:native_ontology:chebi",
+        "mapping_date": "2026-11-01",
+        "confidence": "0.99",
+        "comment": "Registry/identity row (Rule B1) for broadMatch subject; kg-microbe primary id kgmicrobe.compound:d-_-melezitose_monohydrate alongside parent CHEBI:6731.",
+        "other": "CAS:10030-67-8",
+        "validation_method": ""
+      },
+      "decision": {
+        "source_position": 3013,
+        "row_sha256": "a359968fe77775eba0dd20784a140d78517ce901c47cb40d031d60dfd6e955e9",
+        "subject_id": "MIM:0000836",
+        "predicate_id": "skos:exactMatch",
+        "object_id": "kgmicrobe.compound:d-_-melezitose_monohydrate",
+        "owner_record": "data/ingredients/mapped/D-_-melezitose_Monohydrate.yaml",
+        "owner_record_sha256": "59ddf541b31427b16941c9fcedd7fac97537da2422dae47fdd49cd7a31204c1b",
+        "disposition": "SUPPORTED",
+        "review_reason": "Fresh assessment supports the actual native-generated kgmicrobe.compound:d-_-melezitose_monohydrate exact handle for this same CAS-primary supplied-form subject. PubChem chemistry establishes one defined chemical and the owner is SINGLE_INGREDIENT; the handle preserves the subject slug and satisfies the repository section 2/section 3 step 2 B1 contract without collapsing the hydrate into CHEBI:6731. Receipt 20 proves this exact full row was newly added. The CAS display token denotes the same monohydrate; no prior handle approval is inherited.",
+        "review_evidence": "reports/stable_ids_1265_20261108/mapping-evidence.json",
+        "evidence_key": "3013"
+      }
+    },
+    {
+      "position": 3014,
+      "row": {
+        "subject_id": "MIM:0002339",
+        "subject_label": "Sodium perchlorate monohydrate",
+        "predicate_id": "skos:exactMatch",
+        "object_id": "kgmicrobe.compound:sodium_perchlorate_monohydrate",
+        "object_label": "Sodium perchlorate monohydrate",
+        "object_source": "kgm:compound",
+        "mapping_justification": "semapv:ManualMappingCuration",
+        "source": "MIM:CultureBotHT|MIM:CHEBI via OLS (stem-substring)|MIM:MIM curation (#342)|MIM:MIM curation (#901); PubChem CID 516899; ChEBI:132103|MIM:curator=claude|kgm:native_ontology:chebi",
+        "mapping_date": "2026-11-01",
+        "confidence": "0.99",
+        "comment": "Registry/identity row (Rule B1) for broadMatch subject; kg-microbe primary id kgmicrobe.compound:sodium_perchlorate_monohydrate alongside parent CHEBI:132103.",
+        "other": "CAS:7791-07-3",
+        "validation_method": ""
+      },
+      "decision": {
+        "source_position": 3014,
+        "row_sha256": "e4c329287e21677ac44dcd4992a0addc5169b4d3798044ae987836c36d0e6d4e",
+        "subject_id": "MIM:0002339",
+        "predicate_id": "skos:exactMatch",
+        "object_id": "kgmicrobe.compound:sodium_perchlorate_monohydrate",
+        "owner_record": "data/ingredients/mapped/Sodium_Perchlorate_Monohydrate.yaml",
+        "owner_record_sha256": "8d177236510aa2186d3e43e53c095a80c596e804c97d09a4f45fed234c03522c",
+        "disposition": "SUPPORTED",
+        "review_reason": "The actual new kgmicrobe.compound:sodium_perchlorate_monohydrate exact row is supported as the native B1 namespace handle for this same defined CAS-primary chemical subject. The exact lower-case subject slug, SINGLE_INGREDIENT owner, independently supported monohydrate chemistry and receipt21 addition agree. The sole CAS display alias denotes the same form. This handle is not a competing external primary identity and grants no role approval.",
+        "review_evidence": "reports/stable_ids_1265_20261108/mapping-evidence.json",
+        "evidence_key": "3014"
+      }
+    }
+  ]
+}

@@ -162,6 +162,7 @@ def test_oversized_source_information_roundtrips_losslessly(tmp_path):
     nodes, edges = project_stable_candidate(payload, manifest_sha256=MANIFEST)
 
     def verify(read_nodes, read_edges):
+        """Compare every canonical archive field with its projected value."""
         assert read_nodes == nodes
         assert read_edges == edges
 

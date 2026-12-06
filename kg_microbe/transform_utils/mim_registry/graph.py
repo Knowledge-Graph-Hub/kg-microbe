@@ -15,7 +15,7 @@ from kg_microbe.utils.ingredient_bundle_contract import canonical_json, read_jso
 from kg_microbe.utils.stable_ingredient_kgx import ASSERTION_JSON, stable_graph_id
 from scripts.mim_reviewed_release import row_sha256
 
-KINDS = {"registry_owner", "external_reference", "mapping_decision"}
+KINDS = {"registry_owner", "mapping_decision"}
 
 
 def external_target(identifier):
@@ -47,8 +47,6 @@ def validate_fields(row, *, is_node):
         require(kind in KINDS, "Wrong reviewed registry kind")
         if kind == "registry_owner":
             require(stable_graph_id(identifier) == identifier, "Wrong registered owner graph ID")
-        elif kind == "external_reference":
-            require(external_target(identifier), "Local identifier in reviewed registry external node")
         else:
             require(
                 re.fullmatch(r"MIM\.assertion:[0-9a-f]{64}-[1-9][0-9]*", identifier)
@@ -121,7 +119,12 @@ class RegistryGraph:
                 self._edge(info, "biolink:related_to", owner, "IAO:0000136", evidence, AUTOMATED_AGENT)
                 if eligible:
                     if target not in self.nodes:
-                        self._node(target, "external_reference", "")
+                        self.nodes[target] = {
+                            "id": target,
+                            "category": "biolink:NamedThing",
+                            "name": "",
+                            "provided_by": MIM_KNOWLEDGE_SOURCE,
+                        }
                     self._edge(owner, raw["predicate_id"], target, raw["predicate_id"], evidence, mapping_agent(raw))
         require(not any(decisions.values()), "Unrepresented released disposition")
 
@@ -162,18 +165,17 @@ class RegistryGraph:
                 not any(row.get(field) for field in ("same_as", "xref", "synonym")),
                 "Unreviewed aliases in registry graph",
             )
-            require(
-                expected
-                and all(
-                    row.get(k) == expected[k]
-                    for k in ("ingredient_record_kind", "ingredient_profile", "ingredient_bundle_sha256")
-                ),
-                "Missing or altered native registry node",
-            )
-            if expected["ingredient_record_kind"] != "external_reference":
+            require(expected, "Missing or altered native registry node")
+            if "ingredient_record_kind" in expected:
                 require(
-                    all(row.get(k) == expected[k] for k in ("name", "category", "provided_by")),
+                    all(row.get(key) == value for key, value in expected.items()),
                     "Changed registry owner or assertion node",
+                )
+            else:
+                require(
+                    external_target(row["id"])
+                    and not any(value for key, value in row.items() if key.startswith("ingredient_")),
+                    "External target carries MIM record metadata",
                 )
             found[row["id"]] += 1
         for row in edge_rows:

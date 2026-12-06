@@ -58,7 +58,8 @@ def test_reviewed_registry_keeps_unmapped_nodes_complete_decisions_and_external_
     assert [item["row"] for item in info] == released
     assert [item["decision"]["disposition"] for item in info] == ["SUPPORTED"] * 4 + ["WITHHOLD"]
     for row in graph.nodes.values():
-        validate_fields(row, is_node=True)
+        if row.get("ingredient_profile"):
+            validate_fields(row, is_node=True)
     for row in graph.edges.values():
         validate_fields(row, is_node=False)
         expected_agent = (
@@ -71,6 +72,13 @@ def test_reviewed_registry_keeps_unmapped_nodes_complete_decisions_and_external_
     with pytest.raises(ValueError, match="Unauthorized active"):
         validate_fields(dict(lexical, agent_type="manual_agent"), is_node=False)
     graph.verify(graph.nodes.values(), graph.edges.values())
+    native_nodes = list(copy.deepcopy(graph.nodes).values())
+    external = next(row for row in native_nodes if row["id"] == "CHEBI:1")
+    external.update(name="Native term", category="biolink:ChemicalEntity", provided_by="infores:chebi")
+    graph.verify(native_nodes, graph.edges.values())
+    external["ingredient_record_kind"] = "registry_owner"
+    with pytest.raises(ValueError, match="External target carries MIM"):
+        graph.verify(native_nodes, graph.edges.values())
 
 
 def test_reviewed_registry_rejects_unauthorized_identity_edge_and_changed_evidence():

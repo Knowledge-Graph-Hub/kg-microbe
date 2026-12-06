@@ -23,3 +23,12 @@ Place this selection in `../reviewed-mim-source-supplements/selection.json` next
 ```
 
 Run `poetry run kg merge -y merge.reviewed-source-supplement.yaml` from the checkout. KGM admits all 55 ordinary members from the 15 original producers and the native registry. It checks ordinary rows against an ordinary-only KGX merge and indexes the two source edges alongside the previously qualified assertions. Both loose and archived output must match that complete membership. The archive is `data/merged-reviewed-source-supplement/merged-kg-reviewed-source-supplement.tar.gz`. Its native source edges can be queried from the original provider identifier to the corresponding permanent ingredient owner.
+
+The full selector can also admit either of two independently reviewed singleton packages. Add a member under `packages` with the corresponding scope name, absolute candidate directory and pinned manifest digest. Each singleton checks its own complete native package, all four released mapping members, registered owner, original provider generation and every native occurrence against the current MediaDive graph. The graph publishes one identity edge per provider. Selecting both singletons and the two-case package yields four source links covering five original observations.
+
+| Scope name | Permanent owner | Original MediaDive recipe assertions | Candidate manifest SHA-256 |
+|---|---|---|---|
+| `mediadive-1315` | `MIM.ingredient:0002290` | `3033#recipe/6` | `08d40211ab71394e12d25b12b9d93db3035b8f1d865140675f16b2bc068030ec` |
+| `mediadive-2364` | `MIM.ingredient:0002870` | `6086#recipe/1`, `6233#recipe/1` | `a9343479e8c207bea9dd790523c5731247f54f6afc8b367c815f1c854b4c95e9` |
+
+Ingredient 2364 maps to the permanent nutrient-agar owner. Its external mapping status remains `UNMAPPED`.

@@ -23,12 +23,12 @@ SOURCES = {"mediadive.ingredient:1977", "mediadive.ingredient:2024"}
 OPTION = "reviewed_mim_source_supplement"
 
 
-def source_assertions(candidate):
+def source_assertions(candidate, *, subjects=SOURCES, native_manifest=NATIVE_MANIFEST):
     """Select only supported source identity edges and their separate, unmodified native decision records."""
     require(
         candidate.selection["contract"] == REGISTERED_OWNER_CONTRACT
-        and candidate.selection["source_output"]["manifest_sha256"] == NATIVE_MANIFEST,
-        "Expected the registered-owner two-source review for December",
+        and candidate.selection["source_output"]["manifest_sha256"] == native_manifest,
+        "Expected the selected registered-owner native review",
     )
     _, graph = candidate.graph_rows()
     claims, evidence = {}, {}
@@ -49,13 +49,13 @@ def source_assertions(candidate):
                 "Unexpected native source identity",
             )
             claims[source] = row
-    require(claims.keys() == evidence.keys() == SOURCES, "Native source supplement scope differs")
+    require(claims.keys() == evidence.keys() == subjects, "Native source supplement scope differs")
     return claims, evidence
 
 
 def verify_coordinates(media, candidate, claims, evidence, registry_nodes, admission):
     """Read the complete original declarations and observations at the native review's one-based coordinates."""
-    nodes, edges, providers = {}, {}, {}
+    nodes, edges, providers, proofs = {}, {}, {}, {}
     for source, claim in claims.items():
         decision = json.loads(evidence[source][ASSERTION_JSON])["payload"]
         payload = decision["payload"]
@@ -98,15 +98,28 @@ def verify_coordinates(media, candidate, claims, evidence, registry_nodes, admis
             and hashlib.sha256(canonical_json(record)).hexdigest() == occurrence["provider_record_sha256"],
             "Native reviewer and provider record differ",
         )
+        proofs[occurrence["original_assertion"]] = {
+            "source": source,
+            "owner": claim["object"],
+            "native_position": payload["occurrences"][0]["position"],
+            "ordinary_node_row": node_position,
+            "ordinary_edge_row": edge_position,
+            "ordinary_edge_payload_sha256": hashlib.sha256(canonical_json(observed)).hexdigest(),
+            "ordinary_declaration_sha256": hashlib.sha256(canonical_json(declaration)).hexdigest(),
+            "provider_pointer": occurrence["original_provider_pointer"],
+            "provider_sha256": occurrence["original_provider_sha256"],
+            "source_record_sha256": occurrence["provider_record_sha256"],
+        }
     for name, expected, is_node in (("nodes.tsv", nodes, True), ("edges.tsv", edges, False)):
         actual = {i: row for i, row in enumerate(read_graph(media / name, nodes=is_node), 1) if i in expected}
         require(actual == expected, f"Reviewed source coordinate or original fields changed in {name}")
+    return proofs
 
 
 class NativeSourceReview:
     """Bind one immutable native scientific review to the current physical source and released registry."""
 
-    def __init__(self, option, admission, media, output, build):
+    def __init__(self, option, admission, media, output, build, *, singleton=None):
         """Admit the complete selected product and independently match four external member pins."""
         require(isinstance(option, dict) and set(option) == {"directory", "manifest_sha256"}, "Invalid source selector")
         self.package = Path(option["directory"])
@@ -117,7 +130,10 @@ class NativeSourceReview:
             "Select an absolute source candidate directory independent of the graph output",
         )
         self.package_pin = option["manifest_sha256"]
-        require(self.package_pin == PACKAGE_MANIFEST, "Select the authenticated December two-source package")
+        require(
+            self.package_pin == (singleton.package if singleton else PACKAGE_MANIFEST),
+            "Select the authenticated native source package",
+        )
         self.candidate = StableSourceCandidate.reload(self.package, manifest_sha256=self.package_pin)
         for name in (
             "manifest.json",
@@ -130,15 +146,28 @@ class NativeSourceReview:
                 == build.inputs["registry_release/" + name]["sha256"],
                 "Source candidate external partition differs from the admitted registry",
             )
-        claims, evidence = source_assertions(self.candidate)
-        verify_coordinates(media, self.candidate, claims, evidence, build.graph.nodes, admission)
+        manifest = singleton.native if singleton else NATIVE_MANIFEST
+        claims, evidence = source_assertions(
+            self.candidate, subjects={singleton.source} if singleton else SOURCES, native_manifest=manifest
+        )
+        if singleton:
+            from kg_microbe.merge_utils.singleton_source_review import verify_singleton
+
+            coordinates = verify_singleton(
+                singleton, media, self.candidate, claims, evidence, build.graph.nodes, admission
+            )
+        else:
+            coordinates = verify_coordinates(media, self.candidate, claims, evidence, build.graph.nodes, admission)
         self.claims = list(claims.values())
         self.receipt = {
-            "profile": "reviewed-mediadive-source-supplement/1920",
+            "profile": "reviewed-mediadive-singleton/" + singleton.source
+            if singleton
+            else "reviewed-mediadive-source-supplement/1920",
             "candidate_manifest_sha256": self.package_pin,
-            "native_source_manifest_sha256": NATIVE_MANIFEST,
+            "native_source_manifest_sha256": manifest,
             "source_edges": self.claims,
             "native_source_decision_rows": evidence,
+            "source_coordinates": coordinates,
         }
 
     def verify_current(self):

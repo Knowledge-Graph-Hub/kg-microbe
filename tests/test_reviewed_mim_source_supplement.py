@@ -106,7 +106,7 @@ def corpus(tmp_path):
         decision = dict(
             binding={"object_id": "MIM:" + suffix},
             disposition="SUPPORTED",
-            payload=dict(source_id=source, source_row=original, occurrences=[dict(row=occurrence)]),
+            payload=dict(source_id=source, source_row=original, occurrences=[dict(position=pos, row=occurrence)]),
         )
         rows.extend(
             [

@@ -2,13 +2,14 @@
 
 from kg_microbe.merge_utils.registry_default import DefaultRegistryOverlay
 from kg_microbe.merge_utils.reviewed_mim_source_supplement import NativeSourceReview
+from kg_microbe.merge_utils.singleton_source_review import SINGLETONS
 from kg_microbe.transform_utils.mim_registry.registry import require
 from kg_microbe.utils.ingredient_bundle_contract import read_json
 
 
 def selected_source_reviews(selection):
     """Select a separate native admission policy for each accepted scientific scope."""
-    policies = {"mediadive-1977-2024": NativeSourceReview}
+    policies = {"mediadive-1977-2024": None, **SINGLETONS}
     require(
         isinstance(selection, dict)
         and set(selection) == {"profile", "packages"}
@@ -35,16 +36,20 @@ class FullSourceSupplement(DefaultRegistryOverlay):
         root = output.parent.parent
         selector = root.parent / "reviewed-mim-source-supplements/selection.json"
         selection = read_json(admission.capture(selector, retain=True))
-        self.reviews, claims = {}, {}
-        for scope, policy in selected_source_reviews(selection).items():
-            review = policy(
+        self.reviews, claims, locators = {}, {}, set()
+        for scope, singleton in selected_source_reviews(selection).items():
+            review = NativeSourceReview(
                 selection["packages"][scope],
                 admission,
                 root / "data/transformed/mediadive",
                 output,
                 admission.mim_registry_build[1],
+                singleton=singleton,
             )
             self.reviews[scope] = review
+            coordinates = review.receipt["source_coordinates"]
+            require(not locators.intersection(coordinates), "Native source reviews overlap at a provider observation")
+            locators.update(coordinates)
             for claim in review.claims:
                 require(claim["subject"] not in claims, "Scientific source scopes overlap")
                 claims[claim["subject"]] = claim
@@ -53,6 +58,7 @@ class FullSourceSupplement(DefaultRegistryOverlay):
             "selector_sha256": admission.capture(selector)["sha256"],
             "packages": {scope: review.receipt for scope, review in self.reviews.items()},
             "additional_edges": len(claims),
+            "original_provider_occurrences": len(locators),
         }
 
     def verify_archive(self, directory):

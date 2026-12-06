@@ -30,7 +30,7 @@ def test_real_full_configuration_refuses_missing_native_selection():
         DefaultRegistryOverlay(full, SourceAdmission(), [], ROOT / "data/merged-reviewed-registry")
 
 
-@pytest.mark.parametrize("supplement", [False, True])
+@pytest.mark.parametrize("supplement", [0, 2, 4])
 def test_native_full_registry_before_image_and_compressed_readback(
     tmp_path, local_source_schema, monkeypatch, supplement
 ):
@@ -42,7 +42,9 @@ def test_native_full_registry_before_image_and_compressed_readback(
     x = {"id": "CHEBI:100", "name": "Original ordinary", "category": "biolink:ChemicalEntity", "synonym": "original"}
     y = {"id": "mediadive.ingredient:1977", "name": "Ordinary source", "category": "biolink:NamedThing"}
     owner = dict(y, id="MIM.ingredient:0000001", name="Registered")
-    second_source, second_owner = dict(y, id="mediadive.ingredient:2024"), dict(owner, id="MIM.ingredient:0000002")
+    providers = [y, *(dict(y, id=f"mediadive.ingredient:{i}") for i in (2024, 1315, 2364))]
+    owners = [owner, *(dict(owner, id=f"MIM.ingredient:{i:07d}") for i in (2, 2290, 2870))]
+    expected_claims = {p["id"]: t["id"] for p, t in zip(providers[:supplement], owners[:supplement], strict=True)}
     observation = {
         "subject": y["id"],
         "object": x["id"],
@@ -54,10 +56,10 @@ def test_native_full_registry_before_image_and_compressed_readback(
     }
     for folder, nodes, edges in (
         (first, [x, y], [dict(observation, source_record="first")]),
-        (second, [dict(x, synonym="second"), second_source], [dict(observation, source_record="second")]),
+        (second, [dict(x, synonym="second"), *providers[1:]], [dict(observation, source_record="second")]),
         (
             registry,
-            [owner, second_owner, dict(x, name="External authority", synonym="")],
+            [*owners, dict(x, name="External authority", synonym="")],
             [dict(observation, subject=owner["id"])],
         ),
     ):
@@ -90,12 +92,12 @@ def test_native_full_registry_before_image_and_compressed_readback(
             native_row(
                 "source_identity",
                 {},
-                subject=provider["id"],
+                subject=provider,
                 predicate="skos:exactMatch",
                 relation="skos:exactMatch",
-                object=target["id"],
+                object=target,
             )
-            for provider, target in ((y, owner), (second_source, second_owner))
+            for provider, target in expected_claims.items()
         )
     layer.directory = registry
     layer.receipt = {"full_default": {}}
@@ -107,8 +109,8 @@ def test_native_full_registry_before_image_and_compressed_readback(
         staged = layer.stage_full(path, 2)
         merge(str(staged), processes=2)
     layer.verify_loose(output)
-    assert layer.receipt["full_default"]["all_nodes"] == 5
-    assert layer.receipt["full_default"]["all_edges"] == (5 if supplement else 3)
+    assert layer.receipt["full_default"]["all_nodes"] == 9
+    assert layer.receipt["full_default"]["all_edges"] == 3 + supplement
     provenance = {"mim_registry": layer.receipt, "source_finalization": {"required": True, "diagnostic_opt_out": False}}
     (output / "manifest.json").write_text(json.dumps({"provenance": provenance}))
     with tarfile.open(output / (archive_name + ".tar.gz"), "w:gz") as archive:
@@ -118,7 +120,7 @@ def test_native_full_registry_before_image_and_compressed_readback(
     nodes = list(read_graph(output / (archive_name + "_nodes.tsv"), nodes=True))
     edges = list(read_graph(output / (archive_name + "_edges.tsv"), nodes=False))
     actual = {(row["subject"], row["object"]) for row in edges if row["object"].startswith("MIM.ingredient:")}
-    assert actual == ({(y["id"], owner["id"]), (second_source["id"], second_owner["id"])} if supplement else set())
+    assert actual == set(expected_claims.items())
     with pytest.raises(ValueError, match="Missing ordinary"):
         layer.verify_graph(nodes, edges[1:])
     with pytest.raises(ValueError, match="duplicated complete"):

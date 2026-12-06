@@ -249,6 +249,7 @@ def load_and_merge(
         )
     elif (
         "mim_registry" in selected_names
+        or "reviewed_mim_source_supplement" in config.get("configuration", {})
         or "mediadive_reviewed_mim" in config["merged_graph"].get("source", {})
         or any(Path(value).parent.name == "mim_registry" for value in selected_paths)
         or registry

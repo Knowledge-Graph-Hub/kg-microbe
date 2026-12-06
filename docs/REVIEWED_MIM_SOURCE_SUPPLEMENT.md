@@ -1,0 +1,7 @@
+# Two reviewed MediaDive provider links
+
+The explicit December source supplement joins two original provider identifiers to registered ingredients. MediaDive ingredient 1977 maps to MIM:0000761 and ingredient 2024 maps to MIM:0000760. Both source assertions were reviewed independently against the original records. Their withdrawn external identifications remain in the registry’s evidence partition.
+
+Copy `config/merge.mim-registry-source-supplement.yaml` to the private registry workspace. Supply the absolute persisted candidate directory, its SHA-256 manifest pin and the two original finalized MediaDive paths. Run `poetry run kg merge -y "$RUN/merge.mim-registry-source-supplement.yaml"`. The output goes to `$RUN/merged-registry-mediadive-source-supplement/`. Both input producers must pass strict source finalization in the selected checkout. [Registry and ordinary graph inputs](REVIEWED_MIM_MEDIADIVE.md)
+
+KGM reloads the complete native candidate and compares its four external release members with the registry. It checks the two original provider JSON pointers, both entire graph observations and both entire declarations at their reviewed positions. The resulting graph adds the two native source-identity edges, retaining their evidence envelopes and every original edge and node. The graph manifest carries the two complete native source decisions and their reviews. The native package and archived graph are checked again before normal publication to the private output directory.

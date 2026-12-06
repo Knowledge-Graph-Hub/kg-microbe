@@ -68,6 +68,9 @@ def namespace_readback(identifiers):
 class ReviewedMediaDiveOverlay:
     """Retain ordinary node labels, aliases and endpoints alongside the separate released MIM evidence."""
 
+    archive_name = ARCHIVE
+    output_name = "merged-registry-mediadive"
+
     def __init__(self, config, admission, paths, output, directory, build):
         """Require both strictly admitted producer pairs and the exact December lookup generation."""
         graph = config["merged_graph"]
@@ -76,8 +79,9 @@ class ReviewedMediaDiveOverlay:
             set(graph["source"]) == SOURCES
             and len(members) == len(set(members)) == 4
             and not graph.get("operations")
-            and list(graph["destination"].values()) == [{"format": "tsv", "compression": "tar.gz", "filename": ARCHIVE}]
-            and output == directory.parent.parent / "merged-registry-mediadive",
+            and list(graph["destination"].values())
+            == [{"format": "tsv", "compression": "tar.gz", "filename": self.archive_name}]
+            and output == directory.parent.parent / self.output_name,
             "Select both complete reviewed sources and their dedicated private destination",
         )
         for name, settings in graph["source"].items():
@@ -239,14 +243,14 @@ class ReviewedMediaDiveOverlay:
 
     def verify_archive(self, directory):
         """Authenticate the strict merged provenance and read back each actual KGX member."""
-        with tarfile.open(Path(directory) / (ARCHIVE + ".tar.gz")) as tar:
+        with tarfile.open(Path(directory) / (self.archive_name + ".tar.gz")) as tar:
             provenance = json.load(tar.extractfile("manifest.json"))["provenance"]
             require(
                 provenance.get(SOURCE) == self.receipt
                 and provenance["source_finalization"] == {"required": True, "diagnostic_opt_out": False},
                 "Missing original mixed source admission",
             )
-            names = (ARCHIVE + "_nodes.tsv", ARCHIVE + "_edges.tsv")
+            names = (self.archive_name + "_nodes.tsv", self.archive_name + "_edges.tsv")
             require(
                 all(len([m for m in tar.getmembers() if m.name == name and m.isfile()]) == 1 for name in names),
                 "Missing or duplicate mixed graph member",
@@ -263,6 +267,6 @@ class ReviewedMediaDiveOverlay:
     def verify_loose(self, directory):
         """Read the first-write KGX graph before any reports or packaging."""
         self.verify_graph(
-            read_graph(directory / (ARCHIVE + "_nodes.tsv"), nodes=True),
-            read_graph(directory / (ARCHIVE + "_edges.tsv"), nodes=False),
+            read_graph(directory / (self.archive_name + "_nodes.tsv"), nodes=True),
+            read_graph(directory / (self.archive_name + "_edges.tsv"), nodes=False),
         )

@@ -189,7 +189,7 @@ def validate_stable_ingredient_fields(row, *, is_node):
         raise ValueError("Unapproved mappings must remain information assertions")
 
 
-def project_stable_candidate(native_payload, *, manifest_sha256):
+def project_stable_candidate(native_payload, *, manifest_sha256, include_registered_owners=False):
     """
     Project validated decisions without owner replacement, ontology inference or approval.
 
@@ -314,6 +314,10 @@ def project_stable_candidate(native_payload, *, manifest_sha256):
         )
 
     node(candidate, "candidate_manifest")
+    if include_registered_owners:
+        # The native bridge validates a one-to-one match between active registry IDs and current records.
+        for owner_id, owner in sorted(native_payload["owners"].items()):
+            node(stable_graph_id(owner_id), "stable_concept", owner["record"]["preferred_term"])
     information({"lane": "candidate_context", "payload": context})
     supported_sources = {}
     for decision in native_payload["source_decisions"]:

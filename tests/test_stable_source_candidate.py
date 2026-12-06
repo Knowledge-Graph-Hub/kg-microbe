@@ -18,6 +18,7 @@ from kg_microbe.utils import stable_source_candidate
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json
 from kg_microbe.utils.stable_source_candidate import (
     CONTRACT,
+    REGISTERED_OWNER_CONTRACT,
     StableSourceCandidate,
     _Snapshots,
     producer_members,
@@ -90,6 +91,31 @@ def native_selection(tmp_path):
     path = tmp_path / "selection.json"
     value = select(root, producer, executable, path)
     return root, path, value
+
+
+def test_registered_owner_selection_round_trip(native_selection, tmp_path):
+    """Replay the selected graph version and account for every active native owner."""
+    _, path, selection = native_selection
+    selection["contract"] = REGISTERED_OWNER_CONTRACT
+    put(path, selection)
+    candidate = StableSourceCandidate(path, selection_sha256=sha(path))
+    output = tmp_path / "registered-owners"
+    pin = candidate.export_candidate(output)
+    restored = StableSourceCandidate.reload(output, manifest_sha256=pin)
+    nodes, edges = restored.graph_rows()
+    owners = {owner.replace("MIM:", "MIM.ingredient:", 1) for owner in restored.payload()["owners"]}
+    assert {row["id"] for row in nodes if row["ingredient_record_kind"] == "stable_concept"} == owners
+    restored.verify_graph_rows(nodes, edges)
+    next(row for row in nodes if row["id"] in owners)["name"] = "altered name"
+    with pytest.raises(ValueError, match="graph rows differ"):
+        restored.verify_graph_rows(nodes, edges)
+    manifest_path = output / "manifest.json"
+    manifest = json.loads(manifest_path.read_bytes())
+    assert manifest["contract"] == REGISTERED_OWNER_CONTRACT
+    manifest["contract"] = CONTRACT
+    put(manifest_path, manifest)
+    with pytest.raises(ValueError, match="persisted candidate mode"):
+        StableSourceCandidate.reload(output, manifest_sha256=sha(manifest_path))
 
 
 def test_snapshot_same_bytes_replacement_refused(tmp_path):

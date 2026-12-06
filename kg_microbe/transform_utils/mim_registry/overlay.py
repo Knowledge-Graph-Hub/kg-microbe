@@ -39,6 +39,31 @@ def node_identity(row):
     }
 
 
+def namespace_readback(identifiers):
+    """Expand and contract every actual permanent owner, retaining the biomedical MIM prefix in the same KGX scope."""
+    from kg_microbe.merge_utils.local_context import local_prefix_context
+    from kg_microbe.utils.stable_ingredient_kgx import STABLE_PREFIX
+
+    with local_prefix_context(stable_mim=True):
+        from kgx.utils.kgx_utils import contract, expand
+
+        owners = sorted(identifier for identifier in identifiers if identifier.startswith("MIM.ingredient:"))
+        require(owners, "Missing registered owner in mixed namespace readback")
+        for owner in owners:
+            local = owner.split(":", 1)[1]
+            uri = STABLE_PREFIX + local
+            require(expand(owner) == uri and contract(uri) == owner, "Incorrect permanent MIM URI in paired graph")
+        local = owners[0].split(":", 1)[1]
+        biomedical = "MIM:" + local
+        biomedical_uri = expand(biomedical)
+        require(biomedical_uri == "http://identifiers.org/mim/" + local, "Changed biomedical MIM namespace")
+    return {
+        "permanent_prefix": STABLE_PREFIX,
+        "checked_owners": len(owners),
+        "biomedical_control": {biomedical: biomedical_uri},
+    }
+
+
 class ReviewedMediaDiveOverlay:
     """Retain ordinary node labels, aliases and endpoints alongside the separate released MIM evidence."""
 
@@ -128,6 +153,7 @@ class ReviewedMediaDiveOverlay:
                 "unified_sha256": UNIFIED,
                 "ordinary_declarations_preserved": self.shared,
                 "upstream_closure": closure,
+                "namespace_readback": namespace_readback(self.nodes),
                 "nodes": len(self.nodes),
                 "edges": sum(self.edges.values()),
             },
@@ -194,6 +220,10 @@ class ReviewedMediaDiveOverlay:
         require(
             nodes == self.nodes.keys() and edges == self.edges, "Mixed graph changed source assertions or membership"
         )
+        require(
+            namespace_readback(nodes) == self.receipt["overlay"]["namespace_readback"],
+            "Mixed namespace readback changed",
+        )
 
     def verify_archive(self, directory):
         """Authenticate the strict merged provenance and read back each actual KGX member."""
@@ -217,3 +247,10 @@ class ReviewedMediaDiveOverlay:
                     canonical_tsv_rows(nodes, path=names[0], is_node=True),
                     canonical_tsv_rows(edges, path=names[1], is_node=False),
                 )
+
+    def verify_loose(self, directory):
+        """Read the first-write KGX graph before any reports or packaging."""
+        self.verify_graph(
+            read_graph(directory / (ARCHIVE + "_nodes.tsv"), nodes=True),
+            read_graph(directory / (ARCHIVE + "_edges.tsv"), nodes=False),
+        )

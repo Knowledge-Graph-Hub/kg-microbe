@@ -261,6 +261,8 @@ def load_and_merge(
                     path = staged_output / f"{destination['filename']}{suffix}"
                     identities[path] = file_identity(path)
                     progress.advance(1)
+        if registry and hasattr(registry, "verify_loose"):
+            registry.verify_loose(staged_output)
         failed_stats = _cleanup_merged_outputs(
             str(staged_config),
             original_yaml_file=yaml_file,

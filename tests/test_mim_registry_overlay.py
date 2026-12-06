@@ -28,7 +28,9 @@ def write_graph(path, rows, *, nodes):
         writer.writerows(rows)
 
 
-def test_mixed_graph_preserves_colliding_source_label_aliases_and_whole_observation(tmp_path, local_source_schema):
+def test_mixed_graph_preserves_colliding_source_label_aliases_and_whole_observation(
+    tmp_path, local_source_schema, monkeypatch
+):
     """A fixture exercises both process namespace routing and actual native KGX loose/archived bytes."""
     import json
     import tarfile
@@ -36,6 +38,8 @@ def test_mixed_graph_preserves_colliding_source_label_aliases_and_whole_observat
 
     from kg_microbe.merge_utils.merge_kg import merge
 
+    schema = Path(__file__).parent / "resources/merge_offline_context/biolink-model.yaml"
+    monkeypatch.setenv("KG_MICROBE_BIOLINK_MODEL", str(schema))
     registry = tmp_path / "transformed/mim_registry"
     media = tmp_path / "transformed/mediadive"
     config = yaml.safe_load((Path(__file__).parents[1] / "config/merge.mim-registry-mediadive.yaml").read_text())
@@ -77,6 +81,10 @@ def test_mixed_graph_preserves_colliding_source_label_aliases_and_whole_observat
 
     with patch("kgx.cli.cli_utils.Pool", ThreadPool):
         merge(str(config_path), processes=1)
+    candidate.verify_loose(output)
+    namespace = candidate.receipt["overlay"]["namespace_readback"]
+    assert namespace["checked_owners"] == 1
+    assert namespace["biomedical_control"] == {"MIM:0000001": "http://identifiers.org/mim/0000001"}
     (output / "manifest.json").write_text(
         json.dumps(
             {

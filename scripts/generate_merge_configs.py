@@ -53,6 +53,8 @@ def _render_variant(base: Dict[str, Any], name: str, spec: Dict[str, Any]) -> st
             raise ValueError(f"{name}: added source already exists: {source!r}")
         sources[source] = definition
 
+    if "output_directory" in spec:
+        config["configuration"]["output_directory"] = spec["output_directory"]
     merged_graph["destination"]["merged-kg-tsv"]["filename"] = spec["output_filename"]
     operations = merged_graph.get("operations", [])
     if not operations:

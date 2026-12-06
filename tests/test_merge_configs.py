@@ -66,7 +66,7 @@ def _active_dirs(path: Path) -> set:
     for line in path.read_text().splitlines():
         if line.lstrip().startswith("#"):
             continue
-        match = re.search(r"data/transformed/([^/\s]+)/", line)
+        match = re.search(r"(?:data/|\.\./reviewed-mim-registry/)transformed/([^/\s]+)/", line)
         if match:
             dirs.add(match.group(1))
     return dirs
@@ -133,6 +133,7 @@ def test_the_default_merge_reads_what_the_default_transform_writes(tmp_path):
 #: and drifted seven sources behind (#827). ``test_every_config_has_a_declared
 #: _relationship`` closes that by making an undeclared config a failure.
 CONFIG_RELATIONS = {
+    "merge.reviewed-registry.yaml": ({"mim_registry"}, set()),
     "merge_bakta.yaml": ({"bakta", "cog", "kegg"}, set()),
     "merge.noprego.yaml": (set(), {"prego_habitat"}),
     "merge.prego-full.yaml": ({"prego"}, {"prego_habitat"}),

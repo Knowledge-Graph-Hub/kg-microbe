@@ -72,7 +72,10 @@ def merge(*args, **kwargs):
     try:
         selected_sources = args[1] if len(args) > 1 else kwargs.get("source")
         keys = selected_sources or config["merged_graph"].get("source", {})
-        stable_mim = set(keys) == {"mim_registry", "mediadive_reviewed_mim"} or permanent_mim_scope(keys)
+        stable_mim = set(keys) in (
+            {"mim_registry", "mediadive_reviewed_mim"},
+            {"mim_registry", "ordinary_default_reviewed_mim"},
+        ) or permanent_mim_scope(keys)
         with (
             local_prefix_context(stable_mim=stable_mim),
             direct_export_scope(parse_load_config(config_path), selected_sources),
@@ -201,6 +204,8 @@ def load_and_merge(
     """
     config = parse_load_config(yaml_file)
     _validate_release_destinations(config)
+    if "ordinary_default_reviewed_mim" in config["merged_graph"].get("source", {}):
+        raise ValueError("The ordinary before-image is generated inside the full reviewed registry merge")
     _validate_publication_paths(config, Path(yaml_file))
     if sources:
         _assert_sources_exist(yaml_file, sources)
@@ -234,7 +239,15 @@ def load_and_merge(
     qualifications = selected_qualifications(admission, selected_paths)
     registry = getattr(admission, "mim_registry_build", None)
     selected_names = config["merged_graph"].get("source", {}) if not sources else sources
-    if (
+    if any(
+        dest["filename"] == "merged-kg-reviewed-registry" for dest in config["merged_graph"]["destination"].values()
+    ):
+        from kg_microbe.merge_utils.registry_default import DefaultRegistryOverlay
+
+        registry = DefaultRegistryOverlay(
+            config, admission, selected_paths, _validate_publication_paths(config, Path(yaml_file))
+        )
+    elif (
         "mim_registry" in selected_names
         or "mediadive_reviewed_mim" in config["merged_graph"].get("source", {})
         or any(Path(value).parent.name == "mim_registry" for value in selected_paths)
@@ -247,9 +260,16 @@ def load_and_merge(
     # a published pathname: a later required failure must preserve the old
     # artifact, not merely propagate after KGX has already overwritten it.
     with _staged_merge_configuration(yaml_file) as (staged_config, staged_output, final_output, stats_outputs):
-        if registry and hasattr(registry, "stage"):
+        staged_kgx = staged_config
+        if registry and hasattr(registry, "stage_full"):
+            staged_kgx = registry.stage_full(staged_config, processes)
+        elif registry and hasattr(registry, "stage"):
             registry.stage(staged_config)
-        merged_graph = merge(str(staged_config), source=list(sources) if sources else None, processes=processes)
+        merged_graph = merge(
+            str(staged_kgx),
+            source=list(sources) if sources and staged_kgx == staged_config else None,
+            processes=processes,
+        )
         # Pin ALL first-write pairs before any report runs, including reports
         # for an earlier destination. Packaging already hashes bytes as it
         # writes; compare those hashes rather than add another terminal scan.

@@ -148,23 +148,23 @@ class _AssertedSubclassAdapter:
     def __init__(self, connection):
         """Use the already opened read-only local authority connection."""
         self.connection = connection
+        self.parents = {}
 
     def ancestors(self, term_id, predicates):
         """Follow is-a edges, excluding chemical-role links and other relations."""
         if predicates != ["rdfs:subClassOf"]:
             raise ValueError("External ChEBI classification requires asserted subclass ancestry")
-        query = """
-            WITH RECURSIVE ancestor(id) AS (
-                SELECT object FROM statements
-                WHERE subject=? AND predicate='rdfs:subClassOf' AND object IS NOT NULL
-                UNION
-                SELECT statement.object FROM statements AS statement
-                JOIN ancestor ON statement.subject=ancestor.id
-                WHERE statement.predicate='rdfs:subClassOf' AND statement.object IS NOT NULL
-            )
-            SELECT id FROM ancestor
-        """
-        return (row[0] for row in self.connection.execute(query, (term_id,)))
+        query = "SELECT object FROM statements WHERE subject=? AND predicate='rdfs:subClassOf' AND object IS NOT NULL"
+        ancestors = set()
+        pending = [term_id]
+        while pending:
+            subject = pending.pop()
+            if subject not in self.parents:
+                self.parents[subject] = {row[0] for row in self.connection.execute(query, (subject,))}
+            unseen = self.parents[subject] - ancestors
+            ancestors.update(unseen)
+            pending.extend(unseen)
+        return ancestors
 
 
 def _ontology_decisions(raw_dir, prefix, targets, decisions, authorities):
@@ -174,6 +174,7 @@ def _ontology_decisions(raw_dir, prefix, targets, decisions, authorities):
         return
     authorities[path.name] = _digest(path)
     with read_only_sqlite(f"file:{path}?mode=ro") as connection:
+        ancestry = _AssertedSubclassAdapter(connection)
         for original in targets:
             current, seen = original, set()
             while True:
@@ -208,7 +209,7 @@ def _ontology_decisions(raw_dir, prefix, targets, decisions, authorities):
                         (aspects[value] for value in sorted(namespace) if value in aspects), "biolink:OntologyClass"
                     )
                     if prefix == "CHEBI":
-                        category = chebi_category(current, _AssertedSubclassAdapter(connection))
+                        category = chebi_category(current, ancestry)
                     decisions[original] = {
                         "canonical_id": current,
                         "disposition": "retired_id_replaced" if current != original else "authority_declaration",

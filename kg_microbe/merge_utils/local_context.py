@@ -13,6 +13,17 @@ _NATIVE_PREFIXES = {"rheav": "http://rdf.rhea-db.org/"}
 _USERS = 0
 _PREVIOUS = {}
 _ACTIVE = None
+_PERMANENT_MIM_SOURCES = frozenset({"mim_registry", "stable_mim_candidate"})
+
+
+def permanent_mim_scope(sources):
+    """Require one isolated numerical-MIM namespace wherever a permanent graph is selected."""
+    selected = set(sources)
+    if not selected.intersection(_PERMANENT_MIM_SOURCES):
+        return False
+    if len(selected) != 1:
+        raise ValueError("Permanent MIM source requires an isolated KGX namespace context")
+    return True
 
 
 def _pinned_prefix_map():
@@ -44,12 +55,26 @@ def _pinned_prefix_map():
 
 
 @contextmanager
-def local_prefix_context():
+def local_prefix_context(*, stable_mim=False):
     """Seed all real KGX prefix readers, restoring exact prior entries after nested users finish."""
     from kgx.config import jsonld_context_map
 
     global _USERS, _PREVIOUS, _ACTIVE
     context = _pinned_prefix_map()
+    if stable_mim:
+        from kg_microbe.utils.ingredient_kgx import ingredient_kgx_profile
+        from kg_microbe.utils.stable_ingredient_kgx import stable_ingredient_kgx_profile
+
+        # The same CURIE prefix denotes historical filename-based ingredients in the old graph.
+        # Only this explicit permanent scope rebinds it; biomedical MIM is owned by Biolink.
+        context = context.copy()
+        historical = ingredient_kgx_profile()["prefixes"]["MIM.ingredient"]
+        if context.pop("MIM.ingredient", None) != historical:
+            raise ValueError("Unrecognized legacy MIM.ingredient namespace")
+        for prefix, uri in stable_ingredient_kgx_profile()["prefixes"].items():
+            if prefix == "MIM" or (prefix in context and context[prefix] != uri):
+                raise ValueError(f"Conflicting permanent MIM graph namespace: {prefix}")
+            context[prefix] = uri
     # Never hold a process-global lock over KGX's pool lifecycle: thread-pool
     # callers and forked workers must be able to enter their own parser scope.
     with _CONTEXT_LOCK:

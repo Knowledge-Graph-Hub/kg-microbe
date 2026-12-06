@@ -2,6 +2,7 @@
 
 import zipfile
 from contextlib import contextmanager
+from hashlib import sha256
 from types import SimpleNamespace
 
 import pytest
@@ -68,6 +69,7 @@ def test_reproducible_closed_archive(tmp_path):
     registry.publish(first, members)
     registry.publish(other, members)
     assert first.read_bytes() == other.read_bytes()
+    assert sha256(first.read_bytes()).hexdigest() == "50807a6c30a25af9ab91e6c3c97cb2f5e06c0c25d16d2ab4614f6503ad0887fc"
     with pytest.raises(FileExistsError):
         registry.publish(first, members)
     registry.verify_archive(first, members)

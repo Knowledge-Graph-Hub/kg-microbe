@@ -2,9 +2,13 @@
 
 import argparse
 import csv
+import ctypes
 import io
 import json
+import os
 import re
+import sys
+import tempfile
 from collections import Counter
 from pathlib import Path
 
@@ -199,16 +203,40 @@ def build(selector, output):
     }
     products["manifest.json"] = canonical_json(manifest) + b"\n"
     audit.verify()
+    return _publish(output, products)
+
+
+def _publish(output, products):
+    """Read back private staged files before atomically publishing a previously absent directory."""
     output = Path(output).absolute()
     require(
         not output.exists() and not output.is_symlink() and output.parent.resolve(strict=True) == output.parent,
         "A new unaliased destination is required",
     )
-    output.mkdir(mode=0o700)
-    for name, raw in products.items():
-        with (output / name).open("xb") as stream:
-            stream.write(raw)
     pin = digest(products["manifest.json"])
+    with tempfile.TemporaryDirectory(prefix=".ingredient-ids-", dir=output.parent) as temporary:
+        stage = Path(temporary) / "graph"
+        stage.mkdir(mode=0o700)
+        for name, raw in products.items():
+            with (stage / name).open("xb") as stream:
+                stream.write(raw)
+        verify(stage, pin)
+        # POSIX rename(2) can replace an existing empty directory. Use the
+        # platform's exclusive rename so concurrent writers cannot displace it.
+        if os.name == "nt":
+            stage.rename(output)
+        else:
+            libc = ctypes.CDLL(None, use_errno=True)
+            old, new = os.fsencode(stage), os.fsencode(output)
+            if sys.platform == "darwin":
+                result = libc.renamex_np(old, new, 4)  # RENAME_EXCL
+            elif sys.platform.startswith("linux"):
+                result = libc.renameat2(-100, old, -100, new, 1)  # AT_FDCWD / RENAME_NOREPLACE
+            else:
+                raise OSError("Exclusive directory rename unavailable")
+            if result:
+                error = ctypes.get_errno()
+                raise OSError(error, os.strerror(error), output)
     verify(output, pin)
     return pin
 

@@ -114,3 +114,29 @@ def test_decision_projection_uses_registered_owner_and_report_hashes():
     decision["disposition"] = "WITHHOLD"
     evidence, edges = decision_rows([(decision, manifest, h)], {"MIM:0002858": owner})
     assert not edges and evidence[0][2] == ""
+
+
+def test_failed_stage_and_concurrent_empty_output(tmp_path, monkeypatch):
+    """A failed check never publishes, and an independently created empty destination survives."""
+    original, pin = release(tmp_path)
+    products = {path.name: path.read_bytes() for path in original.iterdir()}
+    dest = tmp_path / "new-graph"
+    with pytest.raises(ValueError):
+        ids._publish(dest, dict(products, **{"edges.tsv": b"wrong"}))
+    assert not dest.exists()
+    real_verify = ids.verify
+
+    def race(stage, fingerprint):
+        """Create a competing target after staging has passed and before the atomic rename."""
+        result = real_verify(stage, fingerprint)
+        dest.mkdir()
+        return result
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(ids, "verify", race)
+        with pytest.raises(FileExistsError):
+            ids._publish(dest, products)
+    assert list(dest.iterdir()) == []
+    retry = tmp_path / "retry-graph"
+    assert ids._publish(retry, products) == pin
+    assert ids.verify(retry, pin)["supported"] == 1

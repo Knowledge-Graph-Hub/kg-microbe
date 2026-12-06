@@ -145,10 +145,19 @@ def test_reseed_and_propagation_cannot_merge_reviewed_scopes(scoped_mapping, mon
     assert "CHEBI:17712" not in consolidator.chemicals["CHEBI:15318"]["xrefs"]
 
 
+@pytest.mark.parametrize("subject", ["MIM:Xanthine", "MIM:0002647"])
+def test_xanthine_name_and_owner_remain_distinct_after_id_migration(subject):
+    """The stable and legacy subjects denote the same reviewed 9H-specific ingredient."""
+    assert accepted_name_scope(subject, "CHEBI:17712", "CHEBI:15318", "CHEBI:17712")
+
+
 @pytest.mark.parametrize(
     "subject,target,resolved,explicit",
     [
         ("MIM:Other", "CHEBI:17712", "CHEBI:15318", "CHEBI:17712"),
+        ("MIM:0002648", "CHEBI:17712", "CHEBI:15318", "CHEBI:17712"),
+        ("MIM:0002647", "CHEBI:17712", "CHEBI:15318", None),
+        ("MIM:0002647", "CHEBI:15318", "CHEBI:17712", "CHEBI:15318"),
         ("MIM:Xanthine", "CHEBI:17712", "CHEBI:8309", "CHEBI:17712"),
         ("MIM:Xanthine", "CHEBI:17712", "CHEBI:15318", "CHEBI:15318"),
         ("MIM:Xanthine", "CHEBI:17712", None, "CHEBI:17712"),
@@ -156,5 +165,4 @@ def test_reseed_and_propagation_cannot_merge_reviewed_scopes(scoped_mapping, mon
 )
 def test_scope_acceptance_cannot_hide_a_wrong_route(subject, target, resolved, explicit):
     """Accept only the exact reviewed distinction when the MIM subject also works."""
-    assert accepted_name_scope("MIM:Xanthine", "CHEBI:17712", "CHEBI:15318", "CHEBI:17712")
     assert not accepted_name_scope(subject, target, resolved, explicit)

@@ -1,6 +1,10 @@
 # Reviewed MIM releases in KGM
 
-## Status and scope
+## December ordinary mapping inputs
+
+The [December pair](reviews/mim-pair-20261205/ACCEPTANCE.md) selects immutable source commit `865c13d8e6be03144d555babcc4e916ba98eef68` and stages the official 1,723-row supported SSSOM with its 591,882-row unified companion. The candidate-only pin binds the source archive, workflow and complete release partition. Use the December source archive and matching official product directory with the ordinary candidate CLI. Whole-graph validation, owner merge and publication are separate decisions.
+
+## November baseline
 
 The authorized update in [#1788](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/1788)
 selects immutable upstream commit
@@ -79,7 +83,7 @@ and its consumed graph are preserved comparison evidence. Historical
 their actual inputs, checks and remaining limits. They are not acceptance of this
 new candidate. Earlier hydration replay failures (#1169) also remain history.
 
-## Build a candidate
+## Reproduce the November baseline
 
 From the repository root, download the exact source archive and complete validated
 bundle to new evidence locations under `data/`:
@@ -135,7 +139,7 @@ unrecognized recipes and publication modes fail closed. Schema v1 does not accep
 `--source-archive`; schema v2 requires it. The legacy additive consolidator remains
 disabled while either version of the pin exists.
 
-The installed November pin selects `reviewed_sssom_v1`. For an isolated
+The historical November pin selects `reviewed_sssom_v1`. For an isolated
 permanent-ID release with withdrawals, `reviewed_sssom_stable_ids_withdrawals_v1`
 selects the stable-ID mapping review, the withdrawal policy and its evidence
 from the same immutable archive. A supported broader mapping must have a

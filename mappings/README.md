@@ -2,22 +2,9 @@
 
 This directory contains unified chemical mapping resources for KG-Microbe.
 
-**MIM input and publication boundary:** `mim_reviewed_release.json` pins the
-validated export from immutable upstream commit
-`1848b0fe521bc2462f165912fcf92d09ad9a8cec`, not a floating sibling checkout or a
-new release tag. Its complete product partition is 1,747 supported exact mappings
-and 1,252 withheld rows. Only the supported table is admitted as MIM mapping
-input; withheld rows are a review backlog, not a global scientific denylist.
+The December ordinary input pair selects immutable MIM commit `865c13d8e6be03144d555babcc4e916ba98eef68`. Its official release has 1,723 supported assertions and 1,291 withheld assertions. The paired unified lookup uses permanent ingredient IRIs. See the [December acceptance record](../docs/reviews/mim-pair-20261205/ACCEPTANCE.md) for both hashes, changes from November, and the scope of the completed producer checks.
 
-Use the [reviewed-release workflow](../docs/MIM_REVIEWED_RELEASE.md) to validate
-the source archive, manifest, review and supported/withheld/disposition hashes,
-then build a candidate in a new `data/` directory. Review the candidate,
-quarantine, convergence and real consumer routes before an explicit paired
-change to the unified artifact and `ingredient_mappings.sssom.tsv`. The
-[dated acceptance record](../docs/reviews/mim-admission-20260925/PROMOTION.md)
-tracks pending/final checks and installation separately. Neither the pin nor
-candidate generation automatically installs mappings, runs transforms, or
-certifies a merged KG for release.
+The [reviewed-release procedure](../docs/MIM_REVIEWED_RELEASE.md) requires the supported table and its reviewed unified companion together. The refresh CLI remains candidate-only. Whole-graph approval and publication require their own checks.
 
 The legacy additive consolidator is blocked while the pin exists, including
 `--dry-run` and `--allow-stale-vendored`, because historical seeding, sibling
@@ -112,7 +99,7 @@ converted to exact identity.
 | 5 | `kg_microbe/transform_utils/ontologies/xrefs/chebi_xrefs.tsv` | 2 | removed (seeded from unified baseline) | ChEBI xref table (CAS, KEGG, PubChem, …). |
 | 6 | `kg_microbe/transform_utils/madin_etal/chebi_manual_annotation.tsv` | 5 | present | Trait-dataset expert corrections. |
 | 7 | `mappings/culturebotai_reviewed_ingredients.tsv` | 10 | present | **Authoritative.** CultureBotAI reviewed ingredients. |
-| 8 | `mappings/ingredient_mappings.sssom.tsv` | 11 | paired promotion target | Install only the byte-exact supported product pinned by `mim_reviewed_release.json`, together with the accepted unified candidate. Expected reviewed product: 1,747 exact rows. No sibling auto-sync or withheld/source-table substitution is permitted by the current workflow. Check the acceptance record for installation status. |
+| 8 | `mappings/ingredient_mappings.sssom.tsv` | 11 | paired promotion target | Install only the byte-exact supported product pinned by `mim_reviewed_release.json`, together with the accepted unified candidate. The December product contains 1,721 exact and two broader claims. No sibling auto-sync or withheld/source-table substitution is permitted by the current workflow. Check the acceptance record for installation status. |
 
 Historically, missing priority-1/2/5 inputs could be skipped while the additive
 loader re-ingested its own baseline with priority inferred from source tags.

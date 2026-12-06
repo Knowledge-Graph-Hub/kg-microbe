@@ -15,11 +15,12 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 def test_committed_release_pin():
     """Pin the selected immutable export without inventing a published release tag."""
     pin = cli.load_release_pin(REPO_ROOT)
-    # Exact identities independently reviewed and reproduced in the #1788 source/product packet.
+    # Exact identities independently reviewed in the December paired-input acceptance record.
     assert pin["schema_version"] == 2
     assert pin["origin"] == "immutable_commit_export"
-    assert pin["source_commit"] == "0dac278466699129a083343a921c2e0ca18a9ab4"
-    assert pin["manifest_sha256"] == "b02a92446e8a613fd0d96b0dd8147d439733fcf73e731b363a6388e95d616703"
+    assert pin["source_commit"] == "865c13d8e6be03144d555babcc4e916ba98eef68"
+    assert pin["manifest_sha256"] == "686f09628ae60a102af2e7199bf366663d1c90fd2672aa6470a65ad388423579"
+    assert pin["export_recipe"]["id"] == "reviewed_sssom_stable_ids_withdrawals_v1"
     assert "release_tag" not in pin and "release_url" not in pin
     assert pin["mode"] == "candidate_only"
 

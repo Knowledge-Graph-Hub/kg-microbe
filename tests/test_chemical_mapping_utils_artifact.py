@@ -111,9 +111,9 @@ class TestSupportedOnlyMimArtifact:
         assert chemical_mapping_utils.get_parents("kgmicrobe.compound:actinomycin_a") == []
 
 
-_BROADER_FIXTURE = Path(__file__).parent / "resources/mim_reviewed_broader_20261107/source-claims.json"
-_BROADER_FIXTURE_SHA256 = "a08a231ea586e84b549736c76b3e8c5d6c8c4d9a8977da69cdfa481b8ef378c0"
-_BROADER_MANIFEST_SHA256 = "b02a92446e8a613fd0d96b0dd8147d439733fcf73e731b363a6388e95d616703"
+_BROADER_FIXTURE = Path(__file__).parent / "resources/mim_reviewed_pair_20261205/source-claims.json"
+_BROADER_FIXTURE_SHA256 = "015e649490d953c5ae019ff4fabb387fe24d8c0cd8437a1e856a49c816a52214"
+_BROADER_MANIFEST_SHA256 = "686f09628ae60a102af2e7199bf366663d1c90fd2672aa6470a65ad388423579"
 _BROADER_PAIRS = (
     ("cas:10030-67-8", "CHEBI:6731"),
     ("kgmicrobe.compound:d-_-melezitose_monohydrate", "CHEBI:6731"),

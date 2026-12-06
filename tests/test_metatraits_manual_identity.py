@@ -17,7 +17,7 @@ from tests.test_chemical_mapping_utils import reset_cache as reset_cache
 from tests.test_metatraits_indeterminate import TAXON, _diagnostics, _input, _record, _rows, _run, _transform
 
 REPO = Path(__file__).resolve().parents[1]
-FIXTURE = Path(__file__).parent / "resources/metatraits_manual_identity.sssom.tsv"
+FIXTURE = Path(__file__).parent / "resources/mim_reviewed_pair_20261205/metatraits_manual_identity.sssom.tsv"
 POSITIVE = "METPO:2000012"
 NEGATIVE = "METPO:2000038"
 WRONG = "FOODON:00002992"

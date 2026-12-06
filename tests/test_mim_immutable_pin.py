@@ -1,5 +1,6 @@
 """Verify immutable-export pin provenance offline with tiny immutable source fixtures."""
 
+import csv
 import hashlib
 import io
 import json
@@ -87,6 +88,137 @@ def test_v2_checks_archived_source_and_manifest(export_fixture):
     result = cli.validate_immutable_export(pin, archive, release)
     assert result["archive_members_sha256"] == {name: _sha(data) for name, data in members.items()}
     assert result["verification"] == "verified_archived_source_and_manifest_binding"
+
+
+@pytest.mark.parametrize(
+    "defect",
+    [
+        "",
+        "wrong_review",
+        "wrong_owner",
+        "wrong_withdrawal",
+        "missing_evidence",
+        "repinned_supported",
+        "repinned_position",
+        "repinned_evidence_key",
+        "repinned_proof",
+    ],
+)
+def test_stable_recipe_selects_exact_science_and_owner_files(export_fixture, defect):
+    """Acquire permanent-owner evidence only after the complete source and withdrawal pins agree."""
+    pin, archive, release, members = export_fixture
+    pin["export_recipe"]["id"] = cli.STABLE_RECIPE
+    members[cli.STABLE_REVIEW] = members.pop(cli.SOURCE_REVIEW)
+    owner = "data/ingredients/mapped/Fixture.yaml"
+    members[owner] = b"mim_id: MIM:0000001\nlegacy_identifiers: [MIM:Fixture]\n"
+    policy = "conf/sssom-release-withdrawals.json"
+    evidence = "reports/sssom_release_20261203/withdrawal-evidence.json"
+    manifest = json.loads((release / "manifest.json").read_bytes())
+    kind = "mim-projected-sssom-withdrawals/v1"
+    held = {
+        "source_position": 2,
+        "owner_record": "data/ingredients/mapped/Retired.yaml",
+        "owner_record_sha256": "b" * 64,
+        "row_sha256": "d" * 64,
+        "reason": "Withdraw the reviewed fixture assertion.",
+    }
+    proof = dict(held, disposition="SUPPORTED" if defect == "repinned_proof" else "WITHHOLD")
+    members[evidence] = json.dumps({"entries": {"2": proof}}).encode()
+    entry = {
+        **held,
+        "from": "SUPPORTED",
+        "to": "WITHHOLD",
+        "evidence": {"path": evidence, "sha256": _sha(members[evidence]), "key": "2"},
+    }
+    members[policy] = json.dumps(
+        {
+            "kind": kind,
+            "review": cli.STABLE_REVIEW,
+            "review_sha256": manifest["review_sha256"],
+            "source_sha256": manifest["source_sha256"],
+            "entries": [entry],
+        }
+    ).encode()
+    filename = "mapping-dispositions.tsv"
+    output = io.StringIO(newline="")
+    writer = csv.writer(output, delimiter="\t", lineterminator="\n")
+    writer.writerow(
+        (
+            "source_position",
+            "subject_id",
+            "predicate_id",
+            "disposition",
+            "owner_record",
+            "owner_record_sha256",
+            "row_sha256",
+            "review_reason",
+            "review_evidence",
+            "evidence_key",
+        )
+    )
+    writer.writerow(
+        (
+            1,
+            "MIM:0000001",
+            "skos:broadMatch",
+            "SUPPORTED",
+            owner,
+            _sha(members[owner]),
+            "a" * 64,
+            "fixture",
+            "source.json",
+            "1",
+        )
+    )
+    writer.writerow(
+        (
+            2,
+            "MIM:0000002",
+            "skos:exactMatch",
+            "SUPPORTED" if defect == "repinned_supported" else "WITHHOLD",
+            held["owner_record"],
+            held["owner_record_sha256"],
+            held["row_sha256"],
+            held["reason"],
+            evidence,
+            "1" if defect == "repinned_evidence_key" else "2",
+        )
+    )
+    data = output.getvalue().encode()
+    (release / filename).write_bytes(data)
+    pin["files"][filename] = _sha(data)
+    manifest.update(
+        files=pin["files"],
+        withdrawals={
+            "kind": kind,
+            "positions": [1 if defect == "repinned_position" else 2],
+            "scientific_approval_added": False,
+            "manifest": policy,
+            "manifest_sha256": _sha(members[policy]),
+            "evidence": {evidence: _sha(members[evidence])},
+        },
+    )
+    (release / "manifest.json").write_text(json.dumps(manifest))
+    pin["manifest_sha256"] = _sha((release / "manifest.json").read_bytes())
+    if defect == "wrong_review":
+        members[cli.SOURCE_REVIEW] = members.pop(cli.STABLE_REVIEW)
+    elif defect == "wrong_owner":
+        members[owner] += b" "
+    elif defect == "wrong_withdrawal":
+        members[policy] += b" "
+    elif defect == "missing_evidence":
+        del members[evidence]
+    _archive(archive, pin, members)
+    owners = {}
+    if defect:
+        with pytest.raises(ValueError, match="withdrawal|disagrees with the export provenance"):
+            cli.validate_immutable_export(pin, archive, release, owner_documents=owners)
+        assert not owners
+    else:
+        receipt = cli.validate_immutable_export(pin, archive, release, owner_documents=owners)
+        assert owners == {owner: members[owner]}
+        assert receipt["verified_withdrawal_positions"] == [2]
+        assert receipt["archive_members_sha256"] == {k: _sha(v) for k, v in members.items()}
 
 
 def test_legacy_v1_pin_is_still_supported(tmp_path):

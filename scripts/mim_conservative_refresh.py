@@ -693,6 +693,7 @@ def build_conservative_candidate(
     output_directory: Path,
     provenance_inputs: dict[Path, str] | None = None,
     upstream_provenance: dict | None = None,
+    owner_documents: dict[str, bytes] | None = None,
 ) -> CandidateResult:
     """
     Atomically create a separate candidate, historical quarantine, and audit report.
@@ -726,7 +727,9 @@ def build_conservative_candidate(
         ):
             raise ValueError("Invalid pinned provenance input")
         pinned_provenance[str(path.resolve())] = digest
-    bundle = validate_reviewed_bundle(release_directory, expected_manifest_sha256=expected_manifest_sha256)
+    bundle = validate_reviewed_bundle(
+        release_directory, expected_manifest_sha256=expected_manifest_sha256, owner_documents=owner_documents
+    )
     if any(row.get("predicate_modifier", "").strip() for row in bundle.supported_rows):
         raise ValueError("Supported MIM predicate modifiers cannot become positive assertions")
     native_exact_rows = tuple(row for row in bundle.supported_rows if row["predicate_id"] == "skos:exactMatch")

@@ -435,6 +435,59 @@ def test_supported_broad_relation_retains_all_original_fields_and_predicate(bund
     assert result.supported_rows[0]["other"] == ""
 
 
+@pytest.mark.parametrize(
+    "defect,message",
+    [
+        ("", None),
+        ("no_document", "disposition-pinned permanent owner"),
+        ("modified_bytes", "disposition-pinned permanent owner"),
+        ("wrong_id", "owner ID differs"),
+        ("ambiguous", "unambiguous historical MIM subject"),
+        ("wrong_slug", "same-subject exact registry handle"),
+        ("mismatched_sibling", "Conflicting permanent MIM owners"),
+        ("reused_owner", "same owner path"),
+        ("shared_exact_handle", "shares its exact registry handle"),
+    ],
+)
+def test_stable_broad_match_uses_exact_owner_and_supported_sibling(bundle, defect, message):
+    """A numeric ID cannot supply or reassign its historical registry handle by spelling alone."""
+    directory, _ = bundle
+    broad, handle = _form_rows()
+    subject = "MIM:0000001"
+    broad["subject_id"] = handle["subject_id"] = subject
+    if defect == "wrong_slug":
+        handle["object_id"] = "kgmicrobe.compound:other"
+    withheld = dict(zip(FIELDS, WITHHELD, strict=True))
+    positive = [broad, handle]
+    if defect == "shared_exact_handle":
+        positive.append(dict(handle, subject_id="MIM:Another"))
+    _replace_reviewed_rows(directory, positive, [withheld])
+    rows = [_decision(row, i, "SUPPORTED") for i, row in enumerate(positive, 1)]
+    rows.append(_decision(withheld, len(rows) + 1, "WITHHOLD"))
+    path = "data/ingredients/mapped/Monohydrate.yaml"
+    aliases = ["MIM:Monohydrate", "cas:1234"]
+    if defect == "ambiguous":
+        aliases.append("MIM:Another")
+    document = yaml.safe_dump(
+        {"mim_id": "MIM:0000002" if defect == "wrong_id" else subject, "legacy_identifiers": aliases}
+    ).encode()
+    for row in rows[:2]:
+        row.update(owner_record=path, owner_record_sha256=hashlib.sha256(document).hexdigest())
+    if defect == "mismatched_sibling":
+        rows[1]["owner_record_sha256"] = "b" * 64
+    if defect == "reused_owner":
+        rows[2]["owner_record"] = path
+    (directory / release.DISPOSITIONS_FILE).write_text(_tsv(release.DISPOSITION_FIELDS, rows))
+    pin = _repin(directory)
+    docs = {} if defect == "no_document" else {path: document + (b" " if defect == "modified_bytes" else b"")}
+    if message:
+        with pytest.raises(ValueError, match=message):
+            release.validate_reviewed_bundle(directory, expected_manifest_sha256=pin, owner_documents=docs)
+    else:
+        result = release.validate_reviewed_bundle(directory, expected_manifest_sha256=pin, owner_documents=docs)
+        assert result.supported_rows == (broad, handle)
+
+
 @pytest.mark.parametrize("defect", ["missing", "wrong_subject", "wrong_slug", "withheld"])
 def test_broad_relation_needs_a_supported_exact_same_subject_registry_handle(bundle, defect):
     """A parent relation cannot stand in for the publisher's separate supplied-form identity."""

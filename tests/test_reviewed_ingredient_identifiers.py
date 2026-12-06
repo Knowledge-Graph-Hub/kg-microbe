@@ -1,0 +1,116 @@
+"""Exercise the restricted identifier product and its independent transport checker."""
+
+import pytest
+
+from kg_microbe import reviewed_ingredient_identifiers as ids
+from kg_microbe.ingredient_identifier_sources import decision_rows, digest
+from kg_microbe.utils.ingredient_bundle_contract import canonical_json
+
+
+def release(tmp_path, edit=None):
+    """Create a tiny supported and withheld pair under the exact identifier column allowlist."""
+    root = tmp_path / "ids"
+    root.mkdir()
+    h = "0" * 64
+    i, j = "mediadive.ingredient:2439", "mediadive.ingredient:11"
+    owner = "MIM.ingredient:0002858"
+    rows = {
+        "nodes.tsv": [
+            (owner, "permanent_ingredient", "UNMAPPED"),
+            (i, "reviewed_provider", ""),
+            (j, "reviewed_provider", ""),
+        ],
+        "edges.tsv": [(i, "skos:exactMatch", owner)],
+        "decisions.tsv": [
+            (i, "SUPPORTED", owner, 5368, h, h, h, h, "f" * 64),
+            (j, "WITHHOLD", "", 5118, h, h, h, h, "f" * 64),
+        ],
+        "occurrences.tsv": [(i, 44, 14, 4, h, h), (j, 45, 15, 5, h, h)],
+    }
+    if edit:
+        edit(rows)
+    files = {}
+    for name, data in rows.items():
+        raw = ids._table(name, data)
+        (root / name).write_bytes(raw)
+        files[name] = digest(raw)
+    counts = {"registered_owners": 1, "reviewed_sources": 2, "supported": 1, "withheld": 1, "original_occurrences": 2}
+    raw = (
+        canonical_json(
+            {
+                "profile": ids.PROFILE,
+                "files": files,
+                "selection_sha256": h,
+                "release_sha256": h,
+                "production_authorized": False,
+                "counts": counts,
+            }
+        )
+        + b"\n"
+    )
+    (root / "manifest.json").write_bytes(raw)
+    return root, digest(raw)
+
+
+def test_identifier_transport(tmp_path):
+    """Read a genuine restricted schema and reject unsealed or extra files."""
+    root, pin = release(tmp_path)
+    assert ids.verify(root, pin)["original_occurrences"] == 2
+    with pytest.raises(ValueError):
+        ids.verify(root, "e" * 64)
+    (root / "raw.tsv").write_text("unreviewed")
+    with pytest.raises(ValueError):
+        ids.verify(root, pin)
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        lambda x: x["nodes.tsv"].append(("NCBITaxon:1", "reviewed_provider", "")),
+        lambda x: x["nodes.tsv"].append(("mediadive.solution:1", "reviewed_provider", "")),
+        lambda x: x["edges.tsv"].append(("mediadive.ingredient:11", "skos:exactMatch", "MIM.ingredient:0002858")),
+        lambda x: x["occurrences.tsv"].append(x["occurrences.tsv"][0]),
+        lambda x: x["decisions.tsv"].__setitem__(0, (*x["decisions.tsv"][0][:-1], "original provider text")),
+        lambda x: x["edges.tsv"].append(("mediadive.ingredient:2439", "biolink:has_part", "MIM.ingredient:0002858")),
+        lambda x: x["nodes.tsv"].append(("MIM.ingredient:0000001", "permanent_ingredient", "UNMAPPED", "free text")),
+    ],
+)
+def test_identifier_transport_refuses_extra_relations_or_text(tmp_path, edit):
+    """Even a rehashed manifest cannot introduce free text, unrelated nodes, or unapproved edges."""
+    root, pin = release(tmp_path, edit)
+    with pytest.raises(ValueError):
+        ids.verify(root, pin)
+
+
+def test_decision_projection_uses_registered_owner_and_report_hashes():
+    """Withholding a selected owner emits an audit decision and no identity claim."""
+    h = "0" * 64
+    owner = {"mapping_status": "UNMAPPED", "path": "owner.yaml", "sha256": h}
+    payload = {
+        "mim_id": "MIM:0002858",
+        "source_id": "mediadive.ingredient:2439",
+        "source_position": 5368,
+        "owner_record": "owner.yaml",
+        "owner_record_sha256": h,
+        "mapping_status": "UNMAPPED",
+        "some_private_field": "not for export",
+    }
+    decision = {
+        "payload": payload,
+        "disposition": "SUPPORTED",
+        "payload_sha256": digest(canonical_json(payload)),
+        "binding": {
+            "subject_id": payload["source_id"],
+            "object_id": payload["mim_id"],
+            "predicate_id": "skos:exactMatch",
+        },
+        "primary": {"reference": {"path": "p"}},
+        "skeptic": {"reference": {"path": "s"}},
+    }
+    manifest = {"inputs": {"p": h, "s": "f" * 64}}
+    evidence, edges = decision_rows([(decision, manifest, h)], {"MIM:0002858": owner})
+    assert edges == [("mediadive.ingredient:2439", "skos:exactMatch", "MIM.ingredient:0002858")]
+    assert "not for export" not in str(evidence)
+    decision["disposition"] = "WITHHOLD"
+    evidence, edges = decision_rows([(decision, manifest, h)], {"MIM:0002858": owner})
+    assert not edges and evidence[0][2] == ""

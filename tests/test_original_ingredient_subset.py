@@ -7,9 +7,9 @@ import pytest
 from kg_microbe.original_ingredient_subset import CAPABILITIES, INVENTORY, REVIEWED, _selected
 
 
-def example():
+def example(position=5368):
     """Prepare signed metadata and a selected original coordinate without any provider content."""
-    source, target, primary, skeptic = REVIEWED[5368]
+    source, target, primary, skeptic, disposition, count = REVIEWED[position]
     science = {
         "capability": "reviewed-original-source-subset-v1",
         "source": {"nodes_sha256": INVENTORY[0], "occurrences_sha256": INVENTORY[1]},
@@ -21,20 +21,30 @@ def example():
         "coverage": {
             "source_entities": 5514,
             "source_occurrences": 215825,
-            "reviewed_positions": [5368],
+            "reviewed_positions": [position],
             "reviewed_entities": 1,
-            "reviewed_occurrences": 1,
+            "reviewed_occurrences": count,
         },
         "inputs": {"p": primary, "s": skeptic},
     }
     occurrence = {"row": {"assembly_original_table": "kg", "provider": "mediadive", "kind": "raw_solution_recipe"}}
     case = {
-        "payload": {"source_position": 5368, "source_id": source, "occurrences": [occurrence]},
+        "payload": {"source_position": position, "source_id": source, "occurrences": [occurrence] * count},
+        "disposition": disposition,
         "payload_sha256": target,
         "primary": {"reference": {"path": "p"}},
         "skeptic": {"reference": {"path": "s"}},
     }
     return science, manifest, [case]
+
+
+def test_withheld_position_preserves_all_35_observations_without_an_identity():
+    """A signed withholding remains required even if someone proposes its reviewed candidate as an owner."""
+    science, manifest, cases = example(5512)
+    _selected(science, manifest, cases)
+    cases[0]["disposition"] = "SUPPORTED"
+    with pytest.raises(ValueError):
+        _selected(science, manifest, cases)
 
 
 def test_explicit_signed_scope():

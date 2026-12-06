@@ -22,19 +22,31 @@ CAPABILITIES = {
     "cm-v3-kgm-source-conservation-v1",
     "reviewed-original-source-subset-v1",
 }
-# Original source position, provider, native target and the two independently saved report bytes.
+# Original provider, native target, two independent reports, disposition and reviewed occurrence count.
 REVIEWED = {
     5118: (
         "mediadive.ingredient:11",
         "3688210a788a969e9da56cfbd2e0906ab1b45e96cb24f53ddc0e550cd0b79b4e",
         "eb5ad76dba70690e769351507fc8dfb0712ef2699f60b12e430c67bc0527f89e",
         "e841478019c18347494ae743ded1fda6410019d801120914bf5a97d3c79e369b",
+        "SUPPORTED",
+        1311,
     ),
     5368: (
         "mediadive.ingredient:2439",
         "da70e6fd080d17b4cad6974504b9048283d4d7f3e8358cca4dd8482ffb76f026",
         "757baa2f3aff2ac35cba5b3c96cad6eb7ed33cac3b81aab875fba9a8699d95e0",
         "963e71114e6625b16809b934df195759e6f1a930009e556f7c9db92fe0627794",
+        "SUPPORTED",
+        1,
+    ),
+    5512: (
+        "mediadive.ingredient:99",
+        "648ad608cbb5b734f1c018c95436e06b13ceb238d74ac9ca4f81f0fe376baac8",
+        "5285a33866f1b79a6b2dc7613306eb807963b7cd662e2f9dcaf5fb9ca5997e66",
+        "0cb096d86e046b4302fb9c5c5db7453ace46bb56105d781c69e08a4aae5be4fb",
+        "WITHHOLD",
+        35,
     ),
 }
 
@@ -71,7 +83,8 @@ def _selected(science, manifest, decisions):
         require(
             type(pos) is int
             and pos in REVIEWED
-            and (record["source_id"], case["payload_sha256"], *roles) == REVIEWED[pos],
+            and (record["source_id"], case["payload_sha256"], *roles, case["disposition"], len(record["occurrences"]))
+            == REVIEWED[pos],
             "Unrecognized scientific review, position, or provider",
         )
         require(

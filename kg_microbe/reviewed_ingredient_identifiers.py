@@ -22,7 +22,7 @@ from kg_microbe.ingredient_identifier_sources import (
 )
 from kg_microbe.merge_utils.source_admission import SourceAdmission
 from kg_microbe.transform_utils.mim_registry.registry import load_registry_release, require
-from kg_microbe.utils.ingredient_bundle_contract import canonical_json
+from kg_microbe.utils.ingredient_bundle_contract import canonical_json, read_json
 from kg_microbe.utils.stable_ingredient_kgx import stable_graph_id
 
 PROFILE = "kg-microbe-reviewed-ingredient-identifiers/v1"
@@ -71,8 +71,9 @@ def verify(directory, manifest_sha256):
     require(set(p.name for p in directory.iterdir()) == set(members), "Unexpected identifier graph inventory")
     audit = SourceAdmission()
     require(all((directory / name).resolve(strict=True) == directory / name for name in members), "Aliased output")
-    require(audit.capture(directory / "manifest.json")["sha256"] == manifest_sha256, "Changed manifest")
-    manifest = audit.read_json(directory / "manifest.json")
+    content = audit.capture(directory / "manifest.json", retain=True)
+    require(digest(content) == manifest_sha256, "Changed manifest")
+    manifest = read_json(content)
     require(
         set(manifest) == {"profile", "selection_sha256", "release_sha256", "production_authorized", "files", "counts"}
         and manifest["profile"] == PROFILE
@@ -160,7 +161,7 @@ def build(selector, output):
     """Revalidate the source and release authorities and write only identifiers and hashed evidence."""
     selector = Path(selector).absolute()
     audit = SourceAdmission()
-    selection = audit.read_json(selector)
+    selection = read_json(audit.capture(selector, retain=True))
     require(
         set(selection) == {"profile", "registry", "ordinary_mediadive", "provider_solutions", "packages"}
         and selection["profile"] == PROFILE,

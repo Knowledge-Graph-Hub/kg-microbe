@@ -64,6 +64,28 @@ def test_identifier_transport(tmp_path):
         ids.verify(root, pin)
 
 
+def test_ambiguous_manifest_is_rejected_with_its_matching_checksum(tmp_path):
+    """A matching digest cannot disambiguate duplicate manifest counts."""
+    root, _ = release(tmp_path)
+    manifest = root / "manifest.json"
+    original = manifest.read_bytes()
+    raw = original.replace(b'"supported":1', b'"supported":0,"supported":1')
+    assert raw != original
+    manifest.write_bytes(raw)
+    with pytest.raises(ValueError, match="Duplicate bundle JSON key"):
+        ids.verify(root, digest(raw))
+
+
+def test_ambiguous_selector_is_rejected_before_registry_access(tmp_path):
+    """Reject a duplicate selector field before loading a registry or writing a product."""
+    selector = tmp_path / "selection.json"
+    selector.write_text('{"registry":"first","registry":"second"}', encoding="utf-8")
+    output = tmp_path / "product"
+    with pytest.raises(ValueError, match="Duplicate bundle JSON key"):
+        ids.build(selector, output)
+    assert not output.exists()
+
+
 def test_original_array_position_survives_different_optional_order():
     """Verify physical positions against the complete original record even when provider ordering differs."""
     source = "mediadive.ingredient:2364"

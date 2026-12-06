@@ -22,6 +22,14 @@ from kg_microbe.utils.tsv_io import tsv_dict_writer
 
 REGISTRY_PIN = "91925ea2de16236bea1f48068cc593b3c2dfd907dc1f4618ee532815616573b0"
 PROVIDER_PIN = "914951889945e1900b2433d9e36f1fd5008f22aab4da9b78677b88baf8c80207"
+PROVIDER_PINS = {PROVIDER_PIN}
+REGISTRY_MEMBERS = {
+    "registered-ingredients.tsv",
+    "external-mappings.tsv",
+    "mapping-decisions.tsv",
+    "legacy-to-permanent.tsv",
+    "manifest.json",
+}
 CONTEXT = {"MIM.ingredient": STABLE_PREFIX}
 
 
@@ -41,7 +49,7 @@ def _table(fields, rows):
     return stream.getvalue().encode()
 
 
-def graph_tables(native, owners, external, provider):
+def graph_tables(native, owners, external, provider, *, reviewed_sources=()):
     """Emit only declared ingredient/provider/external endpoint IDs and their independently supported mappings."""
     active = {t for t in native.edges if t[0].startswith("MIM.ingredient:")}
     require(active == external.keys(), "Published external identifiers differ from the native active graph")
@@ -64,7 +72,7 @@ def graph_tables(native, owners, external, provider):
             "knowledge_level": KNOWLEDGE_ASSERTION,
             "agent_type": MANUAL_AGENT,
         }
-    ids = owners | {s for s, _, _ in edges} | {o for _, _, o in edges}
+    ids = owners | set(reviewed_sources) | {s for s, _, _ in edges} | {o for _, _, o in edges}
     nodes = []
     for identifier in sorted(ids):
         node = native.nodes.get(identifier, {})
@@ -83,8 +91,42 @@ def graph_tables(native, owners, external, provider):
     return tables, ids, edges.keys()
 
 
+def provider_products(directories, owner_statuses, registry_release, audit):
+    """Authenticate enrolled profiles and require one registry and disjoint decisions and observations."""
+    packages, sources, edges, positions = {}, set(), set(), set()
+    require(directories, "Select at least one reviewed provider identifier profile")
+    for path in directories:
+        directory = safe_root(path)
+        raw = audit.capture(directory / "manifest.json", retain=True)
+        pin = digest(raw)
+        require(pin in PROVIDER_PINS and pin not in packages, "Unenrolled or repeated provider identifier profile")
+        verify_provider(directory, pin)
+        manifest = json.loads(raw)
+        require(manifest["release_sha256"] == registry_release, "Provider and registry use different reviewed releases")
+        files = {"manifest.json": raw}
+        for name, expected in manifest["files"].items():
+            data = audit.capture(directory / name, retain=True)
+            require(digest(data) == expected, "Provider table changed during admission")
+            files[name] = data
+        populations = {
+            r["id"]: r["record_mapping_status"]
+            for r in _rows(files["nodes.tsv"])
+            if r["kind"] == "permanent_ingredient"
+        }
+        require(populations == owner_statuses, "Provider and registry owner states differ")
+        reviewed = {r["source"] for r in _rows(files["decisions.tsv"])}
+        require(sources.isdisjoint(reviewed), "Repeated or conflicting provider decision")
+        observations = {r["ordinary_edge_row"] for r in _rows(files["occurrences.tsv"])}
+        require(positions.isdisjoint(observations), "Original provider observation occurs in several reviews")
+        positions.update(observations)
+        sources.update(reviewed)
+        edges.update((r["subject"], r["predicate"], r["object"]) for r in _rows(files["edges.tsv"]))
+        packages[pin] = files
+    return packages, sources, edges, len(positions)
+
+
 def expected_inputs(selection, registry_zip, provider_directory):
-    """Authenticate native owner/provenance data and both separately admitted identifier-only snapshots."""
+    """Authenticate the native owner data and independently admitted identifier-only snapshots."""
     reviewed, records, receipt, references = load_registry_release(selection)
     audit = SourceAdmission()
     for ref in references.values():
@@ -92,41 +134,30 @@ def expected_inputs(selection, registry_zip, provider_directory):
     raw = audit.capture(registry_zip, retain=True)
     require(digest(raw) == REGISTRY_PIN, "Select the authenticated December registry identifier archive")
     with zipfile.ZipFile(io.BytesIO(raw)) as registry:
-        manifest = json.loads(registry.read("manifest.json"))
+        require(
+            sorted(registry.namelist()) == sorted(REGISTRY_MEMBERS), "Unexpected registry identifier archive inventory"
+        )
+        registry_files = {name: registry.read(name) for name in REGISTRY_MEMBERS}
+        manifest = json.loads(registry_files["manifest.json"])
         owners = {
             r["kgm_id"]: (r["record_mapping_status"], r["owner_record_sha256"])
-            for r in _rows(registry.read("registered-ingredients.tsv"))
+            for r in _rows(registry_files["registered-ingredients.tsv"])
         }
         external = {
             (r["subject_id"], r["predicate_id"], r["object_id"]): r["sssom_row_sha256"]
-            for r in _rows(registry.read("external-mappings.tsv"))
+            for r in _rows(registry_files["external-mappings.tsv"])
         }
     require(
         owners == {stable_graph_id(k): (v["mapping_status"], v["sha256"]) for k, v in records.items()},
         "Different owner registry",
     )
-    directory = safe_root(provider_directory)
-    verify_provider(directory, PROVIDER_PIN)
-    provider_manifest = audit.read_json(directory / "manifest.json")
-    require(
-        audit.capture(directory / "manifest.json")["sha256"] == PROVIDER_PIN
-        and provider_manifest["release_sha256"] == manifest["release_manifest_sha256"] == receipt["release_sha256"],
-        "Provider and registry use different reviewed releases",
+    require(manifest["release_manifest_sha256"] == receipt["release_sha256"], "Registry release differs")
+    directories = (provider_directory,) if isinstance(provider_directory, (str, Path)) else provider_directory
+    packages, sources, provider, occurrences = provider_products(
+        directories, {k: v[0] for k, v in owners.items()}, receipt["release_sha256"], audit
     )
-    provider_tables = {}
-    for name, pin in provider_manifest["files"].items():
-        data = audit.capture(directory / name, retain=True)
-        require(digest(data) == pin, "Provider table changed during admission")
-        provider_tables[name] = data
-    populations = {
-        r["id"]: r["record_mapping_status"]
-        for r in _rows(provider_tables["nodes.tsv"])
-        if r["kind"] == "permanent_ingredient"
-    }
-    require(populations == {k: v[0] for k, v in owners.items()}, "Provider and registry owner states differ")
-    provider = {(r["subject"], r["predicate"], r["object"]) for r in _rows(provider_tables["edges.tsv"])}
     native = RegistryGraph(reviewed, records, receipt["native_micro_declarations"])
-    tables, ids, edges = graph_tables(native, owners.keys(), external, provider)
+    tables, ids, edges = graph_tables(native, owners.keys(), external, provider, reviewed_sources=sources)
     counters = {
         "nodes": len(ids),
         "edges": len(edges),
@@ -134,16 +165,29 @@ def expected_inputs(selection, registry_zip, provider_directory):
         "active_external": len(external),
         "reviewed_provider_links": len(provider),
     }
-    tables["manifest.json"] = _json(
-        {
-            "profile": "kg-microbe-reviewed-identifier-kgx/v1",
-            "counts": counters,
-            "registry_sha256": REGISTRY_PIN,
-            "provider_manifest_sha256": PROVIDER_PIN,
-            "release_sha256": receipt["release_sha256"],
-            "members": {name: digest(data) for name, data in tables.items()},
-        }
-    )
+    metadata = {
+        "profile": "kg-microbe-reviewed-identifier-kgx/v1",
+        "counts": counters,
+        "registry_sha256": REGISTRY_PIN,
+        "release_sha256": receipt["release_sha256"],
+    }
+    if packages.keys() == {PROVIDER_PIN}:
+        metadata["provider_manifest_sha256"] = PROVIDER_PIN
+    else:
+        metadata["profile"] = "kg-microbe-reviewed-identifier-kgx/v2"
+        metadata["provider_manifests_sha256"] = sorted(packages)
+        counters.update(
+            reviewed_provider_decisions=len(sources),
+            withheld_provider_decisions=len(sources) - len(provider),
+            original_provider_occurrences=occurrences,
+        )
+        for name, data in registry_files.items():
+            tables[f"registry/{name}"] = data
+        for pin, files in packages.items():
+            for name, data in files.items():
+                tables[f"providers/{pin}/{name}"] = data
+    metadata["members"] = {name: digest(data) for name, data in tables.items()}
+    tables["manifest.json"] = _json(metadata)
     return tables, ids, edges, audit
 
 
@@ -208,8 +252,9 @@ def archive_graph(output, members, ids, triples, audit, *, verify=False):
 def main():
     """Build or independently verify the closed December ingredient identifier subgraph."""
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("registry-selection", "registry-archive", "provider-directory", "archive"):
+    for name in ("registry-selection", "registry-archive", "archive"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--provider-directory", type=Path, action="append", required=True)
     parser.add_argument("--verify", action="store_true")
     args = parser.parse_args()
     inputs = expected_inputs(args.registry_selection, args.registry_archive, args.provider_directory)

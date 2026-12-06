@@ -9,6 +9,7 @@ import pytest
 
 from kg_microbe import reviewed_ingredient_kgx as kgx
 from kg_microbe.merge_utils.source_admission import SourceAdmission
+from tests.test_reviewed_ingredient_identifiers import release
 
 
 def projection():
@@ -73,3 +74,131 @@ def test_identifier_kgx_refuses_changed_inputs_and_unreviewed_owners(tmp_path):
     with pytest.raises(ValueError, match="membership"):
         kgx.archive_graph(tmp_path / "invalid.zip", members, set(), edges, SourceAdmission())
     assert not (tmp_path / "invalid.zip").exists()
+
+
+def second_profile(tmp_path, *, subjects=("20", "21"), offset=100):
+    """Build a disjoint test profile using the maintained portable identifier producer's exact table format."""
+    parent = tmp_path / "second"
+    parent.mkdir()
+    replacements = dict(
+        zip(
+            ("mediadive.ingredient:2439", "mediadive.ingredient:11"),
+            ("mediadive.ingredient:" + s for s in subjects),
+            strict=True,
+        )
+    )
+
+    def change(rows):
+        for name, table in rows.items():
+            rows[name] = [(replacements.get(row[0], row[0]), *row[1:]) for row in table]
+        rows["occurrences.tsv"] = [
+            (source, position, node, edge + offset, original, hashed)
+            for source, position, node, edge, original, hashed in rows["occurrences.tsv"]
+        ]
+
+    return release(parent, change)
+
+
+def test_multiple_profiles_package_decisions_and_archive(tmp_path, monkeypatch):
+    """Supported and withheld provider decisions from two independently sealed scopes survive archive readback."""
+    first, pin1 = release(tmp_path)
+    second, pin2 = second_profile(tmp_path)
+    monkeypatch.setattr(kgx, "PROVIDER_PINS", {pin1, pin2})
+    owner = "MIM.ingredient:0002858"
+    native, _, external, _ = projection()
+    external_owner = next(iter(external))[0]
+    owner_pin = "9" * 64
+    release_pin = "0" * 64
+    zip_path = tmp_path / "registry.zip"
+    raw_registry = {
+        "manifest.json": kgx._json({"release_manifest_sha256": release_pin}),
+        "registered-ingredients.tsv": kgx._table(
+            ("kgm_id", "record_mapping_status", "owner_record_sha256"),
+            (dict(kgm_id=owner, record_mapping_status="UNMAPPED", owner_record_sha256=owner_pin),),
+        ),
+        "external-mappings.tsv": kgx._table(
+            ("subject_id", "predicate_id", "object_id", "sssom_row_sha256"),
+            (
+                dict(subject_id=owner, predicate_id=p, object_id=o, sssom_row_sha256=h)
+                for (_, p, o), h in external.items()
+            ),
+        ),
+        "mapping-decisions.tsv": b"decisions\n",
+        "legacy-to-permanent.tsv": b"migration\n",
+    }
+    with zipfile.ZipFile(zip_path, "x") as archive:
+        for name, raw in raw_registry.items():
+            archive.writestr(name, raw)
+    monkeypatch.setattr(kgx, "REGISTRY_PIN", kgx.digest(zip_path.read_bytes()))
+    original = next(triple for triple in native.edges if triple[0] == external_owner)
+    row = native.edges.pop(original)
+    row["subject"] = owner
+    native.edges[(owner, *original[1:])] = row
+    monkeypatch.setattr(kgx, "RegistryGraph", lambda *_: native)
+    monkeypatch.setattr(
+        kgx,
+        "load_registry_release",
+        lambda _: (
+            {},
+            {"MIM:0002858": {"mapping_status": "UNMAPPED", "sha256": owner_pin}},
+            {"release_sha256": release_pin, "native_micro_declarations": {}},
+            {},
+        ),
+    )
+    schema = Path(__file__).parent / "resources/biolink_4_4_6"
+    monkeypatch.setenv("KG_MICROBE_BIOLINK_MODEL", str(schema / "biolink-model.yaml"))
+    monkeypatch.setenv("KG_MICROBE_BIOLINK_PREDICATE_MAP", str(schema / "predicate_mapping.yaml"))
+    result = kgx.expected_inputs(None, zip_path, [second, first])
+    members, ids, triples, _ = result
+    assert members == kgx.expected_inputs(None, zip_path, [first, second])[0]
+    manifest = json.loads(members["manifest.json"])
+    assert manifest["provider_manifests_sha256"] == sorted((pin1, pin2))
+    assert manifest["counts"] == dict(
+        nodes=6,
+        edges=3,
+        registered_owners=1,
+        active_external=1,
+        reviewed_provider_links=2,
+        reviewed_provider_decisions=4,
+        withheld_provider_decisions=2,
+        original_provider_occurrences=4,
+    )
+    for held in ("mediadive.ingredient:11", "mediadive.ingredient:21"):
+        assert held in ids and all(held not in triple for triple in triples)
+    for directory, pin in ((first, pin1), (second, pin2)):
+        for file in directory.iterdir():
+            assert members[f"providers/{pin}/{file.name}"] == file.read_bytes()
+    assert all(members[f"registry/{name}"] == raw for name, raw in raw_registry.items())
+    archive = tmp_path / "combined.zip"
+    kgx.archive_graph(archive, *result)
+    kgx.archive_graph(archive, *kgx.expected_inputs(None, zip_path, [first, second]), verify=True)
+    monkeypatch.setattr(kgx, "PROVIDER_PIN", pin1)
+    original_members = kgx.expected_inputs(None, zip_path, first)[0]
+    assert set(original_members) == {"nodes.tsv", "edges.tsv", "prefix-map.json", "manifest.json"}
+    assert json.loads(original_members["manifest.json"])["provider_manifest_sha256"] == pin1
+
+
+@pytest.mark.parametrize(
+    "subjects,offset,match",
+    [
+        (("20", "2439"), 100, "conflicting provider decision"),
+        (("20", "21"), 0, "observation occurs in several reviews"),
+    ],
+)
+def test_refuse_related_scopes_and_wrong_registry(tmp_path, monkeypatch, subjects, offset, match):
+    """Disagreeing dispositions, reused physical rows, changed releases and unknown manifests fail closed."""
+    first, pin1 = release(tmp_path)
+    second, pin2 = second_profile(tmp_path, subjects=subjects, offset=offset)
+    monkeypatch.setattr(kgx, "PROVIDER_PINS", {pin1, pin2})
+    statuses = {"MIM.ingredient:0002858": "UNMAPPED"}
+    with pytest.raises(ValueError, match=match):
+        kgx.provider_products([first, second], statuses, "0" * 64, SourceAdmission())
+    with pytest.raises(ValueError, match="repeated provider"):
+        kgx.provider_products([first, first], statuses, "0" * 64, SourceAdmission())
+    with pytest.raises(ValueError, match="owner states"):
+        kgx.provider_products([first], {}, "0" * 64, SourceAdmission())
+    with pytest.raises(ValueError, match="different reviewed releases"):
+        kgx.provider_products([first], statuses, "9" * 64, SourceAdmission())
+    monkeypatch.setattr(kgx, "PROVIDER_PINS", {pin1})
+    with pytest.raises(ValueError, match="Unenrolled"):
+        kgx.provider_products([second], statuses, "0" * 64, SourceAdmission())

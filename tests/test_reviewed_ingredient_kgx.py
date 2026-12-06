@@ -91,6 +91,7 @@ def second_profile(tmp_path, *, subjects=("20", "21"), offset=100):
     )
 
     def change(rows):
+        """Change test provider IDs and physical observation rows without altering the common owner."""
         for name, table in rows.items():
             rows[name] = [(replacements.get(row[0], row[0]), *row[1:]) for row in table]
         rows["occurrences.tsv"] = [
@@ -218,6 +219,7 @@ def test_catalog_binds_committed_data_and_authority(tmp_path, monkeypatch):
     git(tmp_path, "config", "core.hooksPath", str(tmp_path / "no-hooks"))
 
     def commit():
+        """Record the test catalog as a new immutable Git revision."""
         git(tmp_path, "add", kgx.PROVIDER_CATALOG)
         git(tmp_path, "commit", "-qm", "Review test catalog")
 

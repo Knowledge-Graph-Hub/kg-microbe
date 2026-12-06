@@ -6,6 +6,8 @@ Each active MIM record has one `MIM.ingredient:` node with its native preferred 
 
 December has 2,956 registered owners, 1,723 supported mappings and 1,291 withheld mappings. Of the supported rows, 262 target KG-local identifiers and 1,461 target the listed external namespaces. The registered prefix expands using the original MIM permanent identifier resolver. The source-finalization receipt and merge archive record the generation, scope and source hashes.
 
+Evidence-to-owner edges identify the software as the agent. Active mapping edges use `manual_agent` for the explicit SSSOM manual-curation justification and `not_provided` when the structured fields identify a matching method without specifying the agent. The full original source attribution is available in each mapping decision.
+
 ## Run the private source
 
 Use a new workspace outside the checkout with sibling `raw`, `transformed` and `merged` directories. Place the normal native ontology authorities used by source finalization in `raw` and the normal configured Biolink model in the checkout. Choose the intact ordinary December release pin, original commit archive and four-file reviewed release directory. Write `raw/mim_registry/selection.json` in the workspace.

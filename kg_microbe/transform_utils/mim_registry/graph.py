@@ -3,7 +3,13 @@
 import re
 from collections import Counter, defaultdict, deque
 
-from kg_microbe.transform_utils.constants import MIM_KNOWLEDGE_SOURCE
+from kg_microbe.transform_utils.constants import (
+    AGENT_TYPE_NOT_PROVIDED,
+    AUTOMATED_AGENT,
+    KNOWLEDGE_ASSERTION,
+    MANUAL_AGENT,
+    MIM_KNOWLEDGE_SOURCE,
+)
 from kg_microbe.transform_utils.mim_registry.registry import EXTERNAL, PROFILE, require
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, read_json
 from kg_microbe.utils.stable_ingredient_kgx import ASSERTION_JSON, stable_graph_id
@@ -16,6 +22,13 @@ def external_target(identifier):
     """Recognize only allowlisted external CURIEs with nonempty local identifiers."""
     namespace, separator, local = identifier.partition(":")
     return namespace in EXTERNAL and bool(separator and re.fullmatch(r"[^\s:|]+", local))
+
+
+def mapping_agent(raw):
+    """Identify manual curation only when explicitly declared; lexical matching describes a method."""
+    return (
+        MANUAL_AGENT if raw.get("mapping_justification") == "semapv:ManualMappingCuration" else AGENT_TYPE_NOT_PROVIDED
+    )
 
 
 def validate_fields(row, *, is_node):
@@ -63,13 +76,15 @@ def validate_fields(row, *, is_node):
     require(evidence["projection"] == projection, "Registry projection conflicts with released row or namespace scope")
     if row["subject"].startswith("MIM.assertion:"):
         require(
-            row["subject"] == "MIM.assertion:" + manifest + "-" + str(decision["source_position"])
+            row["agent_type"] == AUTOMATED_AGENT
+            and row["subject"] == "MIM.assertion:" + manifest + "-" + str(decision["source_position"])
             and (row["predicate"], row["object"], row["relation"]) == ("biolink:related_to", owner, "IAO:0000136"),
             "Registry release evidence may reference only its own permanent owner",
         )
     else:
         require(
             eligible
+            and row["agent_type"] == mapping_agent(native)
             and native["predicate_id"] in {"skos:exactMatch", "skos:broadMatch"}
             and (row["subject"], row["predicate"], row["object"], row["relation"])
             == (owner, native["predicate_id"], native["object_id"], native["predicate_id"]),
@@ -103,11 +118,11 @@ class RegistryGraph:
                 ).decode()
                 info = "MIM.assertion:" + self.manifest + "-" + str(decision["source_position"])
                 self._node(info, "mapping_decision", "")
-                self._edge(info, "biolink:related_to", owner, "IAO:0000136", evidence)
+                self._edge(info, "biolink:related_to", owner, "IAO:0000136", evidence, AUTOMATED_AGENT)
                 if eligible:
                     if target not in self.nodes:
                         self._node(target, "external_reference", "")
-                    self._edge(owner, raw["predicate_id"], target, raw["predicate_id"], evidence)
+                    self._edge(owner, raw["predicate_id"], target, raw["predicate_id"], evidence, mapping_agent(raw))
         require(not any(decisions.values()), "Unrepresented released disposition")
 
     def _node(self, identifier, kind, label):
@@ -122,7 +137,7 @@ class RegistryGraph:
             "ingredient_bundle_sha256": self.manifest,
         }
 
-    def _edge(self, subject, predicate, obj, relation, evidence):
+    def _edge(self, subject, predicate, obj, relation, evidence, agent):
         key = (subject, predicate, obj)
         require(key not in self.edges, "Registry graph edge collision")
         self.edges[key] = {
@@ -131,8 +146,8 @@ class RegistryGraph:
             "object": obj,
             "relation": relation,
             "primary_knowledge_source": MIM_KNOWLEDGE_SOURCE,
-            "knowledge_level": "knowledge_assertion",
-            "agent_type": "manual_agent",
+            "knowledge_level": KNOWLEDGE_ASSERTION,
+            "agent_type": agent,
             "ingredient_profile": PROFILE,
             "ingredient_bundle_sha256": self.manifest,
             ASSERTION_JSON: evidence,

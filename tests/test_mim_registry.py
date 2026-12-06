@@ -28,6 +28,7 @@ def scoped_graph():
         1,
     ):
         row = {"subject_id": owner, "predicate_id": predicate, "object_id": target, "comment": "Original | evidence"}
+        row["mapping_justification"] = "semapv:ManualMappingCuration" if index == 2 else "semapv:LexicalMatching"
         released.append(row)
         decisions.append(
             {
@@ -60,6 +61,15 @@ def test_reviewed_registry_keeps_unmapped_nodes_complete_decisions_and_external_
         validate_fields(row, is_node=True)
     for row in graph.edges.values():
         validate_fields(row, is_node=False)
+        expected_agent = (
+            "automated_agent"
+            if row["subject"].startswith("MIM.assertion:")
+            else ("manual_agent" if row["predicate"] == "skos:broadMatch" else "not_provided")
+        )
+        assert row["agent_type"] == expected_agent
+    lexical = graph.edges[active[0]]
+    with pytest.raises(ValueError, match="Unauthorized active"):
+        validate_fields(dict(lexical, agent_type="manual_agent"), is_node=False)
     graph.verify(graph.nodes.values(), graph.edges.values())
 
 

@@ -155,10 +155,15 @@ def test_original_cm_graph_and_closed_typed_archive(tmp_path, monkeypatch):
     assert all(SOURCE2 not in triple for triple in edges)
     assert members["culturemech/reviewed-identifiers.json"] == source.read_bytes()
     assert members["base-identifier-manifest.json"] == original["manifest.json"]
+    assert members["base-identifier-prefix-map.json"] == original["prefix-map.json"]
+    assert json.loads(members["prefix-map.json"]) == {
+        **json.loads(original["prefix-map.json"]),
+        "MIMCMREFv1": "https://culturebotai.github.io/MediaIngredientMech/source-material-reference/v1/culturemech/",
+    }
     assert all(
         members[name] == raw
         for name, raw in original.items()
-        if name not in {"nodes.tsv", "edges.tsv", "manifest.json"}
+        if name not in {"nodes.tsv", "edges.tsv", "manifest.json", "prefix-map.json"}
     )
     for name in ["nodes.tsv", "edges.tsv"]:
         old = list(graph._rows(original[name]))
@@ -174,8 +179,10 @@ def test_original_cm_graph_and_closed_typed_archive(tmp_path, monkeypatch):
         and manifest["counts"]["culturemech_withheld_sources"] == 1
     )
     archive = tmp_path / "extended.zip"
-    cm.archive_graph(archive, *assembled)
-    cm.archive_graph(archive, *cm.assemble(base, source), verify=True)
+    cm.archive_graph(archive, *assembled, context=cm.CM_CONTEXT)
+    cm.archive_graph(archive, *cm.assemble(base, source), verify=True, context=cm.CM_CONTEXT)
+    with pytest.raises(ValueError, match="Archived identifier prefix map differs"):
+        cm.archive_graph(archive, *assembled, verify=True)
     source.write_bytes(source.read_bytes() + b" ")
     with pytest.raises(ValueError, match="Unenrolled CultureMech"):
         cm.assemble(base, source)

@@ -12,6 +12,7 @@ from kg_microbe.merge_utils.source_admission import SourceAdmission
 from kg_microbe.reviewed_ingredient_identifiers import FIELDS as PROVIDER_FIELDS
 from kg_microbe.reviewed_ingredient_identifiers import OWNER, STATUSES
 from kg_microbe.reviewed_ingredient_kgx import (
+    CONTEXT,
     REGISTRY_MEMBERS,
     REGISTRY_PIN,
     _json,
@@ -29,6 +30,12 @@ from kg_microbe.utils.stable_source_conservation import CM_PREFIX
 
 PROFILE = "kg-microbe-reviewed-culturemech-identifier-graph/v1"
 CM_RESULT = "kg-microbe-reviewed-culturemech-ingredient-identifiers/v1"
+CM_CONTEXT = {
+    **CONTEXT,
+    CM_PREFIX.removesuffix(
+        ":"
+    ): "https://culturebotai.github.io/MediaIngredientMech/source-material-reference/v1/culturemech/",
+}
 CATALOG = "kg_microbe/profiles/december_2026_culturemech_identifier_graph.json"
 SCIENTIFIC_HASHES = {"target_sha256", "entry_sha256", "primary_sha256", "skeptic_sha256"}
 DECISION_FIELDS = SCIENTIFIC_HASHES | {
@@ -205,6 +212,9 @@ def assemble(base, source):
     cm = read_json(raw)
     require(raw == canonical_json(cm) + b"\n", "Noncanonical native CultureMech result")
     manifest, members = _read_base(audit.capture(base, retain=True))
+    require(read_json(members["prefix-map.json"]) == CONTEXT, "Different original identifier prefix map")
+    members["base-identifier-prefix-map.json"] = members["prefix-map.json"]
+    members["prefix-map.json"] = _json(CM_CONTEXT)
     registry = read_json(members["registry/manifest.json"])
     require(
         registry["release_manifest_sha256"] == RELEASE_SHA256
@@ -271,7 +281,9 @@ def main():
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--verify", action="store_true")
     args = parser.parse_args()
-    archive_graph(args.archive, *assemble(args.base, args.culturemech_identifiers), verify=args.verify)
+    archive_graph(
+        args.archive, *assemble(args.base, args.culturemech_identifiers), verify=args.verify, context=CM_CONTEXT
+    )
 
 
 if __name__ == "__main__":

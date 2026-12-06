@@ -232,7 +232,7 @@ def expected_inputs(selection, registry_zip, provider_directory):
     return tables, ids, edges, audit
 
 
-def verify_kgx(nodes, edges, ids, triples):
+def verify_kgx(nodes, edges, ids, triples, *, context=CONTEXT):
     """Read both real files through KGM's canonical TSV validator and KGX parser; check namespace and closure."""
     from kg_microbe.merge_utils.kgx_source import ProvenancePreservingTransformer, RelationAwareTsvSource
     from kg_microbe.merge_utils.local_context import local_prefix_context
@@ -246,13 +246,17 @@ def verify_kgx(nodes, edges, ids, triples):
         require(actual == Counter(ids if is_node else triples), "Canonical KGX membership differs")
     with local_prefix_context():
         reader = RelationAwareTsvSource(ProvenancePreservingTransformer())
-        reader.set_prefix_map(CONTEXT)
-        for owner in (i for i in ids if i.startswith("MIM.ingredient:")):
-            iri = STABLE_PREFIX + owner.split(":", 1)[1]
-            require(
-                reader.prefix_manager.expand(owner) == iri and reader.prefix_manager.contract(iri) == owner,
-                "Permanent namespace differs",
-            )
+        require(context.get("MIM.ingredient") == STABLE_PREFIX, "Permanent namespace differs")
+        reader.set_prefix_map(context)
+        for identifier in ids:
+            prefix, _, local = identifier.partition(":")
+            if prefix in context:
+                iri = context[prefix] + local
+                require(
+                    reader.prefix_manager.expand(identifier) == iri
+                    and reader.prefix_manager.contract(iri) == identifier,
+                    "Selected identifier namespace differs",
+                )
         require(
             reader.prefix_manager.expand("MIM:0000001") == "http://identifiers.org/mim/0000001",
             "Biomedical namespace differs",
@@ -263,7 +267,7 @@ def verify_kgx(nodes, edges, ids, triples):
         require(all(s in read_nodes and o in read_nodes for s, _, o in read_edges), "Missing endpoint declaration")
 
 
-def archive_graph(output, members, ids, triples, audit, *, verify=False):
+def archive_graph(output, members, ids, triples, audit, *, verify=False, context=CONTEXT):
     """Compare every archive member and verify its staged KGX files before no-clobber publication."""
     with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
         work = Path(temporary)
@@ -277,6 +281,7 @@ def archive_graph(output, members, ids, triples, audit, *, verify=False):
                     zip_output.writestr(member, raw, compress_type=zipfile.ZIP_DEFLATED)
         with zipfile.ZipFile(staged) as archived:
             require(sorted(archived.namelist()) == sorted(members), "Unexpected graph archive inventory")
+            require(read_json(archived.read("prefix-map.json")) == context, "Archived identifier prefix map differs")
             for name, data in members.items():
                 require(
                     archived.getinfo(name).file_size == len(data) and archived.read(name) == data,
@@ -284,7 +289,7 @@ def archive_graph(output, members, ids, triples, audit, *, verify=False):
                 )
                 if name in {"nodes.tsv", "edges.tsv"}:
                     (work / name).write_bytes(data)
-        verify_kgx(work / "nodes.tsv", work / "edges.tsv", ids, triples)
+        verify_kgx(work / "nodes.tsv", work / "edges.tsv", ids, triples, context=context)
         audit.verify()
         if not verify:
             os.link(staged, output)

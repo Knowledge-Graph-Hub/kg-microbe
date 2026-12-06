@@ -24,6 +24,7 @@ def test_original_position_transition_uses_both_unchanged_scientific_gates(tmp_p
     payload = {"provenance": {"source_review": request, "source_manifest": {"inputs": f["inputs"]}}}
 
     def check():
+        """Reconcile the selected transition and return its occurrence counts."""
         transitions = TransitionReconciliation(
             guard, f["selection"], payload, {"case-a": f["binding"]}, original_subset=True
         )
@@ -41,6 +42,7 @@ def test_original_position_transition_uses_both_unchanged_scientific_gates(tmp_p
     request["reviewed_cases"].pop()
 
     def omit(role, report):
+        """Remove the skeptic's assessment dimensions to exercise the evidence check."""
         if role == "skeptic":
             report["assessments"][0]["dimensions"] = []
 

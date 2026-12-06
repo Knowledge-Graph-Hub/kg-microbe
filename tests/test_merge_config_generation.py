@@ -11,6 +11,7 @@ from scripts.generate_merge_configs import generate
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CONFIGS = [
     "merge.yaml",
+    "merge.reviewed-registry.yaml",
     "merge.minimal.yaml",
     "merge.no_metatraits.yaml",
     "merge.noprego.yaml",

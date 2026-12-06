@@ -667,7 +667,7 @@ def parse_source(
     checkpoint=False,
 ):
     """Delegate to KGX under a worker-local, exception-safe TSV/CSV source override."""
-    stable_mim = key == "mediadive_reviewed_mim" or permanent_mim_scope([key])
+    stable_mim = key in {"mediadive_reviewed_mim", "ordinary_default_reviewed_mim"} or permanent_mim_scope([key])
     if stable_mim and (prefix_map or source.get("prefix_map")):
         raise ValueError("Permanent MIM source parser requires its pinned namespace context")
     with _SOURCE_MAP_LOCK, local_prefix_context(stable_mim=stable_mim):

@@ -51,7 +51,7 @@ def micro_declarations(raw, rows):
             continue
         local = identifier.replace(":", "_")
         alternate = standard + "MicrO.owl/" + local
-        curated_iri = "original IRI " + alternate + "." in row.get("other", "")
+        curated_iri = "original IRI " + alternate + "." in row.get("comment", "")
         iri = (
             alternate
             if curated_iri and row["mapping_justification"] == "semapv:ManualMappingCuration"

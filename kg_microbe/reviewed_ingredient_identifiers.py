@@ -168,7 +168,12 @@ def build(selector, output):
         "Unexpected identifier selector",
     )
     options = selection["packages"]
-    require(isinstance(options, dict) and options and options.keys() <= PACKAGES.keys(), "Unexpected reviewed scopes")
+    require(
+        isinstance(options, dict)
+        and options
+        and options.keys() <= (PACKAGES.keys() | {"native-original-kg-positions"}),
+        "Unexpected reviewed scopes",
+    )
     registry_selection = Path(selection["registry"])
     require(
         registry_selection.is_absolute() and registry_selection.resolve(strict=True) == registry_selection,
@@ -179,7 +184,12 @@ def build(selector, output):
         require(audit.capture(ref["path"])["sha256"] == ref["sha256"], "Registry changed during admission")
     cases = []
     for scope, option in options.items():
-        cases.extend(package_decisions(scope, option, registry, audit))
+        if scope == "native-original-kg-positions":
+            from kg_microbe.original_ingredient_subset import subset_decisions
+
+            cases.extend(subset_decisions(option, registry, audit))
+        else:
+            cases.extend(package_decisions(scope, option, registry, audit))
     decisions, edges = decision_rows(cases, owners)
     coordinates = material_coordinates(
         safe_root(selection["ordinary_mediadive"]), selection["provider_solutions"], cases, audit

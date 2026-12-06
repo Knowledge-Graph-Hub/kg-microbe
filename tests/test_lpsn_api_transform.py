@@ -1,6 +1,7 @@
 """Tests for the LPSN JSON API transform (auth-gated enrichment layer)."""
 
 import csv
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -11,6 +12,16 @@ import pytest
 
 from kg_microbe.transform_utils.lpsn.lpsn import LPSN_KNOWLEDGE_SOURCE, LPSN_PREFIX
 from kg_microbe.transform_utils.lpsn_api.lpsn_api import LPSNAPITransform
+from kg_microbe.transform_utils.lpsn_api.native_inputs import (
+    AUDIT_COLUMNS,
+    AUDIT_FILE,
+    GSS_EDGES_ROLE,
+    GSS_ROLE,
+    RECORD_ROLE_PREFIX,
+    audit_rows,
+)
+from kg_microbe.utils.source_finalization import SourceFinalizationRequired, verify_finalized_source_files
+from kg_microbe.utils.tsv_io import tsv_writer
 
 
 @pytest.fixture(autouse=True)
@@ -82,6 +93,8 @@ def _write_gss_nodes(path: Path, record_nos):
         w.writerow(["id", "category"])  # minimal header the transform reads
         for n in record_nos:
             w.writerow([f"{LPSN_PREFIX}{n}", "biolink:OrganismTaxon"])
+    # This fixture declares no GSS hierarchy; tests adding one write exact triples here.
+    path.with_name("edges.tsv").write_text("subject\tpredicate\tobject\n")
 
 
 def _read_tsv(path):
@@ -98,7 +111,9 @@ def api_records():
             "id": 1002,
             "publication_doi": "10.1099/00207713-19-1-1",
             "publication_pmid": 12345,
+            "publication_text": "Fixture authors. Primary species description. Fixture Journal 2000; 1:1-2.",
             "ijsem_list_doi": "10.1099/ijsem.0.999999",
+            "ijsem_list_text": "Fixture editor. Validation list. Fixture Journal 2001; 2:3-4.",
             "lpsn_parent_id": 1001,  # genus
             "basonym_id": None,
             "is_legitimate": True,
@@ -163,11 +178,11 @@ def api_transform(tmp_path, api_records):
 
 
 def test_species_row_emits_publication_edges(api_transform):
-    """Record 1002's DOI, PMID, and IJSEM list DOI all become close_match edges."""
+    """Record 1002's DOI, PMID, and IJSEM list DOI mention the described LPSN taxon."""
     api_transform.run()
     edges = _read_tsv(api_transform.output_edge_file)
     targets = {
-        e["object"] for e in edges if e["subject"] == f"{LPSN_PREFIX}1002" and e["predicate"] == "biolink:close_match"
+        e["subject"] for e in edges if e["object"] == f"{LPSN_PREFIX}1002" and e["predicate"] == "biolink:mentions"
     }
     assert "doi:10.1099/00207713-19-1-1" in targets
     assert "doi:10.1099/ijsem.0.999999" in targets
@@ -181,11 +196,33 @@ def test_all_api_edge_families_restate_curated_metadata(api_transform):
     assert {e["predicate"] for e in edges} == {
         "biolink:subclass_of",
         "biolink:same_as",
-        "biolink:close_match",
+        "biolink:mentions",
+        "biolink:in_taxon",
     }
-    assert {e["object"].split(":", 1)[0] for e in edges} >= {"lpsn", "doi", "PMID", "INSDC"}
+    assert {e["subject"].split(":", 1)[0] for e in edges} >= {"lpsn", "doi", "PMID", "INSDC"}
+    assert all(e["object"].startswith("lpsn:") for e in edges)
+    assert {e["relation"] for e in edges if e["predicate"] == "biolink:mentions"} == {"IAO:0000142"}
+    assert {e["relation"] for e in edges if e["predicate"] == "biolink:in_taxon"} == {"RO:0002162"}
     assert all(e["knowledge_level"] == "knowledge_assertion" for e in edges)
     assert all(e["agent_type"] == "manual_agent" for e in edges)
+
+
+def test_mentions_relation_matches_pinned_biolink_excerpt(api_transform):
+    """Bind the emitted relation to independent pinned schema bytes, not the producer's literal (#1851)."""
+    import yaml
+
+    from kg_microbe.transform_utils.constants import IS_ABOUT_RELATION
+    from kg_microbe.transform_utils.lpsn_api.lpsn_api import MENTIONS_RELATION
+
+    fixture = Path(__file__).parent / "resources/lpsn/biolink-4.4.2-mentions.yaml"
+    origin = json.loads(fixture.with_suffix(".origin.json").read_text())
+    assert hashlib.sha256(fixture.read_bytes()).hexdigest() == origin["excerpt_sha256"]
+    exact = yaml.safe_load(fixture.read_text())["mentions"]["exact_mappings"]
+    assert exact == [MENTIONS_RELATION]
+    assert IS_ABOUT_RELATION not in exact
+    api_transform.run()
+    publications = [row for row in _read_tsv(api_transform.output_edge_file) if row["predicate"] == "biolink:mentions"]
+    assert publications and all(row["relation"] in exact for row in publications)
 
 
 def test_publication_stub_nodes_are_emitted(api_transform):
@@ -195,6 +232,93 @@ def test_publication_stub_nodes_are_emitted(api_transform):
     pubs = {n["id"] for n in nodes if n["category"] == "biolink:Publication"}
     assert "doi:10.1099/00207713-19-1-1" in pubs
     assert "PMID:12345" in pubs
+
+
+def test_publication_labels_use_the_matching_source_citation(api_transform, api_records):
+    """Main DOI/PMID and validation-list DOI retain distinct bibliographic provenance."""
+    api_transform.run()
+    nodes = {row["id"]: row for row in _read_tsv(api_transform.output_node_file)}
+    main = api_records["1002"]["publication_text"]
+    for curie in ("doi:10.1099/00207713-19-1-1", "PMID:12345"):
+        assert nodes[curie]["name"] == main
+        assert "not a separately verified publication title" in nodes[curie]["description"]
+        assert "lpsn:1002.publication_text" in nodes[curie]["description"]
+        assert nodes[curie]["provided_by"] == LPSN_KNOWLEDGE_SOURCE
+    validation = nodes["doi:10.1099/ijsem.0.999999"]
+    assert validation["name"] == api_records["1002"]["ijsem_list_text"]
+    assert "lpsn:1002.ijsem_list_text" in validation["description"]
+
+
+@pytest.mark.parametrize("value", [None, "", " \t ", 123, ["citation"], {"title": "not source text"}])
+def test_missing_or_malformed_citations_do_not_create_synthetic_labels(api_transform, api_records, value):
+    """Keep identifiers and edges even when source-owned names are unavailable."""
+    api_records["1002"]["publication_text"] = value
+    api_records["1002"]["ijsem_list_text"] = value
+    api_transform.run()
+    nodes = {row["id"]: row for row in _read_tsv(api_transform.output_node_file)}
+    for curie in ("doi:10.1099/00207713-19-1-1", "PMID:12345", "doi:10.1099/ijsem.0.999999"):
+        assert nodes[curie]["name"] == ""
+        assert "No usable LPSN source citation" in nodes[curie]["description"]
+    assert {row["subject"] for row in _read_tsv(api_transform.output_edge_file)} >= {
+        "doi:10.1099/00207713-19-1-1",
+        "PMID:12345",
+        "doi:10.1099/ijsem.0.999999",
+    }
+
+
+@pytest.mark.parametrize("conflicting", [False, True])
+def test_shared_publications_keep_duplicate_or_conflicting_source_citations(api_transform, api_records, conflicting):
+    """Repeated IDs produce one node; contradictory citations never choose a winner."""
+    first = api_records["1002"]
+    api_records["1005"].update(
+        publication_doi=first["publication_doi"],
+        publication_pmid=first["publication_pmid"],
+        publication_text="Different source citation." if conflicting else first["publication_text"],
+    )
+    api_transform.run()
+    nodes = _read_tsv(api_transform.output_node_file)
+    for curie in ("doi:10.1099/00207713-19-1-1", "PMID:12345"):
+        selected = [row for row in nodes if row["id"] == curie]
+        assert len(selected) == 1
+        node = selected[0]
+        assert node["name"] == ("" if conflicting else first["publication_text"])
+        assert "lpsn:1002.publication_text" in node["description"]
+        assert "lpsn:1005.publication_text" in node["description"]
+        assert ("Conflicting LPSN citation texts" in node["description"]) == conflicting
+
+
+def test_publication_aggregation_is_order_stable_and_blank_text_does_not_erase_label(api_transform):
+    """Source order cannot change conflict disposition or retained citation provenance."""
+
+    class Writer:
+        """Collect emitted rows to compare aggregation across source orders."""
+
+        def __init__(self):
+            """Start an empty collection for one aggregation order."""
+            self.rows = []
+
+        def writerow(self, row):
+            """Retain one emitted row without changing its fields."""
+            self.rows.append(row)
+
+    inputs = [
+        ("doi:10.1234/example", "2", "publication_text", "Citation A."),
+        ("doi:10.1234/example", "1", "publication_text", ""),
+        ("PMID:123", "3", "publication_text", "Citation C."),
+        ("PMID:123", "4", "publication_text", "Conflicting citation."),
+    ]
+    outputs = []
+    for records in (inputs, list(reversed(inputs))):
+        api_transform._publication_citations = {}
+        for record in records:
+            api_transform._record_publication_citation(*record)
+        writer = Writer()
+        api_transform._emit_publication_nodes(writer)
+        outputs.append(writer.rows)
+    assert outputs[0] == outputs[1]
+    nodes = {row[0]: dict(zip(api_transform.node_header, row, strict=True)) for row in outputs[0]}
+    assert nodes["doi:10.1234/example"]["name"] == "Citation A."
+    assert nodes["PMID:123"]["name"] == ""
 
 
 def test_parent_id_emits_subclass_edge(api_transform):
@@ -235,7 +359,7 @@ def test_absent_fields_emit_no_edges(api_transform):
     pubs = [
         e
         for e in edges
-        if e["subject"] == f"{LPSN_PREFIX}1005" and (e["object"].startswith("doi:") or e["object"].startswith("PMID:"))
+        if e["object"] == f"{LPSN_PREFIX}1005" and (e["subject"].startswith("doi:") or e["subject"].startswith("PMID:"))
     ]
     assert pubs == []
 
@@ -387,22 +511,15 @@ def test_missing_gss_raises_file_not_found(tmp_path):
         xform.run()
 
 
-def test_molecules_emit_insdc_close_match_edges(api_transform):
-    """Each unique INSDC accession → biolink:close_match edge from lpsn: to INSDC:."""
+def test_molecules_emit_insdc_in_taxon_edges(api_transform):
+    """Each unique INSDC accession occurs in the LPSN taxon, preserving native multiplicity."""
     api_transform.run()
     edges = _read_tsv(api_transform.output_edge_file)
-    targets = {
-        e["object"]
-        for e in edges
-        if e["subject"] == f"{LPSN_PREFIX}1002"
-        and e["object"].startswith("INSDC:")
-        and e["predicate"] == "biolink:close_match"
-    }
-    assert targets == {"INSDC:M87049", "INSDC:AB030918"}
-    # Dedup guard: the duplicate M87049 in the fixture must appear
-    # exactly once, not twice.
-    m87049 = [e for e in edges if e["subject"] == f"{LPSN_PREFIX}1002" and e["object"] == "INSDC:M87049"]
-    assert len(m87049) == 1
+    sequences = [e for e in edges if e["object"] == "lpsn:1002" and e["predicate"] == "biolink:in_taxon"]
+    assert {e["subject"] for e in sequences} == {"INSDC:M87049", "INSDC:AB030918"}
+    assert len(sequences) == 2
+    assert all(e["relation"] == "RO:0002162" for e in sequences)
+    assert not any(e["predicate"] == "biolink:close_match" for e in edges)
 
 
 def test_molecules_emit_nucleic_acid_stub_nodes(api_transform):
@@ -418,7 +535,7 @@ def test_empty_molecules_emit_no_insdc_edges(api_transform):
     """Record 1005 with molecules=[] emits no INSDC edges (or stub nodes)."""
     api_transform.run()
     edges = _read_tsv(api_transform.output_edge_file)
-    hits = [e for e in edges if e["subject"] == f"{LPSN_PREFIX}1005" and e["object"].startswith("INSDC:")]
+    hits = [e for e in edges if e["object"] == f"{LPSN_PREFIX}1005" and e["subject"].startswith("INSDC:")]
     assert hits == []
 
 
@@ -673,7 +790,7 @@ def test_valid_empty_api_result_can_complete(factory_transform, monkeypatch):
 
 @pytest.mark.parametrize("linked", [False, True])
 @pytest.mark.parametrize("existing_outputs", [False, True])
-def test_api_transport_errors_refuse_atomic_publication(tmp_path, monkeypatch, linked, existing_outputs):
+def test_api_transport_errors_refuse_atomic_publication(tmp_path, monkeypatch, capsys, linked, existing_outputs):
     """Failed direct or linked API fetches cannot publish partial graphs or replace a prior pair."""
     import requests
 
@@ -692,7 +809,7 @@ def test_api_transport_errors_refuse_atomic_publication(tmp_path, monkeypatch, l
         """Let one record reach both temporary writers before two native transport failures."""
         calls.append(id)
         if id in {"2", "3"}:
-            raise requests.ConnectionError("synthetic transport failure")
+            raise requests.ConnectionError("transport contains synthetic-env-password")
         original_search(id=id)
 
     monkeypatch.setattr(client, "search", fail_selected_fetch)
@@ -702,6 +819,7 @@ def test_api_transport_errors_refuse_atomic_publication(tmp_path, monkeypatch, l
     prior = {
         transform.output_node_file: b"id\tcategory\nprior:1\tbiolink:OrganismTaxon\n",
         transform.output_edge_file: b"subject\tpredicate\tobject\nprior:1\tbiolink:related_to\tprior:1\n",
+        transform.output_dir / AUDIT_FILE: b"previous native audit\n",
     }
     if existing_outputs:
         transform.output_dir.mkdir(parents=True, exist_ok=True)
@@ -714,6 +832,7 @@ def test_api_transport_errors_refuse_atomic_publication(tmp_path, monkeypatch, l
     assert (
         str(error.value) == "LPSN API transform failed with 2 record fetch error(s); graph outputs were not published."
     )
+    assert "synthetic-env-password" not in capsys.readouterr().out
     assert calls == ["1", "2", "3"]
     assert transform._stats["fetched"] == 1
     assert transform._stats["errors"] == 2
@@ -858,3 +977,365 @@ def test_benign_scientific_record_retains_exact_content(factory_transform, monke
     assert [row["id"] for row in _read_tsv(factory_transform.output_node_file)] == ["lpsn:1"]
     assert factory_transform._stats["fetched"] == 1
     assert factory_transform._stats["errors"] == 0
+    observed = factory_transform.producer_native_inputs["records"]["1"]
+    assert observed["sha256"] == hashlib.sha256(cached.read_bytes()).hexdigest()
+    factory_transform.verify_native_inputs()
+
+
+def test_cold_cache_records_are_consumed_and_audited_after_persistence(api_transform):
+    """Generated API records are dynamic inputs, so an empty cache can bootstrap offline."""
+    assert not (api_transform.input_base_dir / "lpsn/api_cache/1002.json").exists()
+    api_transform.run()
+    api_transform.verify_consumed_inputs()
+    snapshots = api_transform.consumed_input_snapshots
+    assert set(snapshots) == {GSS_ROLE, GSS_EDGES_ROLE, *(RECORD_ROLE_PREFIX + key for key in ("1001", "1002", "1005"))}
+    for snapshot in snapshots.values():
+        assert hashlib.sha256(Path(snapshot["path"]).read_bytes()).hexdigest() == snapshot["sha256"]
+    rows = _read_tsv(api_transform.output_dir / AUDIT_FILE)
+    assert len(rows) == 7  # GSS nodes and edges, three API records, two absent API cache paths.
+    assert {row["record_no"] for row in rows if row["state"] == "absent"} == {"999", "1004"}
+    assert set(api_transform.producer_audit_snapshots) == {AUDIT_FILE}
+
+
+def _native_report(transform):
+    """Capture the native subset without using a saved report to hydrate live evidence."""
+    return {
+        "producer_native_inputs": transform.producer_native_inputs,
+        "consumed_inputs": transform.consumed_input_snapshots,
+        "raw_input_directory": str(transform.input_base_dir.resolve()),
+    }
+
+
+@pytest.mark.parametrize("damage", ["change", "delete", "retarget", "cache_directory_retarget", "gss_change"])
+@pytest.mark.parametrize("saved", [False, True])
+def test_selected_api_input_drift_blocks_live_and_saved_admission(api_transform, tmp_path, damage, saved):
+    """A valid original file cannot bless changed bytes, a disappeared record or a new selected locator."""
+    api_transform.run()
+    report = _native_report(api_transform)
+    cache = api_transform.input_base_dir / "lpsn/api_cache"
+    path = cache / "1002.json"
+    if damage == "change":
+        path.write_text(path.read_text().replace("Primary species", "Changed species"))
+    elif damage == "delete":
+        path.unlink()
+    elif damage == "retarget":
+        other = tmp_path / "same-record.json"
+        other.write_bytes(path.read_bytes())
+        path.unlink()
+        path.symlink_to(other)
+    elif damage == "cache_directory_retarget":
+        other = tmp_path / "other-cache"
+        cache.rename(other)
+        cache.symlink_to(other, target_is_directory=True)
+    else:
+        with api_transform._find_gss_nodes().open("a") as handle:
+            handle.write("lpsn:99999\tbiolink:OrganismTaxon\n")
+    with pytest.raises(SourceFinalizationRequired, match="changed|missing|locator|record"):
+        if saved:
+            LPSNAPITransform.verify_recorded_native_inputs(
+                report, api_transform.output_dir / "source_finalization.json"
+            )
+        else:
+            api_transform.verify_consumed_inputs()
+
+
+def test_saved_admission_retains_locator_binding_after_initial_verification(api_transform, tmp_path):
+    """Read-only merge admission keeps selected paths bound throughout its publication window."""
+    api_transform.run()
+    report = _native_report(api_transform)
+    guard = LPSNAPITransform.verify_recorded_native_inputs(
+        report, api_transform.output_dir / "source_finalization.json"
+    )
+    path = api_transform.input_base_dir / "lpsn/api_cache/1002.json"
+    other = tmp_path / "same-record.json"
+    other.write_bytes(path.read_bytes())
+    path.unlink()
+    path.symlink_to(other)
+    with pytest.raises(SourceFinalizationRequired, match="locator changed"):
+        guard.verify()
+
+
+def test_previously_absent_selected_api_cache_record_invalidates_completion(api_transform):
+    """A newly available parent record requires regeneration rather than retaining a stale stub."""
+    api_transform.run()
+    report = _native_report(api_transform)
+    (api_transform.input_base_dir / "lpsn/api_cache/999.json").write_text('{"id": 999, "full_name": "New parent"}')
+    with pytest.raises(SourceFinalizationRequired, match="appeared"):
+        api_transform.verify_native_inputs()
+    with pytest.raises(SourceFinalizationRequired, match="appeared"):
+        LPSNAPITransform.verify_recorded_native_inputs(report, api_transform.output_dir / "source_finalization.json")
+
+
+def test_unselected_cached_record_does_not_invalidate_completion(api_transform):
+    """The contract follows requested records, not unrelated cache membership."""
+    api_transform.run()
+    (api_transform.input_base_dir / "lpsn/api_cache/99999.json").write_text('{"id": 99999}')
+    api_transform.verify_consumed_inputs()
+
+
+@pytest.mark.parametrize("damage", ["delete", "drop_row", "drop_contract_record", "drop_snapshot"])
+def test_record_audit_and_dynamic_inventory_cannot_be_omitted(api_transform, damage):
+    """Selected records, consumed snapshots and mandatory audit rows must agree exactly."""
+    api_transform.run()
+    report = _native_report(api_transform)
+    audit = api_transform.output_dir / AUDIT_FILE
+    if damage == "delete":
+        audit.unlink()
+    elif damage == "drop_row":
+        audit.write_text("\n".join(audit.read_text().splitlines()[:-1]) + "\n")
+    elif damage == "drop_contract_record":
+        del report["producer_native_inputs"]["records"]["1002"]
+    else:
+        del report["consumed_inputs"][RECORD_ROLE_PREFIX + "1002"]
+    with pytest.raises(SourceFinalizationRequired):
+        LPSNAPITransform.verify_recorded_native_inputs(report, api_transform.output_dir / "source_finalization.json")
+
+
+def test_recorded_native_contract_cannot_replace_live_consumption(api_transform):
+    """Restore/finalization never turns a mutable report into proof that this instance read its inputs."""
+    api_transform.run()
+    replacement = api_transform.producer_native_inputs
+    replacement["records"].clear()
+    assert api_transform.producer_native_inputs["records"]
+    with pytest.raises(SourceFinalizationRequired, match="native reads differ"):
+        api_transform.producer_native_inputs = replacement
+
+
+def test_finalized_lpsn_source_retains_record_evidence_and_rejects_stale_labels(api_transform):
+    """Exercise the actual source finalization and merge freshness boundary with a canned client."""
+    api_transform.run()
+    report = api_transform.finalize(fresh_run=True)
+    api_transform.verify_consumed_inputs()
+    assert api_transform.finalize() == report
+    assert report["consumed_inputs"][RECORD_ROLE_PREFIX + "1002"] in report["inputs"]
+    assert AUDIT_FILE in report["producer_audit_members"]
+    paths = [api_transform.output_node_file, api_transform.output_edge_file]
+    verify_finalized_source_files(paths)
+    cache = api_transform.input_base_dir / "lpsn/api_cache/1002.json"
+    original = cache.read_bytes()
+    cache.write_bytes(original.replace(b"Primary species", b"Changed species"))
+    with pytest.raises(SourceFinalizationRequired, match="changed"):
+        verify_finalized_source_files(paths)
+    cache.write_bytes(original)
+    verify_finalized_source_files(paths)
+    (api_transform.output_dir / AUDIT_FILE).unlink()
+    with pytest.raises(SourceFinalizationRequired, match="missing"):
+        verify_finalized_source_files(paths)
+
+
+def _rewrite_native_record_audit(transform, report):
+    """Model coordinated metadata editing, including all recorded audit-byte identities."""
+    audit = transform.output_dir / AUDIT_FILE
+    with audit.open("w", newline="") as handle:
+        writer = tsv_writer(handle)
+        writer.writerow(AUDIT_COLUMNS)
+        writer.writerows(audit_rows(report["producer_native_inputs"]))
+    identity = {"bytes": audit.stat().st_size, "sha256": hashlib.sha256(audit.read_bytes()).hexdigest()}
+    report["producer_audit_members"][AUDIT_FILE] = identity
+    report["audit_members"][AUDIT_FILE] = identity
+    (transform.output_dir / "source_finalization.json").write_text(json.dumps(report))
+
+
+@pytest.mark.parametrize("record_no", ["1002", "1001", "999"])
+def test_coordinated_record_omission_cannot_override_verified_source_selection(api_transform, record_no):
+    """GSS roots, linked payloads and absent linked records remain mandatory after rehashed ledger edits."""
+    api_transform.run()
+    report = api_transform.finalize(fresh_run=True)
+    paths = [api_transform.output_node_file, api_transform.output_edge_file]
+    before = [path.read_bytes() for path in paths]
+    verify_finalized_source_files(paths)
+    del report["producer_native_inputs"]["records"][record_no]
+    snapshot = report["consumed_inputs"].pop(RECORD_ROLE_PREFIX + record_no, None)
+    if snapshot is not None:
+        report["inputs"] = [item for item in report["inputs"] if item["path"] != snapshot["path"]]
+    _rewrite_native_record_audit(api_transform, report)
+    assert [path.read_bytes() for path in paths] == before
+    with pytest.raises(SourceFinalizationRequired, match=f"required selected record omitted: {record_no}"):
+        verify_finalized_source_files(paths)
+
+
+def test_coordinated_extra_record_cannot_expand_verified_source_selection(api_transform):
+    """An unrelated cache payload cannot be inserted into the source's claimed request inventory."""
+    api_transform.run()
+    report = api_transform.finalize(fresh_run=True)
+    extra = api_transform.input_base_dir / "lpsn/api_cache/99999.json"
+    extra.write_text('{"id": 99999}')
+    snapshot = {"path": str(extra.resolve()), "sha256": hashlib.sha256(extra.read_bytes()).hexdigest()}
+    report["producer_native_inputs"]["records"]["99999"] = {
+        "state": "present",
+        "locator": str(extra.absolute()),
+        **snapshot,
+    }
+    report["consumed_inputs"][RECORD_ROLE_PREFIX + "99999"] = snapshot
+    report["inputs"].append(snapshot)
+    _rewrite_native_record_audit(api_transform, report)
+    with pytest.raises(SourceFinalizationRequired, match="outside the required selection"):
+        verify_finalized_source_files([api_transform.output_node_file, api_transform.output_edge_file])
+
+
+def _run_selection_fixture(tmp_path, roots, records):
+    """Run bounded topology fixtures through the same producer and saved admission rules."""
+    raw, output = tmp_path / "raw", tmp_path / "transformed"
+    raw.mkdir()
+    _write_gss_nodes(output / "lpsn/nodes.tsv", roots)
+    transform = LPSNAPITransform(
+        input_dir=raw, output_dir=output, client=_FakeLpsnClient(records), page_fetch=_FakePageFetch({})
+    )
+    transform.run()
+    LPSNAPITransform.verify_recorded_native_inputs(
+        _native_report(transform), transform.output_dir / "source_finalization.json"
+    )
+    return transform
+
+
+def test_independent_inventory_preserves_cycle_and_duplicate_link_semantics(tmp_path):
+    """Cycles, self links and repeated parent/basonym references request each linked record once."""
+    transform = _run_selection_fixture(
+        tmp_path,
+        ["1"],
+        {
+            "1": {"id": 1, "lpsn_parent_id": 2, "basonym_id": 2},
+            "2": {"id": 2, "lpsn_parent_id": 3, "basonym_id": 2},
+            "3": {"id": 3, "lpsn_parent_id": 1, "basonym_id": 2},
+        },
+    )
+    assert set(transform.producer_native_inputs["records"]) == {"1", "2", "3"}
+
+
+@pytest.mark.parametrize("second_root", [False, True])
+def test_independent_inventory_preserves_depth_boundary_and_predeclared_roots(tmp_path, second_root):
+    """Depth 12 is consumed, depth 13 is skipped, and a later GSS root starts its own traversal."""
+    records = {str(number): {"id": number, "lpsn_parent_id": number + 1} for number in range(1, 17)}
+    records["17"] = {"id": 17}
+    transform = _run_selection_fixture(tmp_path, ["1", "15"] if second_root else ["1"], records)
+    expected = {str(number) for number in range(1, 18 if second_root else 15)}
+    assert set(transform.producer_native_inputs["records"]) == expected
+
+
+def _write_gss_edges(transform, triples):
+    """Give the selected GSS bundle explicit triples rather than inferring its hierarchy from IDs."""
+    path = transform._find_gss_nodes().with_name("edges.tsv")
+    with path.open("w", newline="") as handle:
+        writer = tsv_writer(handle)
+        writer.writerow(["subject", "predicate", "object"])
+        writer.writerows(triples)
+    return path
+
+
+def test_only_actual_selected_gss_triples_suppress_api_links(api_transform):
+    """Remove actual overlaps while retaining API-only higher parents and distinct basionyms."""
+    selected = {
+        ("lpsn:1002", "biolink:subclass_of", "lpsn:1001"),
+        ("lpsn:1005", "biolink:same_as", "lpsn:1004"),
+    }
+    _write_gss_edges(api_transform, sorted(selected))
+    api_transform.run()
+    triples = {(row["subject"], row["predicate"], row["object"]) for row in _read_tsv(api_transform.output_edge_file)}
+    assert not triples & selected
+    assert ("lpsn:1001", "biolink:subclass_of", "lpsn:999") in triples
+    assert ("lpsn:1005", "biolink:subclass_of", "lpsn:1002") in triples
+    assert set(api_transform.producer_native_inputs["records"]) == {"1001", "1002", "1004", "1005", "999"}
+    assert "lpsn:1004" in {row["id"] for row in _read_tsv(api_transform.output_node_file)}
+
+
+def test_same_gss_ids_or_predicates_do_not_suppress_different_api_assertions(api_transform):
+    """Keep a different native parent and basionym instead of blanket suppression by subject or predicate."""
+    _write_gss_edges(
+        api_transform,
+        [
+            ("lpsn:1002", "biolink:subclass_of", "lpsn:1005"),
+            ("lpsn:1005", "biolink:same_as", "lpsn:1002"),
+        ],
+    )
+    api_transform.run()
+    triples = {(row["subject"], row["predicate"], row["object"]) for row in _read_tsv(api_transform.output_edge_file)}
+    assert ("lpsn:1002", "biolink:subclass_of", "lpsn:1001") in triples
+    assert ("lpsn:1005", "biolink:same_as", "lpsn:1004") in triples
+
+
+def test_explicit_gss_selection_uses_its_own_edges(api_transform, tmp_path):
+    """A selected bundle cannot borrow suppression facts from the default output directory."""
+    _write_gss_edges(api_transform, [("lpsn:1002", "biolink:subclass_of", "lpsn:1001")])
+    selection = tmp_path / "selected" / "nodes.tsv"
+    _write_gss_nodes(selection, ["1002", "1005"])
+    api_transform.run(data_file=selection)
+    edges = _read_tsv(api_transform.output_edge_file)
+    assert any(row["subject"] == "lpsn:1002" and row["object"] == "lpsn:1001" for row in edges)
+    snapshot = api_transform.consumed_input_snapshots[GSS_EDGES_ROLE]
+    assert snapshot["path"] == str(selection.with_name("edges.tsv").resolve())
+
+
+@pytest.mark.parametrize("damage", ["missing", "malformed", "duplicate_header", "empty_object"])
+def test_unusable_gss_edges_abort_before_graph_publication(api_transform, damage):
+    """Missing or malformed source edges are not evidence that no overlap exists."""
+    path = api_transform._find_gss_nodes().with_name("edges.tsv")
+    if damage == "missing":
+        path.unlink()
+    else:
+        path.write_text(
+            {
+                "malformed": "subject\tpredicate\tobject\nlpsn:1002\tbiolink:subclass_of\n",
+                "duplicate_header": "subject\tpredicate\tobject\tobject\n",
+                "empty_object": "subject\tpredicate\tobject\nlpsn:1002\tbiolink:subclass_of\t\n",
+            }[damage]
+        )
+    with pytest.raises((FileNotFoundError, SourceFinalizationRequired)):
+        api_transform.run()
+    assert not api_transform.output_node_file.exists()
+    assert not api_transform.output_edge_file.exists()
+
+
+@pytest.mark.parametrize("damage", ["change", "delete", "retarget", "omit_snapshot", "foreign_locator", "old_contract"])
+def test_gss_edge_evidence_remains_mandatory_during_saved_admission(api_transform, tmp_path, damage):
+    """A saved completion cannot omit, replace or redirect the evidence that suppressed an API triple."""
+    path = _write_gss_edges(api_transform, [("lpsn:1002", "biolink:subclass_of", "lpsn:1001")])
+    api_transform.run()
+    report = _native_report(api_transform)
+    if damage == "change":
+        path.write_text("subject\tpredicate\tobject\n")
+    elif damage == "delete":
+        path.unlink()
+    elif damage == "retarget":
+        other = tmp_path / "same-edges.tsv"
+        other.write_bytes(path.read_bytes())
+        path.unlink()
+        path.symlink_to(other)
+    elif damage == "omit_snapshot":
+        del report["consumed_inputs"][GSS_EDGES_ROLE]
+    elif damage == "foreign_locator":
+        other = tmp_path / "same-edges.tsv"
+        other.write_bytes(path.read_bytes())
+        report["producer_native_inputs"]["gss_edges"].update(locator=str(other), path=str(other))
+        report["consumed_inputs"][GSS_EDGES_ROLE]["path"] = str(other)
+    else:
+        report["producer_native_inputs"]["version"] = 1
+        del report["producer_native_inputs"]["gss_edges"]
+        del report["consumed_inputs"][GSS_EDGES_ROLE]
+    with pytest.raises(SourceFinalizationRequired):
+        LPSNAPITransform.verify_recorded_native_inputs(report, api_transform.output_dir / "source_finalization.json")
+
+
+def test_changed_gss_edges_abort_atomic_output_and_finalized_admission(api_transform, monkeypatch):
+    """The exact suppression input is guarded both during production and after finalized publication."""
+    path = _write_gss_edges(api_transform, [("lpsn:1002", "biolink:subclass_of", "lpsn:1001")])
+    original = api_transform._emit
+
+    def mutate_after_emission(*args):
+        """Change the selected file after the producer has consumed its original suppression set."""
+        original(*args)
+        path.write_text("subject\tpredicate\tobject\n")
+
+    monkeypatch.setattr(api_transform, "_emit", mutate_after_emission)
+    with pytest.raises(SourceFinalizationRequired, match="changed"):
+        api_transform.run()
+    assert not api_transform.output_node_file.exists()
+    assert not api_transform.output_edge_file.exists()
+    monkeypatch.setattr(api_transform, "_emit", original)
+    api_transform.run()
+    report = api_transform.finalize(fresh_run=True)
+    assert report["consumed_inputs"][GSS_EDGES_ROLE] in report["inputs"]
+    paths = [api_transform.output_node_file, api_transform.output_edge_file]
+    verify_finalized_source_files(paths)
+    path.write_text("subject\tpredicate\tobject\nlpsn:1002\tbiolink:subclass_of\tlpsn:1001\n")
+    with pytest.raises(SourceFinalizationRequired, match="changed"):
+        verify_finalized_source_files(paths)

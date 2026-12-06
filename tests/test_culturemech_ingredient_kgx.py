@@ -181,6 +181,22 @@ def test_original_cm_graph_and_closed_typed_archive(tmp_path, monkeypatch):
     archive = tmp_path / "extended.zip"
     cm.archive_graph(archive, *assembled, context=cm.CM_CONTEXT)
     cm.archive_graph(archive, *cm.assemble(base, source), verify=True, context=cm.CM_CONTEXT)
+    assert (
+        cm.selected_context(archive, cm.CM_CONTEXT, cm.COMPLETE_CM_CONTEXT, cm.SourceAdmission(), verify=True)
+        == cm.CM_CONTEXT
+    )
+    current = tmp_path / "current.zip"
+    complete = cm.assemble(base, source, complete_prefixes=True)
+    assert json.loads(complete[0]["manifest.json"])["profile"] == cm.COMPLETE_PROFILE
+    assert complete[0]["base-identifier-prefix-map.json"] == original["prefix-map.json"]
+    assert all(
+        complete[0][name] == raw for name, raw in members.items() if name not in {"prefix-map.json", "manifest.json"}
+    )
+    cm.archive_graph(current, *complete, context=cm.COMPLETE_CM_CONTEXT)
+    assert (
+        cm.selected_context(current, cm.CM_CONTEXT, cm.COMPLETE_CM_CONTEXT, cm.SourceAdmission(), verify=True)
+        == cm.COMPLETE_CM_CONTEXT
+    )
     with pytest.raises(ValueError, match="Archived identifier prefix map differs"):
         cm.archive_graph(archive, *assembled, verify=True)
     source.write_bytes(source.read_bytes() + b" ")

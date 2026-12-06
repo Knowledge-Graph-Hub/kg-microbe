@@ -17,7 +17,7 @@ from tests.test_reviewed_ingredient_identifiers import release
 def projection():
     """Represent one external relation, one provider claim and a separately registered, externally unmapped owner."""
     owners = {"MIM.ingredient:0000001", "MIM.ingredient:0000002"}
-    triple = ("MIM.ingredient:0000001", "skos:broadMatch", "CHEBI:12345")
+    triple = ("MIM.ingredient:0000001", "skos:broadMatch", "mesh:D000001")
     fields = dict(
         subject=triple[0],
         predicate=triple[1],
@@ -142,7 +142,7 @@ def test_multiple_profiles_package_decisions_and_archive(tmp_path, monkeypatch):
         kgx,
         "load_registry_release",
         lambda _: (
-            {},
+            SimpleNamespace(supported_metadata={"curie_map": {**kgx.COMPLETE_CONTEXT, "MIM": kgx.STABLE_PREFIX}}),
             {"MIM:0002858": {"mapping_status": "UNMAPPED", "sha256": owner_pin}},
             {"release_sha256": release_pin, "native_micro_declarations": {}},
             {},
@@ -178,6 +178,54 @@ def test_multiple_profiles_package_decisions_and_archive(tmp_path, monkeypatch):
     original_members = kgx.expected_inputs(None, zip_path, first)[0]
     assert set(original_members) == {"nodes.tsv", "edges.tsv", "prefix-map.json", "manifest.json"}
     assert json.loads(original_members["manifest.json"])["provider_manifest_sha256"] == pin1
+    assert (
+        kgx.selected_context(archive, kgx.CONTEXT, kgx.COMPLETE_CONTEXT, SourceAdmission(), verify=True) == kgx.CONTEXT
+    )
+    complete = kgx.expected_inputs(None, zip_path, [first, second], complete_prefixes=True)
+    assert json.loads(complete[0]["manifest.json"])["profile"] == "kg-microbe-reviewed-identifier-kgx/v3"
+    assert all(
+        complete[0][name] == raw for name, raw in members.items() if name not in {"prefix-map.json", "manifest.json"}
+    )
+    current = tmp_path / "current.zip"
+    kgx.archive_graph(current, *complete, context=kgx.COMPLETE_CONTEXT)
+    assert (
+        kgx.selected_context(current, kgx.CONTEXT, kgx.COMPLETE_CONTEXT, SourceAdmission(), verify=True)
+        == kgx.COMPLETE_CONTEXT
+    )
+
+
+def test_archive_size_checked_before_opening_member(tmp_path, monkeypatch):
+    """Reject an ordinary differently sized prefix file without asking the ZIP reader for its content."""
+    path = tmp_path / "map.zip"
+    with zipfile.ZipFile(path, "x") as output:
+        output.writestr("prefix-map.json", b"{}\n")
+
+    def unexpected_open(*args, **kwargs):
+        """Record a failure if member data is requested before checking the expected length."""
+        pytest.fail("Unexpected member read")
+
+    monkeypatch.setattr(zipfile.ZipFile, "open", unexpected_open)
+    with pytest.raises(ValueError, match="prefix-map size"):
+        kgx.selected_context(path, kgx.CONTEXT, kgx.COMPLETE_CONTEXT, SourceAdmission(), verify=True)
+
+
+def test_verified_archive_path_survives_until_final_audit(tmp_path, monkeypatch):
+    """A standard file replacement during content validation invalidates a verification receipt."""
+    archive = tmp_path / "archive.zip"
+    members, ids, edges = kgx.graph_tables(*projection())
+    with zipfile.ZipFile(archive, "x") as output:
+        for name, raw in members.items():
+            output.writestr(name, raw)
+    twin = tmp_path / "copy.zip"
+    twin.write_bytes(archive.read_bytes())
+
+    def replace_verified_file(*args, **kwargs):
+        """Use a second ordinary copy of the same bytes to exercise opened-file identity."""
+        twin.replace(archive)
+
+    monkeypatch.setattr(kgx, "verify_kgx", replace_verified_file)
+    with pytest.raises(SourceFinalizationRequired, match="file changed"):
+        kgx.archive_graph(archive, members, ids, edges, SourceAdmission(), verify=True)
 
 
 @pytest.mark.parametrize(

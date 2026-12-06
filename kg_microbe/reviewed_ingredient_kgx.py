@@ -16,7 +16,7 @@ from kg_microbe.merge_utils.source_admission import SourceAdmission
 from kg_microbe.reviewed_ingredient_identifiers import verify as verify_provider
 from kg_microbe.transform_utils.constants import KNOWLEDGE_ASSERTION, MANUAL_AGENT, MIM_KNOWLEDGE_SOURCE
 from kg_microbe.transform_utils.mim_registry.graph import RegistryGraph
-from kg_microbe.transform_utils.mim_registry.registry import load_registry_release, require
+from kg_microbe.transform_utils.mim_registry.registry import EXTERNAL, load_registry_release, require
 from kg_microbe.utils.graph_schema import CANONICAL_EDGE_HEADER, canonical_header, canonical_tsv_rows
 from kg_microbe.utils.ingredient_bundle_contract import read_json
 from kg_microbe.utils.stable_ingredient_kgx import ASSERTION_JSON, STABLE_PREFIX, stable_graph_id
@@ -33,6 +33,22 @@ REGISTRY_MEMBERS = {
     "manifest.json",
 }
 CONTEXT = {"MIM.ingredient": STABLE_PREFIX}
+# Preserve the case-sensitive source CURIEs from the December SSSOM and signed MediaDive
+# bindings. Biolink supplies the class vocabulary and its InfoRes registry declares the
+# provenance namespace. The released v1/v2 archives retain CONTEXT for exact replay.
+COMPLETE_CONTEXT = {
+    **CONTEXT,
+    **{
+        prefix: f"http://purl.obolibrary.org/obo/{prefix}_"
+        for prefix in ("BTO", "CHEBI", "ENVO", "FOODON", "MICRO", "NCIT", "UBERON")
+    },
+    "cas": "https://commonchemistry.cas.org/detail?cas_rn=",
+    "mesh": "http://id.nlm.nih.gov/mesh/",
+    "mediadive.ingredient": "https://mediadive.dsmz.de/ingredient/",
+    "skos": "http://www.w3.org/2004/02/skos/core#",
+    "biolink": "https://w3id.org/biolink/vocab/",
+    "infores": "https://w3id.org/biolink/infores/",
+}
 
 
 def _rows(raw):
@@ -137,9 +153,10 @@ def provider_products(directories, owner_statuses, registry_release, audit, appr
     require(directories, "Select at least one reviewed provider identifier profile")
     for path in directories:
         directory = safe_root(path)
-        raw = audit.capture(directory / "manifest.json", retain=True)
-        pin = digest(raw)
+        manifest_file = directory / "manifest.json"
+        pin = audit.capture(manifest_file)["sha256"]
         require(pin in approved and pin not in packages, "Unenrolled or repeated provider identifier profile")
+        raw = audit.capture(manifest_file, retain=True)
         verify_provider(directory, pin)
         manifest = json.loads(raw)
         require(manifest["release_sha256"] == registry_release, "Provider and registry use different reviewed releases")
@@ -165,14 +182,17 @@ def provider_products(directories, owner_statuses, registry_release, audit, appr
     return packages, sources, edges, len(positions)
 
 
-def expected_inputs(selection, registry_zip, provider_directory):
+def expected_inputs(selection, registry_zip, provider_directory, *, complete_prefixes=False, audit=None):
     """Authenticate the native owner data and independently admitted identifier-only snapshots."""
     reviewed, records, receipt, references = load_registry_release(selection)
-    audit = SourceAdmission()
+    audit = audit if audit is not None else SourceAdmission()
     for ref in references.values():
         require(audit.capture(ref["path"])["sha256"] == ref["sha256"], "Native registry input changed")
+    require(
+        audit.capture(registry_zip)["sha256"] == REGISTRY_PIN,
+        "Select the authenticated December registry identifier archive",
+    )
     raw = audit.capture(registry_zip, retain=True)
-    require(digest(raw) == REGISTRY_PIN, "Select the authenticated December registry identifier archive")
     with zipfile.ZipFile(io.BytesIO(raw)) as registry:
         require(
             sorted(registry.namelist()) == sorted(REGISTRY_MEMBERS), "Unexpected registry identifier archive inventory"
@@ -199,6 +219,14 @@ def expected_inputs(selection, registry_zip, provider_directory):
     )
     native = RegistryGraph(reviewed, records, receipt["native_micro_declarations"])
     tables, ids, edges = graph_tables(native, owners.keys(), external, provider, reviewed_sources=sources)
+    if complete_prefixes:
+        declared = reviewed.supported_metadata["curie_map"]
+        require(
+            all(declared.get(key) == COMPLETE_CONTEXT[key] for key in (*EXTERNAL, "skos"))
+            and declared.get("MIM") == STABLE_PREFIX,
+            "Graph namespace differs from the signed external SSSOM",
+        )
+        tables["prefix-map.json"] = _json(COMPLETE_CONTEXT)
     counters = {
         "nodes": len(ids),
         "edges": len(edges),
@@ -212,10 +240,12 @@ def expected_inputs(selection, registry_zip, provider_directory):
         "registry_sha256": REGISTRY_PIN,
         "release_sha256": receipt["release_sha256"],
     }
-    if packages.keys() == {original}:
+    if packages.keys() == {original} and not complete_prefixes:
         metadata["provider_manifest_sha256"] = original
     else:
-        metadata["profile"] = "kg-microbe-reviewed-identifier-kgx/v2"
+        metadata["profile"] = (
+            "kg-microbe-reviewed-identifier-kgx/v3" if complete_prefixes else "kg-microbe-reviewed-identifier-kgx/v2"
+        )
         metadata["provider_manifests_sha256"] = sorted(packages)
         counters.update(
             reviewed_provider_decisions=len(sources),
@@ -237,28 +267,44 @@ def verify_kgx(nodes, edges, ids, triples, *, context=CONTEXT):
     from kg_microbe.merge_utils.kgx_source import ProvenancePreservingTransformer, RelationAwareTsvSource
     from kg_microbe.merge_utils.local_context import local_prefix_context
 
+    complete = "cas" in context
+    terms = set(ids)
     for file, is_node in ((nodes, True), (edges, False)):
         with file.open(encoding="utf-8", newline="") as stream:
-            rows = canonical_tsv_rows(stream, path=file, is_node=is_node)
-            actual = Counter(
-                row["id"] if is_node else (row["subject"], row["predicate"], row["object"]) for row in rows
-            )
+            actual = Counter()
+            for row in canonical_tsv_rows(stream, path=file, is_node=is_node):
+                actual[row["id"] if is_node else (row["subject"], row["predicate"], row["object"])] += 1
+                if complete:
+                    fields = (
+                        ("category", "provided_by")
+                        if is_node
+                        else ("predicate", "relation", "primary_knowledge_source")
+                    )
+                    for field in fields:
+                        terms.update(value for value in row[field].split("|") if value)
         require(actual == Counter(ids if is_node else triples), "Canonical KGX membership differs")
     with local_prefix_context():
         reader = RelationAwareTsvSource(ProvenancePreservingTransformer())
         require(context.get("MIM.ingredient") == STABLE_PREFIX, "Permanent namespace differs")
-        reader.set_prefix_map(context)
-        for identifier in ids:
+        if complete:
+            # TSVSource overlays retain uppercase MESH aliases from the ambient model.
+            # Install the archive's complete map on this reader so contraction keeps case.
+            reader.prefix_manager.set_prefix_map(context)
+        else:
+            reader.set_prefix_map(context)
+        for identifier in terms:
             prefix, _, local = identifier.partition(":")
+            require(not complete or (local and prefix in context), "Undeclared KGX term namespace")
             if prefix in context:
                 iri = context[prefix] + local
                 require(
-                    reader.prefix_manager.expand(identifier) == iri
-                    and reader.prefix_manager.contract(iri) == identifier,
-                    "Selected identifier namespace differs",
+                    reader.prefix_manager.expand(identifier, fallback=False) == iri
+                    and reader.prefix_manager.contract(iri, fallback=False) == identifier,
+                    f"Selected identifier namespace differs for {identifier}",
                 )
         require(
-            reader.prefix_manager.expand("MIM:0000001") == "http://identifiers.org/mim/0000001",
+            reader.prefix_manager.expand("MIM:0000001") == "http://identifiers.org/mim/0000001"
+            and reader.prefix_manager.contract("http://identifiers.org/mim/0000001") == "MIM:0000001",
             "Biomedical namespace differs",
         )
         read_nodes = Counter(row[0] for row in reader.parse(str(nodes), format="tsv"))
@@ -267,11 +313,29 @@ def verify_kgx(nodes, edges, ids, triples, *, context=CONTEXT):
         require(all(s in read_nodes and o in read_nodes for s, _, o in read_edges), "Missing endpoint declaration")
 
 
+def selected_context(output, legacy, complete, audit, *, verify=False, legacy_prefixes=False):
+    """Choose the current write format or recognize a previous exact namespace table during verification."""
+    if not verify:
+        return legacy if legacy_prefixes else complete
+    audit.capture(output)
+    candidates = [legacy] if legacy_prefixes else [legacy, complete]
+    encoded = {_json(context): context for context in candidates}
+    with zipfile.ZipFile(output) as archived:
+        info = archived.getinfo("prefix-map.json")
+        require(info.file_size in {len(raw) for raw in encoded}, "Unexpected archived prefix-map size")
+        with archived.open(info) as stream:
+            raw = stream.read(info.file_size + 1)
+    require(raw in encoded, "Archived identifier prefix map differs")
+    return encoded[raw]
+
+
 def archive_graph(output, members, ids, triples, audit, *, verify=False, context=CONTEXT):
     """Compare every archive member and verify its staged KGX files before no-clobber publication."""
     with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
         work = Path(temporary)
         staged = output if verify else work / "graph.zip"
+        if verify:
+            audit.capture(output)
         if not verify:
             with zipfile.ZipFile(staged, "x") as zip_output:
                 for name, raw in sorted(members.items()):
@@ -279,19 +343,23 @@ def archive_graph(output, members, ids, triples, audit, *, verify=False, context
                     member.create_system = 3
                     member.external_attr = 0o100644 << 16
                     zip_output.writestr(member, raw, compress_type=zipfile.ZIP_DEFLATED)
-        with zipfile.ZipFile(staged) as archived:
+        with staged.open("rb") as archive_file, zipfile.ZipFile(archive_file) as archived:
+            opened = os.fstat(archive_file.fileno())
             require(sorted(archived.namelist()) == sorted(members), "Unexpected graph archive inventory")
-            require(read_json(archived.read("prefix-map.json")) == context, "Archived identifier prefix map differs")
             for name, data in members.items():
-                require(
-                    archived.getinfo(name).file_size == len(data) and archived.read(name) == data,
-                    "Archive member differs",
-                )
+                info = archived.getinfo(name)
+                require(info.file_size == len(data), "Archive member differs")
+                with archived.open(info) as stream:
+                    require(stream.read(len(data) + 1) == data, "Archive member differs")
+                if name == "prefix-map.json":
+                    require(read_json(data) == context, "Archived identifier prefix map differs")
                 if name in {"nodes.tsv", "edges.tsv"}:
                     (work / name).write_bytes(data)
         verify_kgx(work / "nodes.tsv", work / "edges.tsv", ids, triples, context=context)
         audit.verify()
-        if not verify:
+        if verify:
+            require(os.path.samestat(opened, output.stat()), "Verified archive locator changed")
+        else:
             os.link(staged, output)
 
 
@@ -302,9 +370,20 @@ def main():
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--provider-directory", type=Path, action="append", required=True)
     parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--legacy-prefixes", action="store_true", help="Reproduce the original v1/v2 namespace table")
     args = parser.parse_args()
-    inputs = expected_inputs(args.registry_selection, args.registry_archive, args.provider_directory)
-    archive_graph(args.archive, *inputs, verify=args.verify)
+    audit = SourceAdmission()
+    context = selected_context(
+        args.archive, CONTEXT, COMPLETE_CONTEXT, audit, verify=args.verify, legacy_prefixes=args.legacy_prefixes
+    )
+    inputs = expected_inputs(
+        args.registry_selection,
+        args.registry_archive,
+        args.provider_directory,
+        complete_prefixes=context == COMPLETE_CONTEXT,
+        audit=audit,
+    )
+    archive_graph(args.archive, *inputs, verify=args.verify, context=context)
 
 
 if __name__ == "__main__":

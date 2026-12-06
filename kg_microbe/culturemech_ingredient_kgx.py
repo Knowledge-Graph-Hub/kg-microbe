@@ -12,6 +12,7 @@ from kg_microbe.merge_utils.source_admission import SourceAdmission
 from kg_microbe.reviewed_ingredient_identifiers import FIELDS as PROVIDER_FIELDS
 from kg_microbe.reviewed_ingredient_identifiers import OWNER, STATUSES
 from kg_microbe.reviewed_ingredient_kgx import (
+    COMPLETE_CONTEXT,
     CONTEXT,
     REGISTRY_MEMBERS,
     REGISTRY_PIN,
@@ -21,6 +22,7 @@ from kg_microbe.reviewed_ingredient_kgx import (
     archive_graph,
     committed_catalog,
     reviewed_identity_edge,
+    selected_context,
 )
 from kg_microbe.transform_utils.constants import MIM_KNOWLEDGE_SOURCE
 from kg_microbe.transform_utils.mim_registry.registry import RELEASE_SHA256, require
@@ -36,6 +38,8 @@ CM_CONTEXT = {
         ":"
     ): "https://culturebotai.github.io/MediaIngredientMech/source-material-reference/v1/culturemech/",
 }
+COMPLETE_CM_CONTEXT = {**COMPLETE_CONTEXT, **CM_CONTEXT}
+COMPLETE_PROFILE = "kg-microbe-reviewed-culturemech-identifier-graph/v2"
 CATALOG = "kg_microbe/profiles/december_2026_culturemech_identifier_graph.json"
 SCIENTIFIC_HASHES = {"target_sha256", "entry_sha256", "primary_sha256", "skeptic_sha256"}
 DECISION_FIELDS = SCIENTIFIC_HASHES | {
@@ -165,7 +169,7 @@ def _decisions(result, enrollment, owners):
 
 
 def _read_base(raw):
-    """Read the upstream version-2 archive with exactly its existing graph, registry and provider member schema."""
+    """Read the enrolled upstream graph and retain its complete registry and provider evidence."""
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         manifest = read_json(archive.read("manifest.json"))
         pins = manifest.get("provider_manifests_sha256")
@@ -176,7 +180,7 @@ def _read_base(raw):
         inventory = {"nodes.tsv", "edges.tsv", "prefix-map.json"} | {"registry/" + name for name in REGISTRY_MEMBERS}
         inventory.update(f"providers/{pin}/{name}" for pin in pins for name in ("manifest.json", *PROVIDER_FIELDS))
         require(
-            manifest["profile"] == "kg-microbe-reviewed-identifier-kgx/v2"
+            manifest["profile"] in {"kg-microbe-reviewed-identifier-kgx/v2", "kg-microbe-reviewed-identifier-kgx/v3"}
             and manifest["registry_sha256"] == REGISTRY_PIN
             and manifest["release_sha256"] == RELEASE_SHA256
             and set(manifest["members"]) == inventory
@@ -201,9 +205,9 @@ def _read_base(raw):
     return manifest, members
 
 
-def assemble(base, source):
+def assemble(base, source, *, complete_prefixes=False, audit=None):
     """Use only the approved portable identifier ZIP and the exact canonical native CultureMech result bytes."""
-    audit = SourceAdmission()
+    audit = audit if audit is not None else SourceAdmission()
     catalog = committed_catalog(CATALOG, audit)
     base_pin = audit.capture(base)["sha256"]
     result_pin = audit.capture(source)["sha256"]
@@ -212,9 +216,14 @@ def assemble(base, source):
     cm = read_json(raw)
     require(raw == canonical_json(cm) + b"\n", "Noncanonical native CultureMech result")
     manifest, members = _read_base(audit.capture(base, retain=True))
-    require(read_json(members["prefix-map.json"]) == CONTEXT, "Different original identifier prefix map")
+    legacy_base = manifest["profile"] == "kg-microbe-reviewed-identifier-kgx/v2"
+    require(
+        read_json(members["prefix-map.json"]) == (CONTEXT if legacy_base else COMPLETE_CONTEXT),
+        "Different original identifier prefix map",
+    )
+    require(complete_prefixes or legacy_base, "Legacy output requires a legacy MediaDive base")
     members["base-identifier-prefix-map.json"] = members["prefix-map.json"]
-    members["prefix-map.json"] = _json(CM_CONTEXT)
+    members["prefix-map.json"] = _json(COMPLETE_CM_CONTEXT if complete_prefixes else CM_CONTEXT)
     registry = read_json(members["registry/manifest.json"])
     require(
         registry["release_manifest_sha256"] == RELEASE_SHA256
@@ -261,7 +270,7 @@ def assemble(base, source):
     }
     members["manifest.json"] = _json(
         {
-            "profile": PROFILE,
+            "profile": COMPLETE_PROFILE if complete_prefixes else PROFILE,
             "production_authorized": False,
             "registry_sha256": REGISTRY_PIN,
             "release_sha256": RELEASE_SHA256,
@@ -280,10 +289,18 @@ def main():
     for name in ("base", "culturemech-identifiers", "archive"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--verify", action="store_true")
-    args = parser.parse_args()
-    archive_graph(
-        args.archive, *assemble(args.base, args.culturemech_identifiers), verify=args.verify, context=CM_CONTEXT
+    parser.add_argument(
+        "--legacy-prefixes", action="store_true", help="Reproduce the original v1 archive with a v2 MediaDive base"
     )
+    args = parser.parse_args()
+    audit = SourceAdmission()
+    context = selected_context(
+        args.archive, CM_CONTEXT, COMPLETE_CM_CONTEXT, audit, verify=args.verify, legacy_prefixes=args.legacy_prefixes
+    )
+    inputs = assemble(
+        args.base, args.culturemech_identifiers, complete_prefixes=context == COMPLETE_CM_CONTEXT, audit=audit
+    )
+    archive_graph(args.archive, *inputs, verify=args.verify, context=context)
 
 
 if __name__ == "__main__":

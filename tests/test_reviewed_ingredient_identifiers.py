@@ -3,7 +3,7 @@
 import pytest
 
 from kg_microbe import reviewed_ingredient_identifiers as ids
-from kg_microbe.ingredient_identifier_sources import decision_rows, digest
+from kg_microbe.ingredient_identifier_sources import decision_rows, digest, verified_record_hashes
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json
 
 
@@ -61,6 +61,18 @@ def test_identifier_transport(tmp_path):
     (root / "raw.tsv").write_text("unreviewed")
     with pytest.raises(ValueError):
         ids.verify(root, pin)
+
+
+def test_original_array_position_survives_different_optional_order():
+    """Verify physical positions against the complete original record even when provider ordering differs."""
+    source = "mediadive.ingredient:2364"
+    row = {"compound_id": 2364, "recipe_order": 2}
+    locator = "mediadive.solution:1#recipe/1"
+    raw = {"1": {"recipe": [row]}}
+    evidence = {locator: (source, 7, row, {"original_provider_pointer": "/1/recipe/0"})}
+    assert verified_record_hashes(raw, {source}, evidence) == {locator: digest(canonical_json(row))}
+    with pytest.raises(ValueError):
+        verified_record_hashes(raw, {source}, {"mediadive.solution:1#recipe/2": evidence[locator]})
 
 
 @pytest.mark.parametrize(

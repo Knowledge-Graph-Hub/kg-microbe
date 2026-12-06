@@ -85,6 +85,28 @@ def package_decisions(scope, option, registry, audit):
     return [(row, manifest, native_pin) for row in decisions]
 
 
+def verified_record_hashes(raw, candidates, expected):
+    """Verify all original records at their immutable one-based physical array positions."""
+    found = {}
+    for solution, data in raw.items():
+        for index, record in enumerate(data.get("recipe") or []):
+            identifier = "mediadive.ingredient:" + str(record.get("compound_id"))
+            if identifier not in candidates:
+                continue
+            locator = f"mediadive.solution:{solution}#recipe/{index + 1}"
+            require(locator in expected and locator not in found, "Unexpected original provider occurrence")
+            origin, _, actual, native = expected[locator]
+            require(origin == identifier and record == actual, "Different original provider record")
+            if "original_provider_pointer" in native:
+                require(
+                    native["original_provider_pointer"] == f"/{solution}/recipe/{index}",
+                    "Original provider pointer changed",
+                )
+            found[locator] = digest(canonical_json(record))
+    require(expected.keys() == found.keys(), "Missing original provider occurrence")
+    return found
+
+
 def material_coordinates(media, provider_override, cases, audit):
     """Verify current declaration and occurrence coordinates using original source rows and raw provider bytes."""
     for name, pin in ORDINARY.items():
@@ -111,23 +133,7 @@ def material_coordinates(media, provider_override, cases, audit):
                 "Different native provider generation",
             )
             expected[locator] = identifier, occurrence["position"], json.loads(row["source_record_json"]), row
-    found = {}
-    for solution, data in raw.items():
-        for index, record in enumerate(data.get("recipe") or []):
-            identifier = "mediadive.ingredient:" + str(record.get("compound_id"))
-            if identifier not in candidates:
-                continue
-            locator = f"mediadive.solution:{solution}#recipe/{record['recipe_order']}"
-            require(locator in expected and locator not in found, "Unexpected original provider occurrence")
-            origin, _, actual, native = expected[locator]
-            require(origin == identifier and record == actual, "Different original provider record")
-            if "original_provider_pointer" in native:
-                require(
-                    native["original_provider_pointer"] == f"/{solution}/recipe/{index}",
-                    "Original provider pointer changed",
-                )
-            found[locator] = digest(canonical_json(record))
-    require(expected.keys() == found.keys(), "Missing original provider occurrence")
+    found = verified_record_hashes(raw, candidates, expected)
     declared = {}
     with (media / "nodes.tsv").open(encoding="utf-8", newline="") as stream:
         for pos, row in enumerate(canonical_tsv_rows(stream, path=media / "nodes.tsv", is_node=True), 1):

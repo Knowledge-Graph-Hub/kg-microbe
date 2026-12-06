@@ -10,6 +10,8 @@ Evidence-to-owner edges identify the software as the agent. Active mapping edges
 
 External endpoints use ordinary KG-Microbe ontology nodes. Native authority finalization can supply their names, categories and providers. The registry build checks the exact external identifiers, complete graph membership, absence of aliases and full incident mapping evidence after finalization and archiving.
 
+The 34 released MICRO target labels come from their exact class declarations in the pinned native OWL. Three manual SSSOM decisions identify a legacy declaration IRI containing `/MicrO.owl/`. Their receipt retains those original IRIs independently of the released graph CURIE. Each label, source IRI and OWL digest is checked again before publication into the private workspace.
+
 ## Run the private source
 
 Use a new workspace outside the checkout with sibling `raw`, `transformed` and `merged` directories. Place the normal native ontology authorities used by source finalization in `raw` and the normal configured Biolink model in the checkout. Choose the intact ordinary December release pin, original commit archive and four-file reviewed release directory. Write `raw/mim_registry/selection.json` in the workspace.

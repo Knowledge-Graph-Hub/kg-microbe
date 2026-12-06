@@ -9,6 +9,7 @@ from collections import Counter
 from pathlib import Path
 
 import yaml
+from lxml import etree
 
 from kg_microbe.utils.ingredient_bundle_contract import read_json
 from kg_microbe.utils.stable_ingredient_kgx import STABLE_PREFIX
@@ -25,6 +26,7 @@ EXTERNAL = frozenset({"CHEBI", "cas", "mesh", "NCIT", "MICRO", "FOODON", "ENVO",
 # This initial candidate is qualified only for the independently audited December release.
 RELEASE_SHA256 = "686f09628ae60a102af2e7199bf366663d1c90fd2672aa6470a65ad388423579"
 ARCHIVE_SHA256 = "27d5a1fa8a21b52e7d4583806f6fd92e7d9fa96f3bafdee316d7de4da2646501"
+MICRO_SHA256 = "ef21dbfab755143a9c390ad274d4e1405f344f6a8dbfbd749de09af0b4b54910"
 
 
 def require(value, message):
@@ -36,6 +38,44 @@ def require(value, message):
 def sha(raw):
     """Return the SHA-256 of exact input bytes."""
     return hashlib.sha256(raw).hexdigest()
+
+
+def micro_declarations(raw, rows):
+    """Bind each selected MICRO endpoint to one original OWL declaration and its released label."""
+    standard = "http://purl.obolibrary.org/obo/"
+    owl = "{http://www.w3.org/2002/07/owl#}"
+    selected = {}
+    for row in rows:
+        identifier = row["object_id"]
+        if not identifier.startswith("MICRO:"):
+            continue
+        local = identifier.replace(":", "_")
+        alternate = standard + "MicrO.owl/" + local
+        curated_iri = "original IRI " + alternate + "." in row.get("other", "")
+        iri = (
+            alternate
+            if curated_iri and row["mapping_justification"] == "semapv:ManualMappingCuration"
+            else standard + local
+        )
+        candidate = (identifier, row["object_label"])
+        require(iri not in selected or selected[iri] == candidate, "Inconsistent reviewed MICRO declaration")
+        selected[iri] = candidate
+    parser = etree.XMLParser(resolve_entities="internal", no_network=True)
+    document = etree.fromstring(raw, parser=parser)
+    result = {}
+    for cls in document.iterfind(owl + "Class"):
+        iri = cls.get("{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about")
+        if iri not in selected:
+            continue
+        identifier, label = selected[iri]
+        labels = [element.text for element in cls.findall("{http://www.w3.org/2000/01/rdf-schema#}label")]
+        require(
+            identifier not in result and label and labels == [label] and cls.find(owl + "deprecated") is None,
+            "Ambiguous, deprecated or changed native MICRO declaration",
+        )
+        result[identifier] = {"iri": iri, "label": label}
+    require(len(result) == len(selected), "Missing explicitly reviewed native MICRO declaration")
+    return result
 
 
 class RecordLoader(getattr(yaml, "CSafeLoader", yaml.SafeLoader)):
@@ -184,4 +224,11 @@ def load_registry_release(selector):
         "source_identity_authorized": False,
     }
     bindings = {name: {"path": str(path), "sha256": hashes[name]} for name, path in paths.items()}
+    micro = selector.parent.parent / "micro.owl"
+    require(micro.resolve(strict=True) == micro, "Unaliased native MICRO source required")
+    raw = micro.read_bytes()
+    require(sha(raw) == MICRO_SHA256, "Changed December MICRO source")
+    receipt["native_micro_declarations"] = micro_declarations(raw, reviewed.supported_rows)
+    receipt["native_micro_sha256"] = MICRO_SHA256
+    bindings["registry_micro"] = {"path": str(micro), "sha256": MICRO_SHA256}
     return reviewed, owners, receipt, bindings

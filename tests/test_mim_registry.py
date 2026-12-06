@@ -2,13 +2,14 @@
 
 import copy
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from kg_microbe.transform_utils.mim_registry.graph import RegistryGraph, validate_fields
 from kg_microbe.transform_utils.mim_registry.mim_registry import merge_build
-from kg_microbe.transform_utils.mim_registry.registry import selected_inputs
+from kg_microbe.transform_utils.mim_registry.registry import micro_declarations, selected_inputs
 from kg_microbe.utils.stable_ingredient_kgx import ASSERTION_JSON
 from scripts.mim_reviewed_release import row_sha256
 
@@ -119,3 +120,20 @@ def test_reviewed_registry_requires_immutable_selection_and_strict_source(tmp_pa
     config = {"configuration": {"allow_unfinalized_sources": True}, "merged_graph": {"source": {"mim_registry": {}}}}
     with pytest.raises(ValueError, match="strict finalized"):
         merge_build(config, SimpleNamespace(), [], tmp_path)
+
+
+def test_released_micro_label_requires_the_exact_original_declaration_iri():
+    """The three source-reviewed legacy IRIs require explicit reviewed evidence for each endpoint."""
+    document = (Path(__file__).parent / "resources/ingredient_bundle/native/micro-authority.owl").read_bytes()
+    iri = "http://purl.obolibrary.org/obo/MicrO.owl/MICRO_0002392"
+    row = {
+        "object_id": "MICRO:0002392",
+        "object_label": "rabbit serum",
+        "other": f"Exact source-reviewed MICRO identity; original IRI {iri}.",
+        "mapping_justification": "semapv:ManualMappingCuration",
+    }
+    assert micro_declarations(document, [row]) == {"MICRO:0002392": {"iri": iri, "label": "rabbit serum"}}
+    with pytest.raises(ValueError, match="Missing explicitly reviewed native MICRO"):
+        micro_declarations(document, [dict(row, other="")])
+    with pytest.raises(ValueError, match="changed native MICRO"):
+        micro_declarations(document, [dict(row, object_label="different term")])

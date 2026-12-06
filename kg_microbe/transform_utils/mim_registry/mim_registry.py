@@ -24,7 +24,7 @@ class RegistryBuild:
     def __init__(self, selector):
         """Run the native registry and authentic ordinary release validators before graph construction."""
         reviewed, owners, self.receipt, self.inputs = load_registry_release(selector)
-        self.graph = RegistryGraph(reviewed, owners)
+        self.graph = RegistryGraph(reviewed, owners, self.receipt["native_micro_declarations"])
         self.receipt.update(
             active_external=sum(k[0].startswith("MIM.ingredient:") for k in self.graph.edges),
             nodes=len(self.graph.nodes),
@@ -68,7 +68,13 @@ class MIMRegistryTransform(Transform):
     """Explicit private graph layer for native registered identifiers and released external decisions."""
 
     TSV_QUOTING = csv.QUOTE_NONE
-    REQUIRED_CONSUMED_INPUTS = ("registry_selection", "registry_archive", "registry_release_pin", "registry_manifest")
+    REQUIRED_CONSUMED_INPUTS = (
+        "registry_selection",
+        "registry_archive",
+        "registry_release_pin",
+        "registry_manifest",
+        "registry_micro",
+    )
     CODE_INPUTS = (
         "scripts/mim_reviewed_release.py",
         "scripts/refresh_reviewed_mim.py",

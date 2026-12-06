@@ -93,10 +93,11 @@ def validate_fields(row, *, is_node):
 class RegistryGraph:
     """Retain the complete native evidence while restricting active endpoint namespaces."""
 
-    def __init__(self, reviewed, owners):
+    def __init__(self, reviewed, owners, micro=None):
         """Build scoped rows solely from the independently checked registry and release."""
         self.nodes, self.edges = {}, {}
         self.manifest = reviewed.manifest_sha256
+        self.micro = micro or {}
         for owner, record in sorted(owners.items()):
             self._node(stable_graph_id(owner), "registry_owner", record["label"])
         decisions = defaultdict(deque)
@@ -119,11 +120,12 @@ class RegistryGraph:
                 self._edge(info, "biolink:related_to", owner, "IAO:0000136", evidence, AUTOMATED_AGENT)
                 if eligible:
                     if target not in self.nodes:
+                        require(not target.startswith("MICRO:") or target in self.micro, "Unbound native MICRO target")
                         self.nodes[target] = {
                             "id": target,
                             "category": "biolink:NamedThing",
-                            "name": "",
-                            "provided_by": MIM_KNOWLEDGE_SOURCE,
+                            "name": self.micro[target]["label"] if target in self.micro else "",
+                            "provided_by": "infores:micro" if target in self.micro else MIM_KNOWLEDGE_SOURCE,
                         }
                     self._edge(owner, raw["predicate_id"], target, raw["predicate_id"], evidence, mapping_agent(raw))
         require(not any(decisions.values()), "Unrepresented released disposition")
@@ -177,6 +179,8 @@ class RegistryGraph:
                     and not any(value for key, value in row.items() if key.startswith("ingredient_")),
                     "External target carries MIM record metadata",
                 )
+                if row["id"] in self.micro:
+                    require(row.get("name") == self.micro[row["id"]]["label"], "Changed native MICRO label")
             found[row["id"]] += 1
         for row in edge_rows:
             key = (row["subject"], row["predicate"], row["object"])

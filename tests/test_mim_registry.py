@@ -84,6 +84,12 @@ def test_reviewed_registry_rejects_unauthorized_identity_edge_and_changed_eviden
         validate_fields(corrupted, is_node=False)
     with pytest.raises(ValueError, match="membership differs"):
         graph.verify(list(graph.nodes.values())[1:], graph.edges.values())
+    owner = graph.nodes["MIM.ingredient:0000002"]
+    with pytest.raises(ValueError, match="Unreviewed aliases"):
+        graph.verify([dict(owner, same_as="mediadive.ingredient:1")], graph.edges.values())
+    attributed = dict(info, primary_knowledge_source="infores:other")
+    with pytest.raises(ValueError, match="Changed registry"):
+        graph.verify(graph.nodes.values(), [attributed])
 
 
 def test_reviewed_registry_requires_immutable_selection_and_strict_source(tmp_path):

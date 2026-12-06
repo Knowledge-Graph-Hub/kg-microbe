@@ -144,6 +144,10 @@ class RegistryGraph:
         for row in node_rows:
             expected = self.nodes.get(row["id"])
             require(
+                not any(row.get(field) for field in ("same_as", "xref", "synonym")),
+                "Unreviewed aliases in registry graph",
+            )
+            require(
                 expected
                 and all(
                     row.get(k) == expected[k]
@@ -151,8 +155,11 @@ class RegistryGraph:
                 ),
                 "Missing or altered native registry node",
             )
-            if expected["ingredient_record_kind"] == "registry_owner":
-                require(row["name"] == expected["name"], "Changed registry owner label")
+            if expected["ingredient_record_kind"] != "external_reference":
+                require(
+                    all(row.get(k) == expected[k] for k in ("name", "category", "provided_by")),
+                    "Changed registry owner or assertion node",
+                )
             found[row["id"]] += 1
         for row in edge_rows:
             key = (row["subject"], row["predicate"], row["object"])
@@ -161,7 +168,15 @@ class RegistryGraph:
                 expected
                 and all(
                     row.get(k) == expected[k]
-                    for k in ("relation", "ingredient_profile", "ingredient_bundle_sha256", ASSERTION_JSON)
+                    for k in (
+                        "relation",
+                        "primary_knowledge_source",
+                        "knowledge_level",
+                        "agent_type",
+                        "ingredient_profile",
+                        "ingredient_bundle_sha256",
+                        ASSERTION_JSON,
+                    )
                 ),
                 "Changed registry graph endpoint, predicate or scientific payload",
             )

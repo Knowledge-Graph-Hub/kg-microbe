@@ -13,7 +13,6 @@ from kg_microbe.transform_utils.mim_registry.registry import require
 from kg_microbe.utils.ingredient_bundle_contract import read_json
 from kg_microbe.utils.stable_source_candidate import _git, _head, _path, producer_members
 
-PRODUCER = "120b71ce1a6e42585d4d1b41d492d6afe51fd8be"
 PYTHON = "b6019173e99ba481ce8a2852ffbf19cdaa9b7352d7e40c92bbd408d47da11b2b"
 # Hash of the lexical interpreter path from the independently verified December
 # two-source candidate. Distinct virtual environments may share a Python binary.
@@ -29,6 +28,7 @@ CAPABILITIES = {
     "reviewed-original-source-subset-v1",
 }
 POLICY = "kg_microbe/profiles/reviewed_ingredient_positions_v1.tsv"
+PRODUCER_POLICY = "kg_microbe/profiles/reviewed_source_subset_producers_v1.json"
 FIELDS = (
     "source_position",
     "source_id",
@@ -67,13 +67,47 @@ def parse_position_policy(raw):
     return records
 
 
-def reviewed_positions(audit):
-    """Read the committed review data for the executing KGM revision and bind it to this admission."""
+def _committed_policy(path, audit):
+    """Bind policy bytes in the executing KGM revision to this admission and its final recheck."""
     root = Path(__file__).resolve().parents[1]
     revision = audit.capture_resolution(_head, root)
-    raw = audit.capture(_path(root, POLICY), retain=True)
-    require(raw == _git(root, "show", revision + ":" + POLICY), "Changed versioned original-position policy")
-    return parse_position_policy(raw)
+    raw = audit.capture(_path(root, path), retain=True)
+    require(raw == _git(root, "show", revision + ":" + path), "Changed versioned original-position policy")
+    return raw
+
+
+def reviewed_positions(audit):
+    """Read the committed scientific review table for this consumer revision."""
+    return parse_position_policy(_committed_policy(POLICY, audit))
+
+
+def _enrolled_producer(catalog, revision, generation):
+    """Select only the original producing commit and entry point that passed an independent native qualification."""
+    require(
+        isinstance(catalog, dict)
+        and set(catalog) == {"profile", "producers"}
+        and catalog["profile"] == "kg-microbe-native-source-subset-producers/v1"
+        and isinstance(catalog["producers"], dict),
+        "Different native subset producer catalog",
+    )
+    fields = {"source_bindings_sha256", "qualification_native_manifest_sha256", "qualification_receipt_sha256"}
+    for commit, entry in catalog["producers"].items():
+        require(
+            re.fullmatch(r"[0-9a-f]{40}", commit)
+            and isinstance(entry, dict)
+            and set(entry) == fields
+            and all(isinstance(v, str) and re.fullmatch(r"[0-9a-f]{64}", v) for v in entry.values()),
+            "Invalid native producer qualification",
+        )
+    require(revision in catalog["producers"], "Different native producer revision")
+    entry = catalog["producers"][revision]
+    require(
+        generation["selected_context"]["git_revision"] == revision
+        and generation["generation_origin"]["git_context"]["git_revision"] == revision
+        and generation["source_sha256"] == entry["source_bindings_sha256"],
+        "Different originally qualified native producer",
+    )
+    return revision
 
 
 def _coverage(science, manifest, decisions):
@@ -140,9 +174,9 @@ def reviewed_interpreter(runtime, audit):
     return executable
 
 
-def _native(root, runtime, review_path, product, audit):
+def _native(root, runtime, review_path, product, audit, revision):
     """Run the maintained subset validator using the committed producer closure and known native runtime."""
-    require(_head(root) == PRODUCER, "Different native producer revision")
+    require(_head(root) == revision, "Different native producer revision")
     # Git object IDs authenticate every first-party file that can enter the native
     # interpreter, including the package initializer, before importing the package.
     members = producer_members(root)
@@ -150,7 +184,7 @@ def _native(root, runtime, review_path, product, audit):
         root,
         "ls-tree",
         "-rz",
-        PRODUCER,
+        revision,
         "--",
         "src/mediaingredientmech",
         "scripts/record_review.py",
@@ -196,7 +230,7 @@ def _native(root, runtime, review_path, product, audit):
         child.returncode == 0,
         "Maintained MIM validate-reviewed-subset failed: " + child.stderr.decode(errors="replace")[-1200:],
     )
-    require(_head(root) == PRODUCER, "Native producer moved during inspection")
+    require(_head(root) == revision, "Native producer moved during inspection")
     return read_json(child.stdout)
 
 
@@ -221,10 +255,14 @@ def load_native_subset(option, registry, audit, validate_scope):
             "Different scientific product member",
         )
     decisions = audit.read_json(product / "source-decisions.json")
-    origin = audit.read_json(product / "producer.json")["generation_origin"]
+    generation = audit.read_json(product / "producer.json")
+    origin = generation["generation_origin"]
     require(
         origin["executable"] == option["python"] and origin["root"] == str(root),
         "Different original producer runtime or checkout",
+    )
+    revision = _enrolled_producer(
+        read_json(_committed_policy(PRODUCER_POLICY, audit)), audit.capture_resolution(_head, root), generation
     )
     _coverage(science, manifest, decisions)
     validate_scope(science, manifest, decisions)
@@ -237,7 +275,8 @@ def load_native_subset(option, registry, audit, validate_scope):
                     audit.capture(_path(root, name))["sha256"] == manifest["inputs"][name], "Different native report"
                 )
     require(
-        _native(root, option["python"], request, product, audit) == manifest, "Different reconstructed native manifest"
+        _native(root, option["python"], request, product, audit, revision) == manifest,
+        "Different reconstructed native manifest",
     )
     return science, manifest, decisions
 

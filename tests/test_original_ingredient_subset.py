@@ -10,6 +10,7 @@ from kg_microbe.original_ingredient_subset import (
     FIELDS,
     INVENTORY,
     _coverage,
+    _enrolled_producer,
     parse_position_policy,
     reviewed_positions,
 )
@@ -121,3 +122,36 @@ def test_position_policy_is_versioned_and_rejects_invalid_scopes():
             parse_position_policy((header + "\n" + row + "\n" + extra + "\n").encode())
     with pytest.raises(ValueError):
         parse_position_policy((header + "\tprivate\n" + row + "\n").encode())
+
+
+def test_original_and_successor_products_check_their_own_producer():
+    """Two enrolled revisions cannot exchange an entry-point hash, origin or selected checkout."""
+    keys = [
+        "source_bindings_sha256",
+        "qualification_native_manifest_sha256",
+        "qualification_receipt_sha256",
+    ]
+    old, new = "1" * 40, "2" * 40
+    catalog = {
+        "profile": "kg-microbe-native-source-subset-producers/v1",
+        "producers": {rev: dict.fromkeys(keys, pin * 64) for rev, pin in ((old, "a"), (new, "b"))},
+    }
+    for revision in (old, new):
+        generation = {
+            "selected_context": {"git_revision": revision},
+            "generation_origin": {"git_context": {"git_revision": revision}},
+            "source_sha256": catalog["producers"][revision]["source_bindings_sha256"],
+        }
+        assert _enrolled_producer(catalog, revision, generation) == revision
+        for modified in (
+            {"selected_context": {"git_revision": "0" * 40}},
+            {"generation_origin": {"git_context": {"git_revision": "0" * 40}}},
+            {"source_sha256": "0" * 64},
+        ):
+            with pytest.raises(ValueError, match="originally qualified"):
+                _enrolled_producer(catalog, revision, {**generation, **modified})
+        with pytest.raises(ValueError, match="Different native producer revision"):
+            _enrolled_producer(catalog, "3" * 40, generation)
+    catalog["producers"][old]["qualification_receipt_sha256"] = ""
+    with pytest.raises(ValueError, match="Invalid native producer qualification"):
+        _enrolled_producer(catalog, new, generation)

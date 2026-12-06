@@ -76,6 +76,40 @@ def test_original_array_position_survives_different_optional_order():
         verified_record_hashes(raw, {source}, {"mediadive.solution:1#recipe/2": evidence[locator]})
 
 
+@pytest.mark.parametrize("status", ["MAPPED", "UNMAPPED", "AMBIGUOUS", "REJECTED"])
+def test_supported_transport_owner_requires_native_eligible_status(tmp_path, status):
+    """Check the original source assessment's status rule, including supported UNMAPPED owners."""
+
+    def select_status(rows):
+        """Replace the selected owner's registry status without changing its ID."""
+        owner, kind, _ = rows["nodes.tsv"][0]
+        rows["nodes.tsv"][0] = owner, kind, status
+
+    root, pin = release(tmp_path, select_status)
+    if status in {"MAPPED", "UNMAPPED"}:
+        assert ids.verify(root, pin)["supported"] == 1
+    else:
+        with pytest.raises(ValueError, match="Unsupported or missing registered owner"):
+            ids.verify(root, pin)
+
+
+def test_identifier_transport_excludes_reserved_zero_owner(tmp_path):
+    """The reserved zero ID cannot become a registered record or a supported endpoint."""
+
+    def set_zero(rows):
+        """Replace the owner consistently in all three tables to isolate the ID rule."""
+        previous = rows["nodes.tsv"][0][0]
+        for filename in ("nodes.tsv", "edges.tsv", "decisions.tsv"):
+            rows[filename] = [
+                tuple("MIM.ingredient:0000000" if value == previous else value for value in row)
+                for row in rows[filename]
+            ]
+
+    root, pin = release(tmp_path, set_zero)
+    with pytest.raises(ValueError, match="Invalid owner"):
+        ids.verify(root, pin)
+
+
 @pytest.mark.parametrize(
     "edit",
     [

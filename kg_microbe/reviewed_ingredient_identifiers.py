@@ -49,7 +49,7 @@ FIELDS = {
         "ordinary_edge_sha256",
     ),
 }
-OWNER = re.compile(r"MIM\.ingredient:[0-9]{7}")
+OWNER = re.compile(r"MIM\.ingredient:(?!0000000)[0-9]{7}")
 SOURCE = re.compile(r"mediadive\.ingredient:[1-9][0-9]*")
 HASH = re.compile(r"[0-9a-f]{64}")
 STATUSES = {"AMBIGUOUS", "MAPPED", "UNMAPPED", "REJECTED"}
@@ -95,11 +95,11 @@ def verify(directory, manifest_sha256):
             all(len(row) == len(fields) for row in rows) and raw == _table(name, rows), "Noncanonical identifier rows"
         )
         tables[name] = rows
-    sources, owners = set(), set()
+    sources, owners = set(), {}
     for identifier, kind, status in tables["nodes.tsv"]:
         if kind == "permanent_ingredient":
             require(OWNER.fullmatch(identifier) and status in STATUSES and identifier not in owners, "Invalid owner")
-            owners.add(identifier)
+            owners[identifier] = status
         else:
             require(
                 kind == "reviewed_provider"
@@ -121,7 +121,8 @@ def verify(directory, manifest_sha256):
         )
         reviewed.add(source)
         if status == "SUPPORTED":
-            require(owner in owners, "Missing registered owner")
+            # The native source assessment permits a positive claim for these two record statuses.
+            require(owners.get(owner) in {"MAPPED", "UNMAPPED"}, "Unsupported or missing registered owner")
             accepted.add((source, "skos:exactMatch", owner))
         else:
             require(status == "WITHHOLD" and owner == "", "Invalid withheld subject")

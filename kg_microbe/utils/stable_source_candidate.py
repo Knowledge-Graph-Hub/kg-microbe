@@ -14,6 +14,7 @@ from kg_microbe.edge_snapshot import _regular_open, _signature
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, read_json
 
 CONTRACT = "kg-microbe-stable-source-candidate/v1"
+REGISTERED_OWNER_CONTRACT = "kg-microbe-stable-source-candidate/v2"
 STATUS = "PRIVATE_NOT_KG_ACCEPTED"
 ONTOLOGY_PREFIXES = frozenset({"BTO", "CHEBI", "ENVO", "FOODON", "MICRO", "NCIT", "UBERON", "mesh"})
 PRODUCER_AUXILIARY = (
@@ -187,7 +188,7 @@ class StableSourceCandidate:
             },
         )
         _require(
-            selection["contract"] == CONTRACT and selection["mode"] == "candidate_only",
+            selection["contract"] in (CONTRACT, REGISTERED_OWNER_CONTRACT) and selection["mode"] == "candidate_only",
             "candidate-only selection required",
         )
         self.root = _root(selection["mim_root"])
@@ -403,7 +404,9 @@ class StableSourceCandidate:
         from kg_microbe.utils.stable_ingredient_kgx import project_stable_candidate
 
         return project_stable_candidate(
-            self.payload(), manifest_sha256=self.selection["source_output"]["manifest_sha256"]
+            self.payload(),
+            manifest_sha256=self._selection["source_output"]["manifest_sha256"],
+            include_registered_owners=self._selection["contract"] == REGISTERED_OWNER_CONTRACT,
         )
 
     def audit(self):
@@ -492,6 +495,8 @@ class StableSourceCandidate:
                 _require(row.get("ingredient_bundle_sha256") == pin, "graph candidate fingerprint differs")
                 validate_stable_ingredient_fields(row, is_node=is_node)
         node_keys = ("id", "ingredient_record_kind")
+        if self._selection["contract"] == REGISTERED_OWNER_CONTRACT:
+            node_keys += ("name",)
         edge_keys = ("subject", "predicate", "object", "relation", ASSERTION_JSON)
         for actual, expected, keys in ((nodes, expected_nodes, node_keys), (edges, expected_edges, edge_keys)):
             _require(
@@ -553,7 +558,7 @@ class StableSourceCandidate:
                 written.add(path, _sha(raw))
             self.verify_current()
             manifest = {
-                "contract": CONTRACT,
+                "contract": self._selection["contract"],
                 "status": STATUS,
                 "production_authorized": False,
                 "selection_sha256": self.fingerprint,
@@ -595,7 +600,7 @@ class StableSourceCandidate:
             },
         )
         _require(
-            manifest["contract"] == CONTRACT
+            manifest["contract"] in (CONTRACT, REGISTERED_OWNER_CONTRACT)
             and manifest["status"] == STATUS
             and manifest["production_authorized"] is False,
             "invalid candidate archive",
@@ -605,7 +610,8 @@ class StableSourceCandidate:
             snapshots.add(_path(directory, name), pin)
         candidate = cls(directory / "selection.json", selection_sha256=manifest["selection_sha256"])
         _require(
-            manifest["companion_mode"] == candidate.selection["companion_mode"]
+            manifest["contract"] == candidate.selection["contract"]
+            and manifest["companion_mode"] == candidate.selection["companion_mode"]
             and manifest["profile_sha256"] == candidate.selection["profile_sha256"]
             and manifest["source_manifest_sha256"] == candidate.selection["source_output"]["manifest_sha256"],
             "persisted candidate mode or source selection differs",

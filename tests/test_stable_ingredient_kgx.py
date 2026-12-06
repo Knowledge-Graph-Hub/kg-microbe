@@ -31,6 +31,24 @@ from kg_microbe.utils.tsv_io import tsv_dict_writer
 MANIFEST = "a" * 64
 
 
+def test_registered_owner_nodes_preserve_unmapped_records_and_reviewed_edges():
+    """A registered identity survives independently of its mapping or source-binding status."""
+    payload = source_payload()
+    payload["owners"] = {
+        "MIM:0000001": {"record": {"preferred_term": "Reviewed owner"}},
+        "MIM:0000999": {"record": {"preferred_term": "Unmapped owner"}},
+    }
+    old_nodes, old_edges = project_stable_candidate(payload, manifest_sha256=MANIFEST)
+    nodes, edges = project_stable_candidate(payload, manifest_sha256=MANIFEST, include_registered_owners=True)
+    assert edges == old_edges
+    assert {row["id"] for row in nodes} - {row["id"] for row in old_nodes} == {"MIM.ingredient:0000999"}
+    by_id = {row["id"]: row for row in nodes}
+    assert len(by_id) == len(nodes)
+    assert by_id["MIM.ingredient:0000001"]["name"] == "Reviewed owner"
+    assert by_id["MIM.ingredient:0000999"]["name"] == "Unmapped owner"
+    assert by_id["MIM.ingredient:0000999"]["ingredient_record_kind"] == "stable_concept"
+
+
 def digest(value):
     """Use the native deterministic full-row identity, including every evidence cell."""
     return hashlib.sha256(canonical_json(value)).hexdigest()

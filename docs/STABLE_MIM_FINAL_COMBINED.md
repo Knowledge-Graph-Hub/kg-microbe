@@ -15,6 +15,12 @@ judgments are synthetic test controls, never certification of the real campaign.
 
 ## Explicit selection
 
+For a build that includes every active MIM ingredient, set the native selection's `contract` to
+`kg-microbe-stable-source-candidate/v2`. Each registered record contributes a `MIM.ingredient:` node
+with its permanent numeric ID and preferred term. Records with no supported mapping can appear as
+isolated nodes. The source and external mapping reviews determine which edges are present.
+Historical v1 selections retain their original projection for archive replay.
+
 Keep the existing exact native candidate selection: product root/revision,
 producer root/revision and file hashes, maintained runtime identity, source
 review/output hashes, stable KGX profile, and explicitly `required/v1` or

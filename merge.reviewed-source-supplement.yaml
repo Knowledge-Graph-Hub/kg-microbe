@@ -1,0 +1,213 @@
+# GENERATED from merge.yaml + config/merge_variants.yaml; do not edit directly.
+# Complete ordinary graph, reviewed registry and separately selected native source reviews.
+configuration:
+  output_directory: data/merged-reviewed-source-supplement
+  checkpoint: false
+  category_allowlist:
+  - METPO:1004005
+  curie_map: null
+  node_properties: null
+  predicate_mappings: null
+  property_types: null
+  preserve:
+  - primary_knowledge_source
+merged_graph:
+  name: kg-microbe graph
+  source:
+    ncbitaxon:
+      name: NCBITaxon
+      input:
+        format: tsv
+        filename:
+        - data/transformed/ontologies/ncbitaxon_nodes.tsv
+        - data/transformed/ontologies/ncbitaxon_edges.tsv
+    chebi:
+      name: CHEBI
+      input:
+        format: tsv
+        filename:
+        - data/transformed/ontologies/chebi_nodes.tsv
+        - data/transformed/ontologies/chebi_edges.tsv
+    envo:
+      name: ENVO
+      input:
+        format: tsv
+        filename:
+        - data/transformed/ontologies/envo_nodes.tsv
+        - data/transformed/ontologies/envo_edges.tsv
+    go:
+      name: GO
+      input:
+        format: tsv
+        filename:
+        - data/transformed/ontologies/go_nodes.tsv
+        - data/transformed/ontologies/go_edges.tsv
+    ec:
+      name: EC
+      input:
+        format: tsv
+        filename:
+        - data/transformed/ontologies/ec_nodes.tsv
+        - data/transformed/ontologies/ec_edges.tsv
+    metpo:
+      name: METPO
+      input:
+        format: tsv
+        filename:
+        - data/transformed/ontologies/metpo_nodes.tsv
+        - data/transformed/ontologies/metpo_edges.tsv
+    uberon:
+      name: UBERON
+      input:
+        format: tsv
+        filename:
+        - data/transformed/ontologies/uberon_nodes.tsv
+        - data/transformed/ontologies/uberon_edges.tsv
+    foodon:
+      name: FOODON
+      input:
+        format: tsv
+        filename:
+        - data/transformed/ontologies/foodon_nodes.tsv
+        - data/transformed/ontologies/foodon_edges.tsv
+    pato:
+      name: PATO
+      input:
+        format: tsv
+        filename:
+        - data/transformed/ontologies/pato_nodes.tsv
+        - data/transformed/ontologies/pato_edges.tsv
+    ontologies_stubs:
+      name: ontologies_stubs
+      input:
+        format: tsv
+        filename:
+        - data/transformed/ontologies_stubs/ncit_nodes.tsv
+        - data/transformed/ontologies_stubs/ncit_edges.tsv
+        - data/transformed/ontologies_stubs/mesh_nodes.tsv
+        - data/transformed/ontologies_stubs/mesh_edges.tsv
+        - data/transformed/ontologies_stubs/bto_nodes.tsv
+        - data/transformed/ontologies_stubs/po_nodes.tsv
+        - data/transformed/ontologies_stubs/po_edges.tsv
+        - data/transformed/ontologies_stubs/micro_nodes.tsv
+        - data/transformed/ontologies_stubs/micro_edges.tsv
+    bacdive:
+      name: bacdive
+      input:
+        format: tsv
+        filename:
+        - data/transformed/bacdive/nodes.tsv
+        - data/transformed/bacdive/edges.tsv
+    mediadive:
+      name: mediadive
+      input:
+        format: tsv
+        filename:
+        - data/transformed/mediadive/nodes.tsv
+        - data/transformed/mediadive/edges.tsv
+    rhea_mappings:
+      name: rhea_mappings
+      input:
+        format: tsv
+        filename:
+        - data/transformed/rhea_mappings/nodes.tsv
+        - data/transformed/rhea_mappings/edges.tsv
+    upa:
+      name: upa
+      input:
+        format: tsv
+        filename:
+        - data/transformed/ontologies/upa_nodes.tsv
+        - data/transformed/ontologies/upa_edges.tsv
+    madin_etal:
+      name: madin_etal
+      input:
+        format: tsv
+        filename:
+        - data/transformed/madin_etal/nodes.tsv
+        - data/transformed/madin_etal/edges.tsv
+    metatraits:
+      name: metatraits
+      input:
+        format: tsv
+        filename:
+        - data/transformed/metatraits/nodes.tsv
+        - data/transformed/metatraits/edges.tsv
+    metatraits_gtdb:
+      name: metatraits_gtdb
+      input:
+        format: tsv
+        filename:
+        - data/transformed/metatraits_gtdb/nodes.tsv
+        - data/transformed/metatraits_gtdb/edges.tsv
+    bactotraits:
+      name: bactotraits
+      input:
+        format: tsv
+        filename:
+        - data/transformed/bactotraits/nodes.tsv
+        - data/transformed/bactotraits/edges.tsv
+    gtdb:
+      name: GTDB Taxonomy
+      input:
+        format: tsv
+        filename:
+        - data/transformed/gtdb/nodes.tsv
+        - data/transformed/gtdb/edges.tsv
+    lpsn:
+      name: LPSN
+      input:
+        format: tsv
+        filename:
+        - data/transformed/lpsn/nodes.tsv
+        - data/transformed/lpsn/edges.tsv
+    lpsn_api:
+      name: LPSN API
+      input:
+        format: tsv
+        filename:
+        - data/transformed/lpsn_api/nodes.tsv
+        - data/transformed/lpsn_api/edges.tsv
+    microbedecoder:
+      name: MicrobeDecoder
+      input:
+        format: tsv
+        filename:
+        - data/transformed/microbedecoder/nodes.tsv
+        - data/transformed/microbedecoder/edges.tsv
+    gold:
+      name: GOLD
+      input:
+        format: tsv
+        filename:
+        - data/transformed/gold/nodes.tsv
+        - data/transformed/gold/edges.tsv
+    prego:
+      name: PREGO (habitat only)
+      input:
+        format: tsv
+        filename:
+        - data/transformed/prego_habitat/nodes.tsv
+        - data/transformed/prego_habitat/edges.tsv
+    mim_registry:
+      name: mim_registry
+      input:
+        format: tsv
+        filename:
+        - ../reviewed-mim-registry/transformed/mim_registry/nodes.tsv
+        - ../reviewed-mim-registry/transformed/mim_registry/edges.tsv
+  operations:
+  - name: kgx.graph_operations.summarize_graph.generate_graph_stats
+    args:
+      graph_name: kg-microbe graph
+      filename: merged_graph_stats_reviewed_source_supplement.yaml
+      node_facet_properties:
+      - provided_by
+      edge_facet_properties:
+      - provided_by
+      - source
+  destination:
+    merged-kg-tsv:
+      format: tsv
+      compression: tar.gz
+      filename: merged-kg-reviewed-source-supplement

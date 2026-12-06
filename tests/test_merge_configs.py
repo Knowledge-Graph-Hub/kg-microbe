@@ -134,6 +134,7 @@ def test_the_default_merge_reads_what_the_default_transform_writes(tmp_path):
 #: _relationship`` closes that by making an undeclared config a failure.
 CONFIG_RELATIONS = {
     "merge.reviewed-registry.yaml": ({"mim_registry"}, set()),
+    "merge.reviewed-source-supplement.yaml": ({"mim_registry"}, set()),
     "merge_bakta.yaml": ({"bakta", "cog", "kegg"}, set()),
     "merge.noprego.yaml": (set(), {"prego_habitat"}),
     "merge.prego-full.yaml": ({"prego"}, {"prego_habitat"}),

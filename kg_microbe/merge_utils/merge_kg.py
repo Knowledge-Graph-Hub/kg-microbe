@@ -240,6 +240,15 @@ def load_and_merge(
     registry = getattr(admission, "mim_registry_build", None)
     selected_names = config["merged_graph"].get("source", {}) if not sources else sources
     if any(
+        dest["filename"] == "merged-kg-reviewed-source-supplement"
+        for dest in config["merged_graph"]["destination"].values()
+    ):
+        from kg_microbe.merge_utils.full_source_supplement import FullSourceSupplement
+
+        registry = FullSourceSupplement(
+            config, admission, selected_paths, _validate_publication_paths(config, Path(yaml_file))
+        )
+    elif any(
         dest["filename"] == "merged-kg-reviewed-registry" for dest in config["merged_graph"]["destination"].values()
     ):
         from kg_microbe.merge_utils.registry_default import DefaultRegistryOverlay

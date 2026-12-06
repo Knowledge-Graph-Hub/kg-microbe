@@ -103,18 +103,11 @@ def verify_coordinates(media, candidate, claims, evidence, registry_nodes, admis
         require(actual == expected, f"Reviewed source coordinate or original fields changed in {name}")
 
 
-class ReviewedSourceSupplement(ReviewedMediaDiveOverlay):
-    """Retain the strict original graph and add exactly the two natively supported provider claims."""
+class NativeSourceReview:
+    """Bind one immutable native scientific review to the current physical source and released registry."""
 
-    archive_name = "mim-registry-mediadive-source-supplement"
-    output_name = "merged-registry-mediadive-source-supplement"
-
-    def __init__(self, config, admission, paths, output, directory, build):
-        """Admit the original sources, complete selected product and four independent external member pins."""
-        from kg_microbe.merge_utils.kgx_source import assertion_key
-
-        super().__init__(config, admission, paths, output, directory, build)
-        option = config["configuration"][OPTION]
+    def __init__(self, option, admission, media, output, build):
+        """Admit the complete selected product and independently match four external member pins."""
         require(isinstance(option, dict) and set(option) == {"directory", "manifest_sha256"}, "Invalid source selector")
         self.package = Path(option["directory"])
         require(
@@ -138,19 +131,53 @@ class ReviewedSourceSupplement(ReviewedMediaDiveOverlay):
                 "Source candidate external partition differs from the admitted registry",
             )
         claims, evidence = source_assertions(self.candidate)
-        media = next(Path(path).resolve().parent for path in paths if Path(path).resolve().parent != directory)
         verify_coordinates(media, self.candidate, claims, evidence, build.graph.nodes, admission)
         self.claims = list(claims.values())
-        for row in self.claims:
-            key = assertion_key(row)
-            require(key not in self.edges, "Source supplement duplicates an original observation")
-            self.edges[key] = 1
-        self.receipt["source_supplement"] = {
+        self.receipt = {
             "profile": "reviewed-mediadive-source-supplement/1920",
             "candidate_manifest_sha256": self.package_pin,
             "native_source_manifest_sha256": NATIVE_MANIFEST,
             "source_edges": self.claims,
             "native_source_decision_rows": evidence,
+        }
+
+    def verify_current(self):
+        """Revalidate all original package members and the claimed native origins before writing the final graph."""
+        StableSourceCandidate.reload(self.package, manifest_sha256=self.package_pin)
+
+
+def stage_source_edges(original, staged, claims):
+    """Copy an admitted registry edge table and append only native source rows to a new private KGX input."""
+    with original.open(encoding="utf-8") as stream:
+        fields = canonical_header(
+            set(stream.readline().rstrip("\n").split("\t")).union(*(row.keys() for row in claims)), False
+        )
+    with staged.open("x", encoding="utf-8", newline="") as stream:
+        writer = tsv_dict_writer(stream, fields, quoting=csv.QUOTE_NONE, quotechar=None)
+        writer.writeheader()
+        writer.writerows(read_graph(original, nodes=False))
+        writer.writerows(claims)
+
+
+class ReviewedSourceSupplement(ReviewedMediaDiveOverlay):
+    """Retain the strict original graph and add exactly the two natively supported provider claims."""
+
+    archive_name = "mim-registry-mediadive-source-supplement"
+    output_name = "merged-registry-mediadive-source-supplement"
+
+    def __init__(self, config, admission, paths, output, directory, build):
+        """Bind the two native claims to the two sources admitted for this private graph."""
+        from kg_microbe.merge_utils.kgx_source import assertion_key
+
+        super().__init__(config, admission, paths, output, directory, build)
+        media = next(Path(path).resolve().parent for path in paths if Path(path).resolve().parent != directory)
+        self.review = NativeSourceReview(config["configuration"][OPTION], admission, media, output, build)
+        for row in self.review.claims:
+            key = assertion_key(row)
+            require(key not in self.edges, "Source supplement duplicates an original observation")
+            self.edges[key] = 1
+        self.receipt["source_supplement"] = {
+            **self.review.receipt,
             "original_nodes": len(self.nodes),
             "total_edges": sum(self.edges.values()),
         }
@@ -164,17 +191,11 @@ class ReviewedSourceSupplement(ReviewedMediaDiveOverlay):
         original = self.directory / "edges.tsv"
         require(entries[1] == str(original), "Source supplement requires the original registry edges")
         edges = config_path.parent / "source-supplement_edges.tsv"
-        with original.open(encoding="utf-8") as stream:
-            fields = canonical_header(set(stream.readline().rstrip("\n").split("\t")) | self.claims[0].keys(), False)
-        with edges.open("x", encoding="utf-8", newline="") as stream:
-            writer = tsv_dict_writer(stream, fields, quoting=csv.QUOTE_NONE, quotechar=None)
-            writer.writeheader()
-            writer.writerows(read_graph(original, nodes=False))
-            writer.writerows(self.claims)
+        stage_source_edges(original, edges, self.review.claims)
         entries[1] = str(edges)
         config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
 
     def verify_archive(self, directory):
         """Revalidate the complete selected product and the archived graph before normal atomic publication."""
-        StableSourceCandidate.reload(self.package, manifest_sha256=self.package_pin)
+        self.review.verify_current()
         super().verify_archive(directory)

@@ -1,10 +1,10 @@
 # CultureMech ingredient references in an identifier graph
 
-The optional `kg_microbe.culturemech_ingredient_kgx` command takes a reviewed December ingredient KGX archive and the exact identifier-only JSON emitted by `kg_microbe.reviewed_culturemech_identifiers`. Each input must be independently admitted in `kg_microbe/profiles/december_2026_culturemech_identifier_graph.json`. The December catalog admits the five-provider base graph and the reviewed transitions at original CultureMech positions 740 and 4662. The two source references retain their 565 ordered observation hashes.
+The optional `kg_microbe.culturemech_ingredient_kgx` command takes a reviewed December ingredient KGX archive and the exact identifier-only JSON emitted by `kg_microbe.reviewed_culturemech_identifiers`. Each input must be independently admitted in `kg_microbe/profiles/december_2026_culturemech_identifier_graph.json`. The December catalog admits two MediaDive archives. The first has five reviewed links. The second covers eight reviewed identifiers, seven with a supported link and one withheld. Both can be combined with the reviewed transitions at original CultureMech positions 740 and 4662. Those two references retain their 565 ordered observation hashes.
 
 ```sh
 python -m kg_microbe.culturemech_ingredient_kgx \
-  --base /path/to/december-kgm-mim-identifiers-five-reviewed.zip \
+  --base /path/to/december-kgm-mim-identifiers-eight-reviewed.zip \
   --culturemech-identifiers /path/to/qualified-culturemech-identifiers.json \
   --archive /path/to/ingredient-identifiers-with-culturemech.zip
 ```

@@ -44,14 +44,22 @@ def _payload(row, nodes):
 class DefaultRegistryOverlay:
     """Bind a whole ordinary before-image to the exact 15 original producer generations and MIM release."""
 
+    archive_name = ARCHIVE
+    template_name = "merge.reviewed-registry.yaml"
+    template_sha256 = TEMPLATE
+    output_name = "merged-reviewed-registry"
+    source_claims = ()
+
     def __init__(self, config, admission, paths, output):
         """Accept only the canonical generated configuration and actual original producer members."""
         root = Path(__file__).resolve().parents[2]
         canonical = root / "merge.yaml"
-        template = root / "merge.reviewed-registry.yaml"
+        template = root / self.template_name
         require(admission.capture(canonical)["sha256"] == CANONICAL, "Different ordinary default configuration")
         canonical_config = yaml.safe_load(canonical.read_bytes())
-        require(admission.capture(template)["sha256"] == TEMPLATE, "Different reviewed full registry template")
+        require(
+            admission.capture(template)["sha256"] == self.template_sha256, "Different reviewed full registry template"
+        )
         require(
             config == yaml.safe_load(template.read_bytes()), "Select the complete generated reviewed registry profile"
         )
@@ -61,7 +69,7 @@ class DefaultRegistryOverlay:
             "Full registry requires strict native admission",
         )
         directory, build = native
-        require(output == root / "data/merged-reviewed-registry", "Unqualified full registry destination")
+        require(output == root / "data" / self.output_name, "Unqualified full registry destination")
         canonical_sources = canonical_config["merged_graph"]["source"]
         complete = config["merged_graph"]["source"]
         require(
@@ -185,6 +193,18 @@ class DefaultRegistryOverlay:
                         staged.append(row)
                         if entry[1].startswith("MIM.ingredient:"):
                             owners.add(entry[1])
+            for claim in self.source_claims:
+                require(
+                    claim["object"] in owners
+                    and db.execute(
+                        "SELECT 1 FROM original WHERE kind=1 AND identity=? AND seen=1", (claim["subject"],)
+                    ).fetchone(),
+                    "A reviewed identity requires the original provider declaration and registered owner",
+                )
+                db.execute(
+                    "INSERT INTO members (kind,identity,digest) VALUES (?,?,?)",
+                    self._member(claim, False, ordinary=False),
+                )
             expected = dict(db.execute("SELECT kind, count(*) FROM members GROUP BY kind"))
             require(
                 not db.execute("SELECT 1 FROM original WHERE seen=0 LIMIT 1").fetchone(),
@@ -213,6 +233,14 @@ class DefaultRegistryOverlay:
             writer.writeheader()
             writer.writerows(staged)
         registry["input"]["filename"][0] = str(projection)
+        if self.source_claims:
+            from kg_microbe.merge_utils.reviewed_mim_source_supplement import stage_source_edges
+
+            staged_edges = config_path.parent / "reviewed-source_edges.tsv"
+            original_edges = Path(registry["input"]["filename"][1])
+            require(original_edges == self.directory / "edges.tsv", "Original registry edge path differs")
+            stage_source_edges(original_edges, staged_edges, self.source_claims)
+            registry["input"]["filename"][1] = str(staged_edges)
         config["merged_graph"]["source"] = {
             ORDINARY: {"name": ORDINARY, "input": {"format": "tsv", "filename": [str(p) for p in before_files]}},
             SOURCE: registry,
@@ -270,14 +298,14 @@ class DefaultRegistryOverlay:
     def verify_loose(self, directory):
         """Read the actual canonical first-write bytes."""
         self.verify_graph(
-            read_graph(directory / (ARCHIVE + "_nodes.tsv"), nodes=True),
-            read_graph(directory / (ARCHIVE + "_edges.tsv"), nodes=False),
+            read_graph(directory / (self.archive_name + "_nodes.tsv"), nodes=True),
+            read_graph(directory / (self.archive_name + "_edges.tsv"), nodes=False),
         )
 
     def verify_archive(self, directory):
         """Read back both compressed graph members and require strict original source provenance."""
-        with tarfile.open(directory / (ARCHIVE + ".tar.gz")) as archive:
-            names = ("manifest.json", ARCHIVE + "_nodes.tsv", ARCHIVE + "_edges.tsv")
+        with tarfile.open(directory / (self.archive_name + ".tar.gz")) as archive:
+            names = ("manifest.json", self.archive_name + "_nodes.tsv", self.archive_name + "_edges.tsv")
             for name in names:
                 require(
                     len([m for m in archive.getmembers() if m.name == name and m.isfile()]) == 1,

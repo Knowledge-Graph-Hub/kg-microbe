@@ -1,0 +1,29 @@
+# Copy to the private registry workspace and select a fully validated two-source
+# candidate. The reviewed M5 package used the manifest digest below.
+configuration:
+  output_directory: merged-registry-mediadive-source-supplement
+  reviewed_mim_source_supplement:
+    directory: /replace/with/absolute/path/to/kgm/candidate
+    manifest_sha256: a33b02a5f1787fb1b010b8df00d638c51c811a1847e3db63bc85d84376a6769e
+merged_graph:
+  name: Private December registry and two reviewed MediaDive provider links
+  source:
+    mim_registry:
+      name: mim_registry
+      input:
+        format: tsv
+        filename:
+          - transformed/mim_registry/nodes.tsv
+          - transformed/mim_registry/edges.tsv
+    mediadive_reviewed_mim:
+      name: mediadive_reviewed_mim
+      input:
+        format: tsv
+        filename:
+          - transformed/mediadive/nodes.tsv
+          - transformed/mediadive/edges.tsv
+  destination:
+    reviewed_source_supplement:
+      format: tsv
+      compression: tar.gz
+      filename: mim-registry-mediadive-source-supplement

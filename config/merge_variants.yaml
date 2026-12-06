@@ -2,6 +2,20 @@
 # Declarative differences from merge.yaml. Generated files must be refreshed
 # with: poetry run python scripts/generate_merge_configs.py
 variants:
+  merge.reviewed-source-supplement.yaml:
+    description: Complete ordinary graph, reviewed registry and separately selected native source reviews.
+    add_sources:
+      mim_registry:
+        name: mim_registry
+        input:
+          format: tsv
+          filename:
+            - ../reviewed-mim-registry/transformed/mim_registry/nodes.tsv
+            - ../reviewed-mim-registry/transformed/mim_registry/edges.tsv
+    output_directory: data/merged-reviewed-source-supplement
+    output_filename: merged-kg-reviewed-source-supplement
+    stats_filename: merged_graph_stats_reviewed_source_supplement.yaml
+
   merge.reviewed-registry.yaml:
     description: Complete ordinary graph with the independently reviewed permanent MIM registry in a private sibling workspace.
     add_sources:

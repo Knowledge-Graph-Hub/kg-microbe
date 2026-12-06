@@ -45,7 +45,7 @@ from kg_microbe.utils.transform_fingerprint import (
     resolve_data_input,
     shared_code_fingerprint,
 )
-from kg_microbe.utils.tsv_io import tsv_dict_writer
+from kg_microbe.utils.tsv_io import tsv_dict_rows, tsv_dict_writer, tsv_rows
 
 FINALIZATION_FILE = "source_finalization.json"
 FINALIZATION_VERSION = 2
@@ -60,7 +60,7 @@ class SourceFinalizationRequired(ValueError):
 def graph_rows(path, *, quoting=csv.QUOTE_NONE):
     """Read the explicitly selected TSV dialect, preserving literal KGX quotes."""
     with Path(path).open(encoding="utf-8", newline="") as stream:
-        reader = csv.DictReader(stream, delimiter="\t", quoting=quoting)
+        reader = tsv_dict_rows(stream, quoting=quoting)
         if not reader.fieldnames or len(reader.fieldnames) != len(set(reader.fieldnames)):
             raise SourceFinalizationRequired(f"{path}: missing or duplicate TSV header")
         for line, row in enumerate(reader, 2):
@@ -393,7 +393,7 @@ def _producer_lines(stream, source):
 def _producer_rows(source, quoting, *, required_fields=()):
     """Coalesce only nonconflicting duplicate fields while preserving positional audit evidence."""
     with source.open(encoding="utf-8", newline="") as stream:
-        reader = csv.reader(_producer_lines(stream, source), delimiter="\t", quoting=quoting)
+        reader = tsv_rows(_producer_lines(stream, source), quoting=quoting)
         header = next(reader, [])
         if not header or any(not column for column in header):
             raise SourceFinalizationRequired(f"{source}: missing TSV header")

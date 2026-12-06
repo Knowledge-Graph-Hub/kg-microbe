@@ -71,6 +71,9 @@ class LazyTransform:
 
 
 DATA_SOURCES = {
+    "stable_mim_candidate": LazyTransform(
+        "kg_microbe.transform_utils.stable_mim_candidate.stable_mim_candidate.StableMIMCandidateTransform"
+    ),
     MIM_INGREDIENTS: LazyTransform(
         "kg_microbe.transform_utils.mim_ingredients.mim_ingredients.MIMIngredientsTransform"
     ),
@@ -120,7 +123,7 @@ DATA_SOURCES = {
 # Candidate sources require an explicit source selection and reviewed input pin.
 # Registering their producer for merge freshness must not activate them in the
 # default production batch.
-EXPLICIT_ONLY_SOURCES = frozenset({MIM_INGREDIENTS})
+EXPLICIT_ONLY_SOURCES = frozenset({MIM_INGREDIENTS, "stable_mim_candidate"})
 
 
 class TransformBatchError(RuntimeError):

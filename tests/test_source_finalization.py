@@ -50,6 +50,18 @@ def _pair(transform, *, target="fixture:2", value="plain"):
     )
 
 
+def test_large_literal_evidence_survives_whole_source_finalization(tmp_path):
+    """Preserve wide scalar evidence through standard producer, reference and ontology scans."""
+    limit = csv.field_size_limit()
+    transform = _transform(tmp_path, quoting=csv.QUOTE_NONE)
+    value = json.dumps(["large literal é with quotes, tabs\tand newlines\n"] * 6000, ensure_ascii=False)
+    _pair(transform, value=value)
+    transform.finalize(fresh_run=True)
+    verify_finalized_source_files([transform.output_node_file, transform.output_edge_file])
+    assert next(graph_rows(transform.output_edge_file))["value"] == value
+    assert csv.field_size_limit() == limit
+
+
 def test_representation_finalization_is_upstream_and_audited(tmp_path):
     """Known identity aliases and imported categories are resolved before KGX ingestion."""
     transform = _transform(tmp_path)

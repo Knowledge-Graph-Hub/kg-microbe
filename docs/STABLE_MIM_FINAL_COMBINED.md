@@ -163,3 +163,40 @@ prepared/reviewed intake and binding-review pins separately from its package
 hash. Code compatibility and tiny native controls do not replace the one real
 final-artifact canary. That canary waits for certified current MIM artifacts,
 complete captured closure and any genuinely reviewed owner transitions.
+
+## Strict, private transform and KGX merge
+
+Use an isolated directory outside the consumer, native data/producer and selected KGM checkouts.
+Create `raw/stable_mim_candidate/selection.json` there with the following selection shape.
+Obtain both SHA-256 selection pins and the external release pin independently from the reviewed handoff.
+
+```json
+{
+  "native_selection": {"path": "/absolute/native-selection.json", "sha256": "NATIVE_SELECTION_SHA256"},
+  "integration_selection": {"path": "/absolute/final-selection.json", "sha256": "FINAL_SELECTION_SHA256"},
+  "external_manifest_sha256": "STANDALONE_RELEASE_MANIFEST_SHA256"
+}
+```
+
+The native selection must request `kg-microbe-stable-source-candidate/v2`. The full final integration
+selection binds the actual CultureMech/KGM conservation, owner transitions and both scientific
+reviews described above. A partial native package is refused even if its standalone mapping release
+and every reviewed source identity it contains are valid.
+
+From the selected KGM checkout, with `RUN` set to that private absolute directory:
+
+```bash
+cp config/merge.stable-mim-candidate.yaml "$RUN/merge.yaml"
+poetry run kg transform -s stable_mim_candidate -i "$RUN/raw" -o "$RUN/transformed"
+poetry run kg merge -y "$RUN/merge.yaml"
+```
+
+The transform uses the ordinary whole-source finalizer and producer fingerprint. Strict merge
+replays the native admission, checks the finalized graph against the original assertions, and
+verifies the archived KGX nodes and edges before publishing `$RUN/merged/stable-mim-candidate.tar.gz`.
+The archive manifest identifies the native selection, integration selection, source and external
+release, and explicitly records its private status. The registered source is excluded from the
+default transform list. The private merge accepts only its own finalized source pair, so an older
+MIM-dependent MediaDive or unified mapping generation cannot enter alongside the selected package.
+Adding an accepted generation to the release graph requires an owner-selected, consistent generation
+for the other MIM-dependent producers and a separate release configuration decision.

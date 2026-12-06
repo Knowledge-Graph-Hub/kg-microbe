@@ -40,6 +40,18 @@ def _keys(value, expected):
     _require(isinstance(value, dict) and set(value) == set(expected), "unexpected selection fields")
 
 
+def bind_external_release(source_output, release_sha256, snapshots):
+    """Bind every native external partition to the independently selected standalone MIM release."""
+    from scripts.mim_reviewed_release import PRODUCT_FILES
+
+    manifest = read_json(snapshots.add(source_output / "external-manifest.json", release_sha256))
+    files = manifest.get("files") if isinstance(manifest, dict) else None
+    _require(isinstance(files, dict) and set(files) == PRODUCT_FILES, "unexpected external release members")
+    for name, digest in files.items():
+        _require(isinstance(digest, str) and re.fullmatch("[a-f0-9]{64}", digest), "invalid external member digest")
+        snapshots.add(source_output / ("external-" + name), digest)
+
+
 def _path(root, name):
     path = Path(name)
     _require(
@@ -362,6 +374,10 @@ class StableSourceCandidate:
 
         return verify_integration(self, selection_path, selection_sha256=selection_sha256)
 
+    def bind_external_release(self, manifest_sha256):
+        """Keep the exact separate external release live through native use and source finalization."""
+        bind_external_release(self.source_output, manifest_sha256, self._snapshots)
+
     def verify_final_combined(self, selection_path, *, selection_sha256):
         """Require conserved final inputs and reviewed transitions without release authority."""
         from kg_microbe.utils.stable_source_integration import verify_final_combined
@@ -464,13 +480,21 @@ class StableSourceCandidate:
             }
         return result
 
+    def consumed_input_bindings(self):
+        """Expose the exact native and final integration input bytes captured by the current candidate."""
+        files = dict(self._snapshots.files)
+        for guard in getattr(self, "_integration_current_checks", []):
+            files.update(guard.snapshots.files)
+        return {
+            f"stable_mim_candidate/{self.fingerprint}/{number:06d}": {"path": str(path), "sha256": _sha(raw)}
+            for number, (path, (raw, _)) in enumerate(sorted(files.items()))
+        }
+
     def bind_to_transform(self, transform):
         """Register actual validated bytes with native candidate finalization."""
         try:
             self.verify_current()
-            for number, (path, (raw, _)) in enumerate(sorted(self._snapshots.files.items())):
-                key = f"stable_mim_candidate/{self.fingerprint}/{number:06d}"
-                value = {"path": str(path), "sha256": _sha(raw)}
+            for key, value in self.consumed_input_bindings().items():
                 previous = transform._consumed_input_snapshots.get(key)
                 _require(previous is None or previous == value, "candidate changed within transform")
                 transform._consumed_input_snapshots[key] = value

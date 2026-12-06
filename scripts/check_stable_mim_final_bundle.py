@@ -19,7 +19,7 @@ from pathlib import Path
 
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, read_json
 from kg_microbe.utils.stable_source_candidate import StableSourceCandidate, _git, _head, _require, _Snapshots
-from scripts.mim_reviewed_release import PRODUCT_FILES
+from kg_microbe.utils.stable_source_candidate import bind_external_release as _external_release
 
 
 def _write(path, value):
@@ -120,16 +120,6 @@ def _persisted(output, pin, snapshots):
     for name, digest in manifest["files"].items():
         snapshots.add(output / name, digest)
     snapshots.verify()
-
-
-def _external_release(source_output, release_sha256, snapshots):
-    """Bind all native external decisions to the independently selected standalone release."""
-    manifest = read_json(snapshots.add(source_output / "external-manifest.json", release_sha256))
-    files = manifest.get("files") if isinstance(manifest, dict) else None
-    _require(isinstance(files, dict) and set(files) == PRODUCT_FILES, "unexpected external release members")
-    for name, digest in files.items():
-        _require(isinstance(digest, str) and re.fullmatch("[a-f0-9]{64}", digest), "invalid external member digest")
-        snapshots.add(source_output / ("external-" + name), digest)
 
 
 def check_bundle(candidate, *, integration_path, integration_sha256, output, external_manifest_sha256=None):

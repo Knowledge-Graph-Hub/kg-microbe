@@ -31,6 +31,7 @@ from kg_microbe.transform_utils.constants import (
 )
 from kg_microbe.utils.release_binding import is_release_source, semsql_go_release
 from kg_microbe.utils.sqlite_read import read_only_sqlite
+from kg_microbe.utils.tsv_io import tsv_dict_rows
 
 POLICY_FILE = Path(__file__).resolve().parents[2] / "mappings/go_imported_subject_restrictions.json"
 REVIEWED_POLICY_SHA256 = "f8d02767086a378f3d983070ad0f4627614d3cda5dc399b94ab21d98574d2579"
@@ -147,7 +148,7 @@ def _original_input_path(role, identity):
 
 def _stream_original_rows(stream, quoting):
     """Parse exactly the admitted stream, preserving quoted records and original data-row ordinals."""
-    reader = csv.DictReader(stream, delimiter="\t", quoting=quoting)
+    reader = tsv_dict_rows(stream, quoting=quoting)
     if (
         not reader.fieldnames
         or len(reader.fieldnames) != len(set(reader.fieldnames))
@@ -1045,7 +1046,7 @@ def verify_recorded_restriction_inputs(report, report_path, *, admission=None):
         path = Path(report_path).parent / name
         guard.capture(path)
         with path.open(encoding="utf-8", newline="") as stream:
-            for row in csv.DictReader(stream, delimiter="\t", quoting=csv.QUOTE_NONE):
+            for row in tsv_dict_rows(stream, quoting=csv.QUOTE_NONE):
                 try:
                     match = identify(row)
                 except ValueError as exc:

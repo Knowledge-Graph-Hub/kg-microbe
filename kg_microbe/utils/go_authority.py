@@ -40,7 +40,7 @@ from kg_microbe.utils.go_imported_restrictions import EVIDENCE_COLUMN
 from kg_microbe.utils.graph_schema import canonical_header
 from kg_microbe.utils.provenance import knowledge_source_tokens, serialize_knowledge_sources
 from kg_microbe.utils.sqlite_read import read_only_sqlite
-from kg_microbe.utils.tsv_io import tsv_dict_writer
+from kg_microbe.utils.tsv_io import tsv_dict_rows, tsv_dict_writer
 
 _ASPECTS = {
     "biological_process": BIOLOGICAL_PROCESS_CATEGORY,
@@ -371,7 +371,7 @@ def load_go_authority(raw_dir: Path) -> GoAuthority:
 def _rows(path: Path, quoting=csv.QUOTE_NONE):
     """Stream strict, header-aware KGX rows, including quoted tabs and embedded newlines."""
     with path.open(encoding="utf-8", newline="") as handle:
-        reader = csv.DictReader(handle, delimiter="\t", quoting=quoting)
+        reader = tsv_dict_rows(handle, quoting=quoting)
         if not reader.fieldnames or len(set(reader.fieldnames)) != len(reader.fieldnames):
             raise ValueError(f"Invalid TSV header: {path}")
         for row in reader:

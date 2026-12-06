@@ -209,3 +209,30 @@ def test_failed_stage_and_concurrent_empty_output(tmp_path, monkeypatch):
     retry = tmp_path / "retry-graph"
     assert ids._publish(retry, products) == pin
     assert ids.verify(retry, pin)["supported"] == 1
+
+
+def test_interrupted_stage_can_publish_all_members_on_same_path(tmp_path, monkeypatch):
+    """A second-member I/O failure leaves the destination available for a complete retry."""
+    original, pin = release(tmp_path)
+    products = {name: (original / name).read_bytes() for name in (*ids.FIELDS, "manifest.json")}
+    output = tmp_path / "graph"
+    original_open = ids.Path.open
+
+    def interrupt_second_member(path, mode="r", *args, **kwargs):
+        """Check the first write on disk before simulating failure to open the second member."""
+        if mode == "xb" and path.name == "edges.tsv":
+            assert (path.parent / "nodes.tsv").read_bytes() == products["nodes.tsv"]
+            assert not output.exists()
+            raise OSError("Interrupted second staged member")
+        return original_open(path, mode, *args, **kwargs)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(ids.Path, "open", interrupt_second_member)
+        with pytest.raises(OSError, match="Interrupted second staged member"):
+            ids._publish(output, products)
+
+    assert not output.exists()
+    assert list(tmp_path.glob(".ingredient-ids-*")) == []
+    assert ids._publish(output, products) == pin
+    assert {path.name: path.read_bytes() for path in output.iterdir()} == products
+    assert ids.verify(output, pin)["reviewed_sources"] == 2

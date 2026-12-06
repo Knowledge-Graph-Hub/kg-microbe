@@ -1,0 +1,172 @@
+"""Project reviewed release rows into a source-independent, readback-checked KGX layer."""
+
+import re
+from collections import Counter, defaultdict, deque
+
+from kg_microbe.transform_utils.constants import MIM_KNOWLEDGE_SOURCE
+from kg_microbe.transform_utils.mim_registry.registry import EXTERNAL, PROFILE, require
+from kg_microbe.utils.ingredient_bundle_contract import canonical_json, read_json
+from kg_microbe.utils.stable_ingredient_kgx import ASSERTION_JSON, stable_graph_id
+from scripts.mim_reviewed_release import row_sha256
+
+KINDS = {"registry_owner", "external_reference", "mapping_decision"}
+
+
+def external_target(identifier):
+    """Recognize only allowlisted external CURIEs with nonempty local identifiers."""
+    namespace, separator, local = identifier.partition(":")
+    return namespace in EXTERNAL and bool(separator and re.fullmatch(r"[^\s:|]+", local))
+
+
+def validate_fields(row, *, is_node):
+    """Keep mapping assertions, source predicates and release-scoped evidence distinct."""
+    fields = {k for k, v in row.items() if k.startswith("ingredient_") and v not in ("", None)}
+    required = {
+        "ingredient_profile",
+        "ingredient_bundle_sha256",
+        "ingredient_record_kind" if is_node else ASSERTION_JSON,
+    }
+    require(fields == required and row["ingredient_profile"] == PROFILE, "Invalid reviewed registry profile")
+    manifest = row["ingredient_bundle_sha256"]
+    require(isinstance(manifest, str) and re.fullmatch("[a-f0-9]{64}", manifest), "Missing reviewed registry manifest")
+    if is_node:
+        kind, identifier = row["ingredient_record_kind"], row["id"]
+        require(kind in KINDS, "Wrong reviewed registry kind")
+        if kind == "registry_owner":
+            require(stable_graph_id(identifier) == identifier, "Wrong registered owner graph ID")
+        elif kind == "external_reference":
+            require(external_target(identifier), "Local identifier in reviewed registry external node")
+        else:
+            require(
+                re.fullmatch(r"MIM\.assertion:[0-9a-f]{64}-[1-9][0-9]*", identifier)
+                and identifier.startswith("MIM.assertion:" + manifest + "-"),
+                "Wrong release assertion address",
+            )
+        return
+    raw = row[ASSERTION_JSON]
+    evidence = read_json(raw.encode())
+    require(
+        canonical_json(evidence).decode() == raw and set(evidence) == {"row", "decision", "projection"},
+        "Incomplete registry assertion",
+    )
+    native, decision = evidence["row"], evidence["decision"]
+    require(
+        row_sha256(native) == decision["row_sha256"]
+        and all(native.get(k) == decision[k] for k in ("subject_id", "predicate_id", "object_id")),
+        "Released SSSOM row and scientific decision disagree",
+    )
+    owner = stable_graph_id(native["subject_id"])
+    status = decision["disposition"]
+    require(status in {"SUPPORTED", "WITHHOLD"}, "Unknown scientific disposition")
+    eligible = status == "SUPPORTED" and external_target(native["object_id"])
+    projection = "active_external" if eligible else "evidence_only"
+    require(evidence["projection"] == projection, "Registry projection conflicts with released row or namespace scope")
+    if row["subject"].startswith("MIM.assertion:"):
+        require(
+            row["subject"] == "MIM.assertion:" + manifest + "-" + str(decision["source_position"])
+            and (row["predicate"], row["object"], row["relation"]) == ("biolink:related_to", owner, "IAO:0000136"),
+            "Registry release evidence may reference only its own permanent owner",
+        )
+    else:
+        require(
+            eligible
+            and native["predicate_id"] in {"skos:exactMatch", "skos:broadMatch"}
+            and (row["subject"], row["predicate"], row["object"], row["relation"])
+            == (owner, native["predicate_id"], native["object_id"], native["predicate_id"]),
+            "Unauthorized active registry relation",
+        )
+
+
+class RegistryGraph:
+    """Retain the complete native evidence while restricting active endpoint namespaces."""
+
+    def __init__(self, reviewed, owners):
+        """Build scoped rows solely from the independently checked registry and release."""
+        self.nodes, self.edges = {}, {}
+        self.manifest = reviewed.manifest_sha256
+        for owner, record in sorted(owners.items()):
+            self._node(stable_graph_id(owner), "registry_owner", record["label"])
+        decisions = defaultdict(deque)
+        for decision in reviewed.disposition_rows:
+            decisions[(decision["disposition"], decision["row_sha256"])].append(decision)
+        for status, rows in (("SUPPORTED", reviewed.supported_rows), ("WITHHOLD", reviewed.withheld_rows)):
+            for raw in rows:
+                matches = decisions[(status, row_sha256(raw))]
+                require(matches, "Missing native disposition")
+                decision = matches.popleft()
+                owner = stable_graph_id(raw["subject_id"])
+                require(owner in self.nodes, "Unknown MIM assertion owner")
+                target = raw["object_id"]
+                eligible = status == "SUPPORTED" and external_target(target)
+                evidence = canonical_json(
+                    {"row": raw, "decision": decision, "projection": "active_external" if eligible else "evidence_only"}
+                ).decode()
+                info = "MIM.assertion:" + self.manifest + "-" + str(decision["source_position"])
+                self._node(info, "mapping_decision", "")
+                self._edge(info, "biolink:related_to", owner, "IAO:0000136", evidence)
+                if eligible:
+                    if target not in self.nodes:
+                        self._node(target, "external_reference", "")
+                    self._edge(owner, raw["predicate_id"], target, raw["predicate_id"], evidence)
+        require(not any(decisions.values()), "Unrepresented released disposition")
+
+    def _node(self, identifier, kind, label):
+        require(identifier not in self.nodes, "Registry graph node collision")
+        self.nodes[identifier] = {
+            "id": identifier,
+            "category": "biolink:InformationContentEntity" if kind == "mapping_decision" else "biolink:NamedThing",
+            "name": label,
+            "provided_by": MIM_KNOWLEDGE_SOURCE,
+            "ingredient_record_kind": kind,
+            "ingredient_profile": PROFILE,
+            "ingredient_bundle_sha256": self.manifest,
+        }
+
+    def _edge(self, subject, predicate, obj, relation, evidence):
+        key = (subject, predicate, obj)
+        require(key not in self.edges, "Registry graph edge collision")
+        self.edges[key] = {
+            "subject": subject,
+            "predicate": predicate,
+            "object": obj,
+            "relation": relation,
+            "primary_knowledge_source": MIM_KNOWLEDGE_SOURCE,
+            "knowledge_level": "knowledge_assertion",
+            "agent_type": "manual_agent",
+            "ingredient_profile": PROFILE,
+            "ingredient_bundle_sha256": self.manifest,
+            ASSERTION_JSON: evidence,
+        }
+
+    def verify(self, node_rows, edge_rows):
+        """Verify every original scalar payload and label on the loose and archived layers."""
+        found, edges = Counter(), Counter()
+        for row in node_rows:
+            expected = self.nodes.get(row["id"])
+            require(
+                expected
+                and all(
+                    row.get(k) == expected[k]
+                    for k in ("ingredient_record_kind", "ingredient_profile", "ingredient_bundle_sha256")
+                ),
+                "Missing or altered native registry node",
+            )
+            if expected["ingredient_record_kind"] == "registry_owner":
+                require(row["name"] == expected["name"], "Changed registry owner label")
+            found[row["id"]] += 1
+        for row in edge_rows:
+            key = (row["subject"], row["predicate"], row["object"])
+            expected = self.edges.get(key)
+            require(
+                expected
+                and all(
+                    row.get(k) == expected[k]
+                    for k in ("relation", "ingredient_profile", "ingredient_bundle_sha256", ASSERTION_JSON)
+                ),
+                "Changed registry graph endpoint, predicate or scientific payload",
+            )
+            edges[key] += 1
+        require(
+            found == Counter(self.nodes.keys()) and edges == Counter(self.edges.keys()),
+            "Registry graph membership differs",
+        )

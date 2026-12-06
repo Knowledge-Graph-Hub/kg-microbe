@@ -74,6 +74,7 @@ DATA_SOURCES = {
     MIM_INGREDIENTS: LazyTransform(
         "kg_microbe.transform_utils.mim_ingredients.mim_ingredients.MIMIngredientsTransform"
     ),
+    "mim_registry": LazyTransform("kg_microbe.transform_utils.mim_registry.mim_registry.MIMRegistryTransform"),
     # "DrugCentralTransform": DrugCentralTransform,
     # "OrphanetTransform": OrphanetTransform,
     # "OMIMTransform": OMIMTransform,
@@ -120,7 +121,7 @@ DATA_SOURCES = {
 # Candidate sources require an explicit source selection and reviewed input pin.
 # Registering their producer for merge freshness must not activate them in the
 # default production batch.
-EXPLICIT_ONLY_SOURCES = frozenset({MIM_INGREDIENTS})
+EXPLICIT_ONLY_SOURCES = frozenset({MIM_INGREDIENTS, "mim_registry"})
 
 
 class TransformBatchError(RuntimeError):

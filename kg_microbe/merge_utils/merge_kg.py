@@ -227,6 +227,16 @@ def load_and_merge(
         )
     ]
     qualifications = selected_qualifications(admission, selected_paths)
+    registry = getattr(admission, "mim_registry_build", None)
+    selected_names = config["merged_graph"].get("source", {}) if not sources else sources
+    if (
+        "mim_registry" in selected_names
+        or any(Path(value).parent.name == "mim_registry" for value in selected_paths)
+        or registry
+    ):
+        from kg_microbe.transform_utils.mim_registry.mim_registry import merge_build
+
+        registry = merge_build(config, admission, selected_paths, _validate_publication_paths(config, Path(yaml_file)))
     # KGX writes the destination before post-processing starts. Never give it
     # a published pathname: a later required failure must preserve the old
     # artifact, not merely propagate after KGX has already overwritten it.
@@ -252,6 +262,9 @@ def load_and_merge(
             source_qualifications=qualifications,
         )
         if admission is not None:
+            admission.verify()
+        if registry:
+            registry.verify_archive(staged_output)
             admission.verify()
         written = _publish_staged_outputs(staged_output, final_output, stats_outputs, failed_stats)
         _warn_about_stale_siblings(final_output, written)

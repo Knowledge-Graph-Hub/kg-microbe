@@ -1,0 +1,97 @@
+"""Boundaries for source-independent reviewed registry and external-release graph projection."""
+
+import copy
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from kg_microbe.transform_utils.mim_registry.graph import RegistryGraph, validate_fields
+from kg_microbe.transform_utils.mim_registry.mim_registry import merge_build
+from kg_microbe.transform_utils.mim_registry.registry import selected_inputs
+from kg_microbe.utils.stable_ingredient_kgx import ASSERTION_JSON
+from scripts.mim_reviewed_release import row_sha256
+
+
+def scoped_graph():
+    """Model two approved database claims, a protected source collision, an unfamiliar prefix and a withheld row."""
+    owner = "MIM:0000001"
+    released, decisions = [], []
+    for index, (predicate, target, status) in enumerate(
+        (
+            ("skos:exactMatch", "CHEBI:1", "SUPPORTED"),
+            ("skos:broadMatch", "CHEBI:2", "SUPPORTED"),
+            ("skos:exactMatch", "kgmicrobe.compound:proteose", "SUPPORTED"),
+            ("skos:exactMatch", "unknown:1", "SUPPORTED"),
+            ("skos:exactMatch", "CHEBI:3", "WITHHOLD"),
+        ),
+        1,
+    ):
+        row = {"subject_id": owner, "predicate_id": predicate, "object_id": target, "comment": "Original | evidence"}
+        released.append(row)
+        decisions.append(
+            {
+                "source_position": str(index),
+                "row_sha256": row_sha256(row),
+                "disposition": status,
+                **{key: row[key] for key in ("subject_id", "predicate_id", "object_id")},
+            }
+        )
+    bundle = SimpleNamespace(
+        manifest_sha256="a" * 64, supported_rows=released[:-1], withheld_rows=released[-1:], disposition_rows=decisions
+    )
+    return RegistryGraph(bundle, {owner: {"label": "one"}, "MIM:0000002": {"label": "unmapped"}}), released
+
+
+def test_reviewed_registry_keeps_unmapped_nodes_complete_decisions_and_external_direction():
+    """All rows retain their authoritative disposition while graph scope controls usable edges."""
+    graph, released = scoped_graph()
+    assert {"MIM.ingredient:0000001", "MIM.ingredient:0000002"} <= set(graph.nodes)
+    assert {"kgmicrobe.compound:proteose", "unknown:1", "CHEBI:3"}.isdisjoint(graph.nodes)
+    active = [key for key in graph.edges if key[0] == "MIM.ingredient:0000001"]
+    assert active == [
+        ("MIM.ingredient:0000001", "skos:exactMatch", "CHEBI:1"),
+        ("MIM.ingredient:0000001", "skos:broadMatch", "CHEBI:2"),
+    ]
+    info = [json.loads(row[ASSERTION_JSON]) for key, row in graph.edges.items() if key[0].startswith("MIM.assertion:")]
+    assert [item["row"] for item in info] == released
+    assert [item["decision"]["disposition"] for item in info] == ["SUPPORTED"] * 4 + ["WITHHOLD"]
+    for row in graph.nodes.values():
+        validate_fields(row, is_node=True)
+    for row in graph.edges.values():
+        validate_fields(row, is_node=False)
+    graph.verify(graph.nodes.values(), graph.edges.values())
+
+
+def test_reviewed_registry_rejects_unauthorized_identity_edge_and_changed_evidence():
+    """A source-ID collision cannot become an active edge, even with its own original approved evidence."""
+    graph, _ = scoped_graph()
+    info = next(row for row in graph.edges.values() if row["subject"].endswith("-3"))
+    local = dict(
+        info,
+        subject="MIM.ingredient:0000001",
+        predicate="skos:exactMatch",
+        object="kgmicrobe.compound:proteose",
+        relation="skos:exactMatch",
+    )
+    with pytest.raises(ValueError, match="Unauthorized active"):
+        validate_fields(local, is_node=False)
+    with pytest.raises(ValueError, match="Changed registry"):
+        graph.verify(graph.nodes.values(), [*graph.edges.values(), local])
+    corrupted = copy.deepcopy(info)
+    corrupted[ASSERTION_JSON] = corrupted[ASSERTION_JSON].replace("Original", "Edited")
+    with pytest.raises(ValueError, match="scientific decision disagree"):
+        validate_fields(corrupted, is_node=False)
+    with pytest.raises(ValueError, match="membership differs"):
+        graph.verify(list(graph.nodes.values())[1:], graph.edges.values())
+
+
+def test_reviewed_registry_requires_immutable_selection_and_strict_source(tmp_path):
+    """A private source package cannot substitute for a registry selection or finalized merge."""
+    selector = tmp_path / "selection.json"
+    selector.write_text('{"native_selection":{},"integration_selection":null}')
+    with pytest.raises(ValueError, match="Invalid MIM registry selection"):
+        selected_inputs(selector)
+    config = {"configuration": {"allow_unfinalized_sources": True}, "merged_graph": {"source": {"mim_registry": {}}}}
+    with pytest.raises(ValueError, match="strict finalized"):
+        merge_build(config, SimpleNamespace(), [], tmp_path)

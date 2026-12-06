@@ -1,0 +1,18 @@
+# Select alongside the isolated raw/ and transformed/ directories.
+configuration:
+  output_directory: merged
+merged_graph:
+  name: Private reviewed MIM registry
+  source:
+    mim_registry:
+      name: mim_registry
+      input:
+        format: tsv
+        filename:
+          - transformed/mim_registry/nodes.tsv
+          - transformed/mim_registry/edges.tsv
+  destination:
+    registry:
+      format: tsv
+      compression: tar.gz
+      filename: mim-reviewed-registry

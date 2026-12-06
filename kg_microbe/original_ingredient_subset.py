@@ -12,6 +12,9 @@ from kg_microbe.utils.stable_source_candidate import _git, _head, _path, produce
 
 PRODUCER = "120b71ce1a6e42585d4d1b41d492d6afe51fd8be"
 PYTHON = "b6019173e99ba481ce8a2852ffbf19cdaa9b7352d7e40c92bbd408d47da11b2b"
+# Hash of the lexical interpreter path from the independently verified December
+# two-source candidate. Distinct virtual environments may share a Python binary.
+REVIEWED_RUNTIME_LOCATOR = "06ea8f7d09208539ae12e08e3e220909e9b7e0f96ec444d9076eed10b42b6790"
 INVENTORY = (
     "50906cbfcc082e6d4fabb5be1cf38ebf1ef68c5ed6e4dc1f161efc7ee8c6217e",
     "2ec4a83546cc054c6e2b93ab29160f893ff8de2ea35100c757d261445fc5ddbe",
@@ -98,6 +101,19 @@ def _selected(science, manifest, decisions):
         )
 
 
+def reviewed_interpreter(runtime, audit):
+    """Bind the independently admitted deployment path before resolving its executable."""
+    executable = Path(runtime)
+    require(
+        executable.is_absolute()
+        and str(executable) == runtime
+        and digest(os.fsencode(runtime)) == REVIEWED_RUNTIME_LOCATOR
+        and audit.capture(executable.resolve(strict=True))["sha256"] == PYTHON,
+        "Different native interpreter deployment",
+    )
+    return executable
+
+
 def _native(root, runtime, review_path, product, audit):
     """Run the maintained subset validator using the committed producer closure and known native runtime."""
     require(_head(root) == PRODUCER, "Different native producer revision")
@@ -129,11 +145,7 @@ def _native(root, runtime, review_path, product, audit):
         actual = audit.capture(file)["sha256"]
         expected = digest(_git(root, "cat-file", "blob", committed[name]))
         require(actual == expected, "Changed committed native producer file")
-    executable = Path(runtime)
-    require(
-        executable.is_absolute() and audit.capture(executable.resolve(strict=True))["sha256"] == PYTHON,
-        "Different native interpreter",
-    )
+    executable = reviewed_interpreter(runtime, audit)
     bridge = Path(__file__).with_name("reviewed_subset_native.py").resolve(strict=True)
     audit.capture(bridge)
     with tempfile.TemporaryDirectory(prefix="kgm-id-pyc-") as empty:

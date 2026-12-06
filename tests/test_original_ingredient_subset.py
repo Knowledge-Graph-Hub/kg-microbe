@@ -72,3 +72,23 @@ def test_explicit_signed_scope():
     for key in ("p", "s"):
         with pytest.raises(ValueError):
             _selected(science, {**manifest, "inputs": {**manifest["inputs"], key: "0" * 64}}, decisions)
+
+
+def test_same_executable_different_venv_is_refused(tmp_path, monkeypatch):
+    """Bind the environment's original path even when another venv uses the exact same interpreter."""
+    import os
+
+    from kg_microbe import original_ingredient_subset as subset
+    from kg_microbe.merge_utils.source_admission import SourceAdmission
+
+    executable = tmp_path / "binary"
+    executable.write_bytes(b"same Python binary")
+    primary = tmp_path / "original_python"
+    other = tmp_path / "other_python"
+    primary.symlink_to(executable)
+    other.symlink_to(executable)
+    monkeypatch.setattr(subset, "REVIEWED_RUNTIME_LOCATOR", subset.digest(os.fsencode(primary)))
+    monkeypatch.setattr(subset, "PYTHON", subset.digest(executable.read_bytes()))
+    assert subset.reviewed_interpreter(str(primary), SourceAdmission()) == primary
+    with pytest.raises(ValueError, match="deployment"):
+        subset.reviewed_interpreter(str(other), SourceAdmission())

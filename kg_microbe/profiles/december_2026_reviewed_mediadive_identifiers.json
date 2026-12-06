@@ -1,0 +1,9 @@
+{
+  "profile": "kg-microbe-december-reviewed-mediadive-catalog/v1",
+  "registry_sha256": "91925ea2de16236bea1f48068cc593b3c2dfd907dc1f4618ee532815616573b0",
+  "release_sha256": "686f09628ae60a102af2e7199bf366663d1c90fd2672aa6470a65ad388423579",
+  "original_manifest_sha256": "914951889945e1900b2433d9e36f1fd5008f22aab4da9b78677b88baf8c80207",
+  "additional_manifests_sha256": [
+    "2708ada2aef169b265bf737737ec0abafa8acdb1975a7e3af7b28d6f4a47e4c7"
+  ]
+}

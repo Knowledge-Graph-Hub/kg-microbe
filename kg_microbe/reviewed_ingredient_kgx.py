@@ -5,6 +5,7 @@ import csv
 import io
 import json
 import os
+import re
 import tempfile
 import zipfile
 from collections import Counter
@@ -17,15 +18,13 @@ from kg_microbe.transform_utils.constants import KNOWLEDGE_ASSERTION, MANUAL_AGE
 from kg_microbe.transform_utils.mim_registry.graph import RegistryGraph
 from kg_microbe.transform_utils.mim_registry.registry import load_registry_release, require
 from kg_microbe.utils.graph_schema import CANONICAL_EDGE_HEADER, canonical_header, canonical_tsv_rows
+from kg_microbe.utils.ingredient_bundle_contract import read_json
 from kg_microbe.utils.stable_ingredient_kgx import ASSERTION_JSON, STABLE_PREFIX, stable_graph_id
+from kg_microbe.utils.stable_source_candidate import _git, _head, _path
 from kg_microbe.utils.tsv_io import tsv_dict_writer
 
 REGISTRY_PIN = "91925ea2de16236bea1f48068cc593b3c2dfd907dc1f4618ee532815616573b0"
-PROVIDER_PIN = "914951889945e1900b2433d9e36f1fd5008f22aab4da9b78677b88baf8c80207"
-PROVIDER_PINS = {
-    PROVIDER_PIN,
-    "2708ada2aef169b265bf737737ec0abafa8acdb1975a7e3af7b28d6f4a47e4c7",  # Signed MediaDive source position 5368
-}
+PROVIDER_CATALOG = "kg_microbe/profiles/december_2026_reviewed_mediadive_identifiers.json"
 REGISTRY_MEMBERS = {
     "registered-ingredients.tsv",
     "external-mappings.tsv",
@@ -94,7 +93,35 @@ def graph_tables(native, owners, external, provider, *, reviewed_sources=()):
     return tables, ids, edges.keys()
 
 
-def provider_products(directories, owner_statuses, registry_release, audit):
+def provider_catalog(registry_release, audit):
+    """Bind the catalog in this checkout's Git revision to the selected official registry and release."""
+    root = Path(__file__).resolve().parents[1]
+    revision = audit.capture_resolution(_head, root)
+    raw = audit.capture(_path(root, PROVIDER_CATALOG), retain=True)
+    require(raw == _git(root, "show", revision + ":" + PROVIDER_CATALOG), "Changed versioned provider catalog")
+    catalog = read_json(raw)
+    require(
+        isinstance(catalog, dict)
+        and set(catalog)
+        == {"profile", "registry_sha256", "release_sha256", "original_manifest_sha256", "additional_manifests_sha256"}
+        and catalog["profile"] == "kg-microbe-december-reviewed-mediadive-catalog/v1"
+        and catalog["registry_sha256"] == REGISTRY_PIN
+        and catalog["release_sha256"] == registry_release,
+        "Different provider catalog scope or release",
+    )
+    additional = catalog["additional_manifests_sha256"]
+    require(isinstance(additional, list), "Invalid provider catalog manifest list")
+    original = catalog["original_manifest_sha256"]
+    pins = [original, *additional]
+    require(
+        all(isinstance(pin, str) and re.fullmatch(r"[0-9a-f]{64}", pin) for pin in pins)
+        and len(pins) == len(set(pins)),
+        "Invalid or duplicated provider catalog manifest",
+    )
+    return original, set(pins)
+
+
+def provider_products(directories, owner_statuses, registry_release, audit, approved):
     """Authenticate enrolled profiles and require one registry and disjoint decisions and observations."""
     packages, sources, edges, positions = {}, set(), set(), set()
     require(directories, "Select at least one reviewed provider identifier profile")
@@ -102,7 +129,7 @@ def provider_products(directories, owner_statuses, registry_release, audit):
         directory = safe_root(path)
         raw = audit.capture(directory / "manifest.json", retain=True)
         pin = digest(raw)
-        require(pin in PROVIDER_PINS and pin not in packages, "Unenrolled or repeated provider identifier profile")
+        require(pin in approved and pin not in packages, "Unenrolled or repeated provider identifier profile")
         verify_provider(directory, pin)
         manifest = json.loads(raw)
         require(manifest["release_sha256"] == registry_release, "Provider and registry use different reviewed releases")
@@ -156,8 +183,9 @@ def expected_inputs(selection, registry_zip, provider_directory):
     )
     require(manifest["release_manifest_sha256"] == receipt["release_sha256"], "Registry release differs")
     directories = (provider_directory,) if isinstance(provider_directory, (str, Path)) else provider_directory
+    original, approved = provider_catalog(receipt["release_sha256"], audit)
     packages, sources, provider, occurrences = provider_products(
-        directories, {k: v[0] for k, v in owners.items()}, receipt["release_sha256"], audit
+        directories, {k: v[0] for k, v in owners.items()}, receipt["release_sha256"], audit, approved
     )
     native = RegistryGraph(reviewed, records, receipt["native_micro_declarations"])
     tables, ids, edges = graph_tables(native, owners.keys(), external, provider, reviewed_sources=sources)
@@ -174,8 +202,8 @@ def expected_inputs(selection, registry_zip, provider_directory):
         "registry_sha256": REGISTRY_PIN,
         "release_sha256": receipt["release_sha256"],
     }
-    if packages.keys() == {PROVIDER_PIN}:
-        metadata["provider_manifest_sha256"] = PROVIDER_PIN
+    if packages.keys() == {original}:
+        metadata["provider_manifest_sha256"] = original
     else:
         metadata["profile"] = "kg-microbe-reviewed-identifier-kgx/v2"
         metadata["provider_manifests_sha256"] = sorted(packages)

@@ -9,6 +9,8 @@ import pytest
 
 from kg_microbe import reviewed_ingredient_kgx as kgx
 from kg_microbe.merge_utils.source_admission import SourceAdmission
+from kg_microbe.utils.source_finalization import SourceFinalizationRequired
+from tests.test_pr_gates import git
 from tests.test_reviewed_ingredient_identifiers import release
 
 
@@ -103,7 +105,7 @@ def test_multiple_profiles_package_decisions_and_archive(tmp_path, monkeypatch):
     """Supported and withheld provider decisions from two independently sealed scopes survive archive readback."""
     first, pin1 = release(tmp_path)
     second, pin2 = second_profile(tmp_path)
-    monkeypatch.setattr(kgx, "PROVIDER_PINS", {pin1, pin2})
+    monkeypatch.setattr(kgx, "provider_catalog", lambda *_: (pin1, {pin1, pin2}))
     owner = "MIM.ingredient:0002858"
     native, _, external, _ = projection()
     external_owner = next(iter(external))[0]
@@ -172,7 +174,6 @@ def test_multiple_profiles_package_decisions_and_archive(tmp_path, monkeypatch):
     archive = tmp_path / "combined.zip"
     kgx.archive_graph(archive, *result)
     kgx.archive_graph(archive, *kgx.expected_inputs(None, zip_path, [first, second]), verify=True)
-    monkeypatch.setattr(kgx, "PROVIDER_PIN", pin1)
     original_members = kgx.expected_inputs(None, zip_path, first)[0]
     assert set(original_members) == {"nodes.tsv", "edges.tsv", "prefix-map.json", "manifest.json"}
     assert json.loads(original_members["manifest.json"])["provider_manifest_sha256"] == pin1
@@ -185,20 +186,63 @@ def test_multiple_profiles_package_decisions_and_archive(tmp_path, monkeypatch):
         (("20", "21"), 0, "observation occurs in several reviews"),
     ],
 )
-def test_refuse_related_scopes_and_wrong_registry(tmp_path, monkeypatch, subjects, offset, match):
+def test_refuse_related_scopes_and_wrong_registry(tmp_path, subjects, offset, match):
     """Disagreeing dispositions, reused physical rows, changed releases and unknown manifests fail closed."""
     first, pin1 = release(tmp_path)
     second, pin2 = second_profile(tmp_path, subjects=subjects, offset=offset)
-    monkeypatch.setattr(kgx, "PROVIDER_PINS", {pin1, pin2})
+    approved = {pin1, pin2}
     statuses = {"MIM.ingredient:0002858": "UNMAPPED"}
     with pytest.raises(ValueError, match=match):
-        kgx.provider_products([first, second], statuses, "0" * 64, SourceAdmission())
+        kgx.provider_products([first, second], statuses, "0" * 64, SourceAdmission(), approved)
     with pytest.raises(ValueError, match="repeated provider"):
-        kgx.provider_products([first, first], statuses, "0" * 64, SourceAdmission())
+        kgx.provider_products([first, first], statuses, "0" * 64, SourceAdmission(), approved)
     with pytest.raises(ValueError, match="owner states"):
-        kgx.provider_products([first], {}, "0" * 64, SourceAdmission())
+        kgx.provider_products([first], {}, "0" * 64, SourceAdmission(), approved)
     with pytest.raises(ValueError, match="different reviewed releases"):
-        kgx.provider_products([first], statuses, "9" * 64, SourceAdmission())
-    monkeypatch.setattr(kgx, "PROVIDER_PINS", {pin1})
+        kgx.provider_products([first], statuses, "9" * 64, SourceAdmission(), approved)
     with pytest.raises(ValueError, match="Unenrolled"):
-        kgx.provider_products([second], statuses, "0" * 64, SourceAdmission())
+        kgx.provider_products([second], statuses, "0" * 64, SourceAdmission(), {pin1})
+
+
+def test_catalog_binds_committed_data_and_authority(tmp_path, monkeypatch):
+    """Extend an enrolled set in Git and reject drift, duplicated hashes and an incorrect December release."""
+    source = Path(kgx.__file__).resolve().parents[1] / kgx.PROVIDER_CATALOG
+    published = json.loads(source.read_bytes())
+    catalog = tmp_path / kgx.PROVIDER_CATALOG
+    catalog.parent.mkdir(parents=True)
+    catalog.write_bytes(source.read_bytes())
+    git(tmp_path, "init", "-q")
+    git(tmp_path, "config", "user.name", "Local test")
+    git(tmp_path, "config", "user.email", "test@example.invalid")
+    git(tmp_path, "config", "commit.gpgsign", "false")
+    git(tmp_path, "config", "core.hooksPath", str(tmp_path / "no-hooks"))
+
+    def commit():
+        git(tmp_path, "add", kgx.PROVIDER_CATALOG)
+        git(tmp_path, "commit", "-qm", "Review test catalog")
+
+    commit()
+    monkeypatch.setattr(kgx, "__file__", str(tmp_path / "kg_microbe/test_module.py"))
+    release_pin = published["release_sha256"]
+    original = published["original_manifest_sha256"]
+    extra = published["additional_manifests_sha256"]
+    # These two released inputs must continue to build their original archive formats after later additions.
+    assert original == "914951889945e1900b2433d9e36f1fd5008f22aab4da9b78677b88baf8c80207"
+    assert "2708ada2aef169b265bf737737ec0abafa8acdb1975a7e3af7b28d6f4a47e4c7" in extra
+    audit = SourceAdmission()
+    assert kgx.provider_catalog(release_pin, audit) == (original, {original, *extra})
+    published["additional_manifests_sha256"] = [*extra, "7" * 64]
+    catalog.write_text(json.dumps(published))
+    with pytest.raises(ValueError, match="Changed versioned provider catalog"):
+        kgx.provider_catalog(release_pin, SourceAdmission())
+    commit()
+    with pytest.raises(SourceFinalizationRequired, match="resolution changed"):
+        audit.verify()
+    assert kgx.provider_catalog(release_pin, SourceAdmission()) == (original, {original, *extra, "7" * 64})
+    with pytest.raises(ValueError, match="scope or release"):
+        kgx.provider_catalog("0" * 64, SourceAdmission())
+    published["additional_manifests_sha256"] = [original]
+    catalog.write_text(json.dumps(published))
+    commit()
+    with pytest.raises(ValueError, match="duplicated provider catalog"):
+        kgx.provider_catalog(release_pin, SourceAdmission())

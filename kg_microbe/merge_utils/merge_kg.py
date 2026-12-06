@@ -260,6 +260,7 @@ def load_and_merge(
             expected_graph_members=identities,
             native_declarations=getattr(admission, "gold_native_declarations", None),
             source_qualifications=qualifications,
+            **({"registry_receipt": registry.receipt} if registry else {}),
         )
         if admission is not None:
             admission.verify()
@@ -472,6 +473,7 @@ def _cleanup_merged_outputs(
     expected_graph_members: Optional[Dict] = None,
     native_declarations=None,
     source_qualifications=(),
+    registry_receipt=None,
 ) -> set:
     r"""
     Validate canonical KGX serialization and package the result without rewriting it.
@@ -608,6 +610,8 @@ def _cleanup_merged_outputs(
             )
             if qualifications:
                 provenance["source_qualifications"] = qualifications
+            if registry_receipt is not None:
+                provenance["mim_registry"] = registry_receipt
             expected_members.update(qualification_identities)
             pending_packages.append(
                 (

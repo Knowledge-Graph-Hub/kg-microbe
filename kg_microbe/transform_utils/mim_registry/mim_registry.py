@@ -2,6 +2,7 @@
 
 import csv
 import io
+import json
 import os
 import tarfile
 import tempfile
@@ -43,6 +44,13 @@ class RegistryBuild:
     def verify_archive(self, directory):
         """Read the actual compressed KGX members before the ordinary merge publishes anything."""
         with tarfile.open(Path(directory) / (ARCHIVE + ".tar.gz")) as source, ExitStack() as stack:
+            with source.extractfile("manifest.json") as native:
+                provenance = json.load(native)["provenance"]
+            require(
+                provenance.get(SOURCE) == self.receipt
+                and provenance["source_finalization"] == {"required": True, "diagnostic_opt_out": False},
+                "Reviewed registry archive lacks native admission provenance",
+            )
             rows = []
             for name, is_node in ((ARCHIVE + "_nodes.tsv", True), (ARCHIVE + "_edges.tsv", False)):
                 members = [m for m in source.getmembers() if m.name == name]

@@ -1,0 +1,28 @@
+# Reviewed MIM registry candidate
+
+The explicit `mim_registry` transform consumes the December permanent registry and the reviewed external SSSOM release from the same immutable MediaIngredientMech source archive. It creates a private source for evaluating the permanent IDs and mapping decisions in KG-Microbe.
+
+Each active MIM record has one `MIM.ingredient:` node with its native preferred term. An information node for every SSSOM decision retains the complete original mapping row, predicate, scientific disposition, evidence and source position. Each information node refers to its permanent ingredient owner. Supported exact or broader mappings can also have an active edge in the original direction when the target prefix is one of `BTO`, `CHEBI`, `ENVO`, `FOODON`, `MICRO`, `NCIT`, `UBERON`, `cas` or `mesh`. Supported local identifiers and withheld rows occur only inside decision evidence. The graph grants no identity to a provider ingredient or recipe occurrence.
+
+December has 2,956 registered owners, 1,723 supported mappings and 1,291 withheld mappings. Of the supported rows, 262 target KG-local identifiers and 1,461 target the listed external namespaces. The registered prefix expands using the original MIM permanent identifier resolver. The source-finalization receipt and merge archive record the generation, scope and source hashes.
+
+## Run the private source
+
+Use a new workspace outside the checkout with sibling `raw`, `transformed` and `merged` directories. Place the normal native ontology authorities used by source finalization in `raw` and the normal configured Biolink model in the checkout. Choose the intact ordinary December release pin, original commit archive and four-file reviewed release directory. Write `raw/mim_registry/selection.json` in the workspace.
+
+```json
+{
+  "release_pin": "/absolute/path/to/mappings/mim_reviewed_release.json",
+  "release_pin_sha256": "70d6558cb9a0f8f014e3205cf9afd2fedcbb90ef2587550d8ccad1b594666705",
+  "archive": "/absolute/path/to/mim-source-865c13d8.tar.gz",
+  "release": "/absolute/path/to/reviewed-release"
+}
+```
+
+```bash
+cp config/merge.mim-registry.yaml "$RUN/merge.yaml"
+poetry run kg transform -s mim_registry -i "$RUN/raw" -o "$RUN/transformed"
+poetry run kg merge -y "$RUN/merge.yaml"
+```
+
+The output is `$RUN/merged/mim-reviewed-registry.tar.gz`. The merge requires original selected bytes, a fresh finalized source, the isolated merge configuration and an exact readback of graph identities and original SSSOM payloads. Production adoption and source-to-ingredient associations have separate selection and review requirements.

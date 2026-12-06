@@ -1,0 +1,9 @@
+{
+  "profile": "kg-microbe-reviewed-culturemech-identifier-graph/v1",
+  "registry_sha256": "91925ea2de16236bea1f48068cc593b3c2dfd907dc1f4618ee532815616573b0",
+  "release_sha256": "686f09628ae60a102af2e7199bf366663d1c90fd2672aa6470a65ad388423579",
+  "base_graph_archives_sha256": [
+    "ad223341291ff7140695d22e8953fcb9c7880e79ed0b0a20cbdcc9daf79aaf36"
+  ],
+  "culturemech_results": []
+}

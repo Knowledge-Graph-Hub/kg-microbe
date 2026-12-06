@@ -51,6 +51,19 @@ def _table(fields, rows):
     return stream.getvalue().encode()
 
 
+def reviewed_identity_edge(source, owner):
+    """Use KGM's native provenance for a manually reviewed MIM source-to-owner identity assertion."""
+    return {
+        "subject": source,
+        "predicate": "skos:exactMatch",
+        "object": owner,
+        "relation": "skos:exactMatch",
+        "primary_knowledge_source": MIM_KNOWLEDGE_SOURCE,
+        "knowledge_level": KNOWLEDGE_ASSERTION,
+        "agent_type": MANUAL_AGENT,
+    }
+
+
 def graph_tables(native, owners, external, provider, *, reviewed_sources=()):
     """Emit only declared ingredient/provider/external endpoint IDs and their independently supported mappings."""
     active = {t for t in native.edges if t[0].startswith("MIM.ingredient:")}
@@ -65,15 +78,7 @@ def graph_tables(native, owners, external, provider, *, reviewed_sources=()):
             source.startswith("mediadive.ingredient:") and predicate == "skos:exactMatch" and owner in owners,
             "Provider mapping has an unregistered owner or a different scope",
         )
-        edges[(source, predicate, owner)] = {
-            "subject": source,
-            "predicate": predicate,
-            "object": owner,
-            "relation": predicate,
-            "primary_knowledge_source": MIM_KNOWLEDGE_SOURCE,
-            "knowledge_level": KNOWLEDGE_ASSERTION,
-            "agent_type": MANUAL_AGENT,
-        }
+        edges[(source, predicate, owner)] = reviewed_identity_edge(source, owner)
     ids = owners | set(reviewed_sources) | {s for s, _, _ in edges} | {o for _, _, o in edges}
     nodes = []
     for identifier in sorted(ids):
@@ -93,13 +98,18 @@ def graph_tables(native, owners, external, provider, *, reviewed_sources=()):
     return tables, ids, edges.keys()
 
 
-def provider_catalog(registry_release, audit):
-    """Bind the catalog in this checkout's Git revision to the selected official registry and release."""
+def committed_catalog(path, audit):
+    """Read a catalog from the exact ongoing Git revision and bind its bytes through publication."""
     root = Path(__file__).resolve().parents[1]
     revision = audit.capture_resolution(_head, root)
-    raw = audit.capture(_path(root, PROVIDER_CATALOG), retain=True)
-    require(raw == _git(root, "show", revision + ":" + PROVIDER_CATALOG), "Changed versioned provider catalog")
-    catalog = read_json(raw)
+    raw = audit.capture(_path(root, path), retain=True)
+    require(raw == _git(root, "show", revision + ":" + path), "Changed versioned provider catalog")
+    return read_json(raw)
+
+
+def provider_catalog(registry_release, audit):
+    """Bind the MediaDive catalog in this checkout to the selected official registry and release."""
+    catalog = committed_catalog(PROVIDER_CATALOG, audit)
     require(
         isinstance(catalog, dict)
         and set(catalog)

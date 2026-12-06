@@ -19,6 +19,7 @@ from pathlib import Path
 
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, read_json
 from kg_microbe.utils.stable_source_candidate import StableSourceCandidate, _git, _head, _require, _Snapshots
+from scripts.mim_reviewed_release import PRODUCT_FILES
 
 
 def _write(path, value):
@@ -120,14 +121,26 @@ def _persisted(output, pin, snapshots):
     snapshots.verify()
 
 
-def check_bundle(candidate, *, integration_path, integration_sha256, output):
+def _external_release(source_output, release_sha256, snapshots):
+    """Bind all native external decisions to the independently selected standalone release."""
+    manifest = read_json(snapshots.add(source_output / "external-manifest.json", release_sha256))
+    files = manifest.get("files") if isinstance(manifest, dict) else None
+    _require(isinstance(files, dict) and set(files) == PRODUCT_FILES, "unexpected external release members")
+    for name, digest in files.items():
+        _require(isinstance(digest, str) and re.fullmatch("[a-f0-9]{64}", digest), "invalid external member digest")
+        snapshots.add(source_output / ("external-" + name), digest)
+
+
+def check_bundle(candidate, *, integration_path, integration_sha256, output, external_manifest_sha256=None):
     """Require final admission, persistence, explicit re-admission and projection parity."""
+    snapshots = _Snapshots()
+    if external_manifest_sha256 is not None:
+        _external_release(candidate.source_output, external_manifest_sha256, snapshots)
     admitted = candidate.verify_final_combined(integration_path, selection_sha256=integration_sha256)
     output = _output(candidate, integration_path, integration_sha256, output)
     # Export performs the native input overlap/currentness checks before creating
     # this new directory. No scientific source or product is rewritten.
     pin = candidate.export_candidate(output / "candidate")
-    snapshots = _Snapshots()
     _persisted(output / "candidate", pin, snapshots)
     loaded = StableSourceCandidate.reload(output / "candidate", manifest_sha256=pin)
     repeated = loaded.verify_final_combined(integration_path, selection_sha256=integration_sha256)
@@ -149,6 +162,8 @@ def check_bundle(candidate, *, integration_path, integration_sha256, output):
         "graph_projection": graph,
         "semantic_audit": loaded.audit(),
     }
+    if external_manifest_sha256 is not None:
+        result["external_release_manifest_sha256"] = external_manifest_sha256
     snapshots.verify()
     _write(output / "canary-result.json", result)
     snapshots.add(output / "canary-result.json", hashlib.sha256(canonical_json(result) + b"\n").hexdigest())
@@ -164,6 +179,9 @@ def main():
     parser.add_argument("--integration-selection", type=Path, required=True)
     parser.add_argument("--integration-sha256", required=True)
     parser.add_argument("--consumer-head", required=True)
+    parser.add_argument(
+        "--external-manifest-sha256", help="SHA-256 of the independently selected standalone MIM release manifest"
+    )
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     root = checked_code(args.consumer_head)
@@ -173,6 +191,7 @@ def main():
         integration_path=args.integration_selection,
         integration_sha256=args.integration_sha256,
         output=args.output,
+        external_manifest_sha256=args.external_manifest_sha256,
     )
     checked_code(args.consumer_head)
     _write(args.output / "consumer-code.json", {"root": str(root), "head": args.consumer_head})

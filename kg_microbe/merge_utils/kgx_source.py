@@ -18,7 +18,7 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from threading import RLock
 
-from kg_microbe.merge_utils.local_context import local_prefix_context
+from kg_microbe.merge_utils.local_context import local_prefix_context, permanent_mim_scope
 from kg_microbe.merge_utils.progress import merge_phase
 from kg_microbe.merge_utils.stats_provenance import STATS_OPERATION
 from kg_microbe.transform_utils.constants import (
@@ -667,7 +667,10 @@ def parse_source(
     checkpoint=False,
 ):
     """Delegate to KGX under a worker-local, exception-safe TSV/CSV source override."""
-    with _SOURCE_MAP_LOCK, local_prefix_context():
+    stable_mim = permanent_mim_scope([key])
+    if stable_mim and (prefix_map or source.get("prefix_map")):
+        raise ValueError("Permanent MIM source parser requires its pinned namespace context")
+    with _SOURCE_MAP_LOCK, local_prefix_context(stable_mim=stable_mim):
         original = {format_name: transformer_module.SOURCE_MAP[format_name] for format_name in ("tsv", "csv", "graph")}
         original_sink = transformer_module.GraphSink
         original_tsv_sinks = {format_name: transformer_module.SINK_MAP[format_name] for format_name in ("tsv", "csv")}

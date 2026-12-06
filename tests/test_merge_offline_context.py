@@ -14,6 +14,58 @@ from kg_microbe.merge_utils.kgx_source import parse_source
 FIXTURES = Path(__file__).parent / "resources/relation_aware_merge"
 
 
+def _real_mim_uris():
+    """Read the actual KGX converter and active cache inside its running parent or parser."""
+    from kgx.utils.kgx_utils import contract, expand
+
+    identifier = "MIM.ingredient:0002870"
+    permanent = "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0002870"
+    return expand(identifier), contract(permanent), expand("MIM:0002870")
+
+
+def _probe_mim_worker(key):
+    """Exercise the production worker context with KGX's URI converter at the parser boundary."""
+    from kg_microbe.merge_utils import kgx_source
+
+    previous = kgx_source._kgx_parse_source
+    try:
+        kgx_source._kgx_parse_source = lambda *args, **kwargs: _real_mim_uris()
+        return kgx_source.parse_source(key, {}, None)
+    finally:
+        kgx_source._kgx_parse_source = previous
+
+
+@pytest.mark.parametrize("name", ["mim_registry", "stable_mim_candidate"])
+def test_permanent_mim_parent_and_spawned_worker_expand_native_uri(name, monkeypatch):
+    """Assert actual numeric-ingredient and distinct biomedical resolution in the parent and a new worker."""
+    from kg_microbe.merge_utils.local_context import local_prefix_context, permanent_mim_scope
+
+    monkeypatch.setattr(requests.sessions.Session, "request", _reject_http)
+    with local_prefix_context():
+        ordinary = _real_mim_uris()
+    assert (
+        ordinary[0] == "https://github.com/CultureBotAI/MediaIngredientMech/blob/main/data/ingredients/mapped/0002870"
+    )
+    assert ordinary[2] == "http://identifiers.org/mim/0002870"
+    with local_prefix_context(stable_mim=permanent_mim_scope([name])):
+        current = _real_mim_uris()
+    assert current == (
+        "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0002870",
+        "MIM.ingredient:0002870",
+        ordinary[2],
+    )
+    with ProcessPoolExecutor(
+        max_workers=1, mp_context=multiprocessing.get_context("spawn"), initializer=_worker_http_guard
+    ) as pool:
+        assert pool.submit(_probe_mim_worker, name).result(timeout=60) == current
+    with local_prefix_context():
+        assert _real_mim_uris() == ordinary
+    with pytest.raises(ValueError, match="isolated KGX namespace"):
+        permanent_mim_scope([name, "mim_ingredients"])
+    with pytest.raises(ValueError, match="pinned namespace context"):
+        parse_source(name, {"prefix_map": {"MIM": "wrong"}}, None)
+
+
 @pytest.fixture(autouse=True)
 def pinned_namespace_fixture(monkeypatch):
     """Keep tests immutable while exercising the real model's bundled default-map precedence."""

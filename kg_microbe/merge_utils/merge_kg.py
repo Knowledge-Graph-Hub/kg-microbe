@@ -55,7 +55,7 @@ def merge(*args, **kwargs):
         merge_assertion_graphs,
         parse_source,
     )
-    from kg_microbe.merge_utils.local_context import local_prefix_context
+    from kg_microbe.merge_utils.local_context import local_prefix_context, permanent_mim_scope
 
     original_transformer = cli_utils.Transformer
     original_parser = cli_utils.parse_source
@@ -72,7 +72,11 @@ def merge(*args, **kwargs):
     transformer_module.SINK_MAP.update({name: RelationAwareTsvSink for name in original_tsv_sinks})
     try:
         selected_sources = args[1] if len(args) > 1 else kwargs.get("source")
-        with local_prefix_context(), direct_export_scope(parse_load_config(config_path), selected_sources):
+        stable_mim = permanent_mim_scope(selected_sources or config["merged_graph"].get("source", {}))
+        with (
+            local_prefix_context(stable_mim=stable_mim),
+            direct_export_scope(parse_load_config(config_path), selected_sources),
+        ):
             return cli_utils.merge(*args, **kwargs)
     finally:
         cli_utils.Transformer = original_transformer

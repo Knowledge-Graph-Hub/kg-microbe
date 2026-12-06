@@ -89,6 +89,42 @@ def test_distinct_new_output_allowed(selection, tmp_path):
     assert not output.exists()
 
 
+@pytest.mark.parametrize("bad", [None, "manifest", "bad-member", "missing-member", "extra-member", "null-digest"])
+def test_native_external_partition_matches_selected_release(tmp_path, bad):
+    """Every embedded member and its manifest must match the independently pinned release."""
+    source = tmp_path / "source"
+    source.mkdir()
+    files = {}
+    for name in command.PRODUCT_FILES:
+        path = source / ("external-" + name)
+        path.write_text("reviewed " + name)
+        files[name] = digest(path)
+    if bad == "missing-member":
+        files.pop("mapping-dispositions.tsv")
+    if bad == "extra-member":
+        files["unused.tsv"] = "b" * 64
+    if bad == "null-digest":
+        files["mapping-dispositions.tsv"] = None
+    manifest = source / "external-manifest.json"
+    manifest.write_bytes(canonical_json({"files": files}))
+    pin = digest(manifest)
+    if bad == "manifest":
+        pin = "a" * 64
+    member = source / "external-withheld_mappings.sssom.tsv"
+    if bad == "bad-member":
+        member.write_text("historical withheld rows")
+    snapshots = _Snapshots()
+    if bad:
+        with pytest.raises(ValueError):
+            command._external_release(source, pin, snapshots)
+    else:
+        command._external_release(source, pin, snapshots)
+        snapshots.verify()
+        member.write_text("changed after validation")
+        with pytest.raises(ValueError, match="input changed"):
+            snapshots.verify()
+
+
 @pytest.mark.parametrize("kind", ["bytes", "replacement", "extra"])
 def test_persisted_candidate_remains_guarded(tmp_path, kind):
     """A reload's completion does not excuse later changes to persisted products."""

@@ -160,12 +160,24 @@ def test_genuine_final_bundle_canary_core(combined_selection, tmp_path, local_so
     fixture = combined_selection
     candidate = candidate_for(fixture)
     output = tmp_path / "isolated-canary"
+    release_pin = sha(candidate.source_output / "external-manifest.json")
+    with pytest.raises(ValueError, match="input pin differs"):
+        check_bundle(
+            candidate,
+            integration_path=fixture["path"],
+            integration_sha256=sha(fixture["path"]),
+            output=output,
+            external_manifest_sha256="0" * 64,
+        )
+    assert not output.exists()
     result = check_bundle(
         candidate,
         integration_path=fixture["path"],
         integration_sha256=sha(fixture["path"]),
         output=output,
+        external_manifest_sha256=release_pin,
     )
+    assert result["external_release_manifest_sha256"] == release_pin
     assert result["status"] == "PRIVATE_NOT_KG_ACCEPTED"
     assert result["production_authorized"] is False and result["release_authorized"] is False
     assert result["medium_presence_authorized"] is False

@@ -117,6 +117,7 @@ poetry run python scripts/check_stable_mim_final_bundle.py \
   --selection-sha256 ACTUAL_NATIVE_SELECTION_SHA256 \
   --integration-selection /durable/run/final-integration-selection.json \
   --integration-sha256 ACTUAL_INTEGRATION_SELECTION_SHA256 \
+  --external-manifest-sha256 ACTUAL_STANDALONE_MIM_RELEASE_MANIFEST_SHA256 \
   --output /durable/run/new-final-bundle-canary
 ```
 
@@ -129,6 +130,13 @@ projection archive is not a finalized canonical graph archive. Subsequent model,
 producer rebuild, canonical merge and release gates still require their own
 approved stage. Preserve actual failed and successful command logs externally;
 a stored result alone does not certify an execution.
+
+Select the standalone manifest digest from the MIM release or its verified CI
+artifact. The external release check binds the embedded manifest and all three
+tables (supported, withheld and dispositions) by SHA-256. A mismatch stops the
+check before candidate output is created. A successful receipt records
+`external_release_manifest_sha256`. Older invocations that omit the pin exercise
+native admission alone and produce no standalone release attestation.
 
 ## Validation and remaining upstream prerequisite
 

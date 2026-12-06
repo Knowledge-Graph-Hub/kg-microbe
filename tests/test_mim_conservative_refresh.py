@@ -2,6 +2,7 @@
 
 import csv
 import gzip
+import hashlib
 import io
 import json
 from collections import Counter
@@ -500,6 +501,70 @@ def test_existing_prefix_expansions_are_preserved_and_differences_reported(input
     untouched = next(row for row in _read(result.candidate_path) if row["subject_id"] == "kgm.name:untouched")
     assert untouched["object_id"] == "CHEBI:4"
     assert untouched["mapping_date"] == "2026-01-01"
+
+
+@pytest.mark.parametrize(
+    "defect", [None, "partition", "recipe", "subject", "surviving_object", "undeclared", "legacy_release"]
+)
+def test_permanent_mim_iri_and_historical_quarantine(inputs, defect):
+    """A permanent pair and each historical quarantine retain their own identifier expansions."""
+    directory = inputs["release_directory"]
+    supported = dict(zip(release_fixtures.FIELDS, release_fixtures.SUPPORTED, strict=True), subject_id="MIM:0000001")
+    withheld = dict(zip(release_fixtures.FIELDS, release_fixtures.WITHHELD, strict=True), subject_id="MIM:0000002")
+    profile = Path(__file__).parents[1] / "kg_microbe/profiles/stable_source_kgx_v1.yaml"
+    iri = yaml.safe_load(profile.read_bytes())["original_mim_prefix"]
+    headers = {group: {"curie_map": dict(release_fixtures.PREFIXES, MIM=iri)} for group in ("supported", "withhold")}
+    if defect == "partition":
+        headers["withhold"]["curie_map"]["MIM"] = "https://example.org/legacy/"
+    if defect in {"recipe", "legacy_release"}:
+        for header in headers.values():
+            header["curie_map"]["MIM"] = _metadata()["curie_map"]["MIM"]
+    if defect == "recipe":
+        baseline = inputs["baseline"]
+        inputs["provenance_inputs"] = {baseline: hashlib.sha256(baseline.read_bytes()).hexdigest()}
+        inputs["upstream_provenance"] = {"pin": {"export_recipe": {"id": refresh.STABLE_RECIPE}}}
+    if defect == "legacy_release":
+        original = inputs["baseline"]
+        metadata = _metadata()
+        metadata["curie_map"]["MIM"] = iri
+        _table(original, FIELDS, list(refresh._rows(original)), metadata)
+    if defect == "subject":
+        withheld["subject_id"] = "MIM:Old"
+    inputs["expected_manifest_sha256"] = release_fixtures._replace_reviewed_rows(
+        directory, [supported], [withheld], metadata=headers
+    )
+    if defect in {"surviving_object", "undeclared"}:
+        rows = list(refresh._rows(inputs["baseline"]))
+        metadata = _metadata()
+        if defect == "surviving_object":
+            rows.append(_row("CHEBI:4", "MIM:0000001", "Historic file", predicate="skos:closeMatch"))
+        else:
+            del metadata["curie_map"]["MIM"]
+        _table(inputs["baseline"], FIELDS, rows, metadata)
+    if defect:
+        errors = {
+            "partition": "same published ingredient IRI",
+            "recipe": "same published ingredient IRI",
+            "subject": "non-permanent subject",
+            "surviving_object": "requires explicit namespace migration",
+            "undeclared": "lack their original prefix declaration",
+            "legacy_release": "Cannot add legacy MIM identifiers",
+        }
+        with pytest.raises(ValueError, match=errors[defect]):
+            refresh.build_conservative_candidate(**inputs)
+        assert not inputs["output_directory"].exists()
+        return
+    first = refresh.build_conservative_candidate(**inputs)
+    assert refresh._header(first.candidate_path)[0]["curie_map"]["MIM"] + "0000001" == iri + "0000001"
+    legacy = _metadata()["curie_map"]["MIM"]
+    assert refresh._header(first.quarantine_path)[0]["curie_map"]["MIM"] == legacy
+    assert any(row["subject_id"] == "MIM:Water" for row in _read(first.quarantine_path))
+    assert any(row["subject_id"] == "MIM:0000001" for row in _read(first.candidate_path))
+    inputs.update(baseline=first.candidate_path, output_directory=directory / "second")
+    second = refresh.build_conservative_candidate(**inputs)
+    assert first.candidate_path.read_bytes() == second.candidate_path.read_bytes()
+    assert refresh._header(second.quarantine_path)[0]["curie_map"]["MIM"] == iri
+    assert any(row["subject_id"] == "MIM:0000001" for row in _read(second.quarantine_path))
 
 
 def test_multiple_supported_targets_survive_and_runtime_resolves_an_approved_target(inputs, monkeypatch):

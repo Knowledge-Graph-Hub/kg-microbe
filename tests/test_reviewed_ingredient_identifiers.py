@@ -55,6 +55,7 @@ def release(tmp_path, edit=None):
 def test_identifier_transport(tmp_path):
     """Read a genuine restricted schema and reject unsealed or extra files."""
     root, pin = release(tmp_path)
+    assert (root / "nodes.tsv").read_text().splitlines()[0] == "id\tkind\trecord_mapping_status"
     assert ids.verify(root, pin)["original_occurrences"] == 2
     with pytest.raises(ValueError):
         ids.verify(root, "e" * 64)

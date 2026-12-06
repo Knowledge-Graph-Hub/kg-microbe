@@ -27,7 +27,7 @@ from kg_microbe.utils.stable_ingredient_kgx import stable_graph_id
 
 PROFILE = "kg-microbe-reviewed-ingredient-identifiers/v1"
 FIELDS = {
-    "nodes.tsv": ("id", "kind", "external_mapping_status"),
+    "nodes.tsv": ("id", "kind", "record_mapping_status"),
     "edges.tsv": ("subject", "predicate", "object"),
     "decisions.tsv": (
         "source",

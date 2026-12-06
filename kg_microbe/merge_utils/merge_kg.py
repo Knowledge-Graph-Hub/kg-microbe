@@ -71,7 +71,8 @@ def merge(*args, **kwargs):
     transformer_module.SINK_MAP.update({name: RelationAwareTsvSink for name in original_tsv_sinks})
     try:
         selected_sources = args[1] if len(args) > 1 else kwargs.get("source")
-        stable_mim = permanent_mim_scope(selected_sources or config["merged_graph"].get("source", {}))
+        keys = selected_sources or config["merged_graph"].get("source", {})
+        stable_mim = set(keys) == {"mim_registry", "mediadive_reviewed_mim"} or permanent_mim_scope(keys)
         with (
             local_prefix_context(stable_mim=stable_mim),
             direct_export_scope(parse_load_config(config_path), selected_sources),
@@ -235,6 +236,7 @@ def load_and_merge(
     selected_names = config["merged_graph"].get("source", {}) if not sources else sources
     if (
         "mim_registry" in selected_names
+        or "mediadive_reviewed_mim" in config["merged_graph"].get("source", {})
         or any(Path(value).parent.name == "mim_registry" for value in selected_paths)
         or registry
     ):
@@ -245,6 +247,8 @@ def load_and_merge(
     # a published pathname: a later required failure must preserve the old
     # artifact, not merely propagate after KGX has already overwritten it.
     with _staged_merge_configuration(yaml_file) as (staged_config, staged_output, final_output, stats_outputs):
+        if registry and hasattr(registry, "stage"):
+            registry.stage(staged_config)
         merged_graph = merge(str(staged_config), source=list(sources) if sources else None, processes=processes)
         # Pin ALL first-write pairs before any report runs, including reports
         # for an earlier destination. Packaging already hashes bytes as it

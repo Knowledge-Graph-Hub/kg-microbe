@@ -1,0 +1,26 @@
+# Place in the private registry workspace. Set the two ordinary MediaDive paths
+# to its original fully finalized source. Both producers must use the same checkout.
+configuration:
+  output_directory: merged-registry-mediadive
+merged_graph:
+  name: Private December MIM registry and ordinary MediaDive
+  source:
+    mim_registry:
+      name: mim_registry
+      input:
+        format: tsv
+        filename:
+          - transformed/mim_registry/nodes.tsv
+          - transformed/mim_registry/edges.tsv
+    mediadive_reviewed_mim:
+      name: mediadive_reviewed_mim
+      input:
+        format: tsv
+        filename:
+          - transformed/mediadive/nodes.tsv
+          - transformed/mediadive/edges.tsv
+  destination:
+    registry_mediadive:
+      format: tsv
+      compression: tar.gz
+      filename: mim-registry-mediadive

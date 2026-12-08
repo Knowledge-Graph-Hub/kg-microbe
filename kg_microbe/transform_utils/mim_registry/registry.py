@@ -189,6 +189,8 @@ def registry_records(archive, commit):
         categories = reviewed_inventory_categories(record, category_validator)
         if categories:
             owners[record["mim_id"]]["inventory_categories"] = categories
+        if record.get("ingredient_type") == "CHEMICAL_CLASS":
+            owners[record["mim_id"]]["ingredient_type"] = "CHEMICAL_CLASS"
     return owners, {name: digests[name] for name in sorted(captured)}
 
 

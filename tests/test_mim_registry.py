@@ -8,7 +8,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from kg_microbe.transform_utils.mim_registry.graph import INVENTORY_FIELD, RegistryGraph, validate_fields
+from kg_microbe.transform_utils.mim_registry.graph import (
+    INVENTORY_FIELD,
+    MATERIAL_TYPE_FIELD,
+    RegistryGraph,
+    registry_owner_node,
+    validate_fields,
+)
 from kg_microbe.transform_utils.mim_registry.mim_registry import merge_build
 from kg_microbe.transform_utils.mim_registry.registry import (
     inventory_categories,
@@ -93,6 +99,27 @@ def test_native_inventory_category_requires_unique_controlled_terms(values):
     with pytest.raises(ValueError, match="inventory categories"):
         inventory_categories({"inventory_categories": values})
     assert inventory_categories({}) == inventory_categories({"inventory_categories": []}) == []
+
+
+def test_material_class_retains_the_original_native_granularity():
+    """An explicitly named class remains a class on its own permanent node."""
+    graph, _ = scoped_graph()
+    owner = "MIM:0000002"
+    class_node = registry_owner_node(
+        owner, {"label": "material family", "ingredient_type": "CHEMICAL_CLASS"}, graph.manifest
+    )
+    validate_fields(class_node, is_node=True)
+    assert class_node[MATERIAL_TYPE_FIELD] == "CHEMICAL_CLASS"
+    assert INVENTORY_FIELD not in class_node
+    with pytest.raises(ValueError, match="Invalid native material"):
+        validate_fields(dict(class_node, **{MATERIAL_TYPE_FIELD: "specific molecule"}), is_node=True)
+    native = dict(graph.nodes)
+    native[class_node["id"]] = dict(native[class_node["id"]], **{MATERIAL_TYPE_FIELD: "CHEMICAL_CLASS"})
+    with pytest.raises(ValueError, match="Changed registry"):
+        graph.verify(native.values(), graph.edges.values())
+    edge = next(iter(graph.edges.values()))
+    with pytest.raises(ValueError, match="Invalid reviewed registry"):
+        validate_fields(dict(edge, **{MATERIAL_TYPE_FIELD: "CHEMICAL_CLASS"}), is_node=False)
 
 
 @pytest.mark.parametrize("first_generation", [True, False])

@@ -20,8 +20,10 @@ NATIVE_VALIDATOR = "src/mediaingredientmech/stable_ids.py"
 NATIVE_CATEGORY_VALIDATOR = "src/mediaingredientmech/inventory_categories.py"
 NATIVE_SCHEMA = "src/mediaingredientmech/schema/mediaingredientmech.yaml"
 CLASS_SCHEMA_SHA256 = "746cdf68eb0c5b7aeac116f0877dbe2a4e35154886dce9e4f2d3f9e14471e87e"
+LOCAL_POLYMER_SCHEMA_SHA256 = "5d23a1fe91588652321f36317c8894b6699e002e122915e9d1e59d7f3c3e2cfb"
 FIRST_CATEGORY_VALIDATOR = "4ac48db9d01e44a75bafbd449b1ed8060f7159477a5a233ab69fac7ef08dea68"
 CATEGORY_VALIDATOR_SHA256 = "6c6cc31ed977f896e15861b2fcc60f66fd15cc7eb3ba4eae7ac78840cc5e8a16"
+LOCAL_POLYMER_VALIDATOR_SHA256 = "9d8b35f16058df01e29c890e17b1b7e10361827c24b3c703aa25ee123f262e0d"
 # Reviewed standalone native implementation. Its only non-stdlib import is PyYAML.
 NATIVE_VALIDATOR_SHA256 = "9261173f4a9f5d9ed52f034d5a27308e1a44978aa58a9b47aa5a2294c2ce1e1b"
 REGISTRY = "data/ids/mim_id_registry.tsv"
@@ -60,12 +62,14 @@ def inventory_categories(record):
 
 
 def native_category_validator(raw, directory):
-    """Validate both identified generations under the reviewed native event requirements."""
+    """Load the reviewed native implementation for the archive's category evidence."""
     if sha(raw) == FIRST_CATEGORY_VALIDATOR:
         # The first native intake validated event attribution separately through the schema.
         # Use its reviewed successor to apply those same requirements to retained archives.
         raw = files("kg_microbe").joinpath("profiles/mim_inventory_categories.txt").read_bytes()
-    require(sha(raw) == CATEGORY_VALIDATOR_SHA256, "Unreviewed MIM category validator")
+    require(
+        sha(raw) in (CATEGORY_VALIDATOR_SHA256, LOCAL_POLYMER_VALIDATOR_SHA256), "Unreviewed MIM category validator"
+    )
     checker = directory / "inventory_categories.py"
     checker.write_bytes(raw)
     return runpy.run_path(str(checker))["validate_inventory_categories"]
@@ -163,6 +167,11 @@ def registry_records(archive, commit):
         required <= set(captured) and digests[NATIVE_VALIDATOR] == NATIVE_VALIDATOR_SHA256,
         "Unreviewed MIM registry validator",
     )
+    local_polymer_schema = digests.get(NATIVE_SCHEMA) == LOCAL_POLYMER_SCHEMA_SHA256
+    require(
+        local_polymer_schema == (digests.get(NATIVE_CATEGORY_VALIDATOR) == LOCAL_POLYMER_VALIDATOR_SHA256),
+        "Source-defined polymer evidence requires its reviewed native schema and validator together",
+    )
     # Never execute input-selected code. The hash above fixes the exact reviewed, zero-sibling-import module.
     with tempfile.TemporaryDirectory(prefix="kgm-mim-registry-") as temporary:
         checker = Path(temporary) / "stable_ids.py"
@@ -177,6 +186,8 @@ def registry_records(archive, commit):
     native["validate_records"](registry, records)
     owners = {}
     authority = {name: digests[name] for name in sorted(captured.keys() - {NATIVE_SCHEMA})}
+    if local_polymer_schema:
+        authority[NATIVE_SCHEMA] = digests[NATIVE_SCHEMA]
     for path, record in records.items():
         label = record.get("preferred_term")
         require(
@@ -193,7 +204,10 @@ def registry_records(archive, commit):
         if categories:
             owners[record["mim_id"]]["inventory_categories"] = categories
         if record.get("ingredient_type") == "CHEMICAL_CLASS":
-            require(digests.get(NATIVE_SCHEMA) == CLASS_SCHEMA_SHA256, "Unreviewed native chemical class schema")
+            require(
+                local_polymer_schema or digests.get(NATIVE_SCHEMA) == CLASS_SCHEMA_SHA256,
+                "Unreviewed native chemical class schema",
+            )
             authority[NATIVE_SCHEMA] = digests[NATIVE_SCHEMA]
             owners[record["mim_id"]]["ingredient_type"] = "CHEMICAL_CLASS"
     return owners, authority

@@ -12,6 +12,7 @@ from kg_microbe.transform_utils.mim_registry.mim_registry import merge_build
 from kg_microbe.transform_utils.mim_registry.registry import (
     inventory_categories,
     micro_declarations,
+    native_category_validator,
     reviewed_inventory_categories,
     selected_inputs,
 )
@@ -93,9 +94,13 @@ def test_native_inventory_category_requires_unique_controlled_terms(values):
     assert inventory_categories({}) == inventory_categories({"inventory_categories": []}) == []
 
 
-def test_native_category_evidence_is_typed_and_binds_the_material():
+def test_native_category_evidence_is_typed_and_binds_the_material(tmp_path):
     """Missing evidence or a different ChEBI form cannot qualify a material as a reaction substrate."""
     category = "BIOCHEMICAL_REACTION_SUBSTRATE"
+    raw = (Path(__file__).parent / "resources/ingredient_bundle/native/mim-inventory-validator.txt").read_bytes()
+    with pytest.raises(ValueError, match="Unreviewed"):
+        native_category_validator(raw + b"\n", tmp_path)
+    validate = native_category_validator(raw, tmp_path)
     proof = {
         "category": category,
         "source": "Rhea",
@@ -105,18 +110,28 @@ def test_native_category_evidence_is_typed_and_binds_the_material():
         "identity_evidence_sha256": "a" * 64,
     }
     event = {"action": "RECORDED_REACTION_INPUT_CATEGORY", "inventory_category_evidence": proof}
-    record = {"inventory_categories": [category], "curation_history": [event]}
-    assert reviewed_inventory_categories(record) == [category]
-    for key, value in (("source_role", "unspecified"), ("identity_evidence_sha256", "?"), ("source_material_id", "")):
+    record = {"inventory_categories": [category], "curation_history": [event], "mapping_status": "MAPPED"}
+    assert reviewed_inventory_categories(record, validate) == [category]
+    assert reviewed_inventory_categories({}, None) == []
+    with pytest.raises(ValueError, match="Missing native"):
+        reviewed_inventory_categories(record, None)
+    for key, value in (
+        ("source_role", "unspecified"),
+        ("identity_evidence_sha256", "?"),
+        ("source_material_id", "unrelated:1"),
+        ("extra_field", "unsupported"),
+    ):
         altered = dict(event, inventory_category_evidence={**proof, key: value})
-        with pytest.raises(ValueError, match="category evidence"):
-            reviewed_inventory_categories(dict(record, curation_history=[altered]))
-    with pytest.raises(ValueError, match="lacks reviewed"):
-        reviewed_inventory_categories(dict(record, curation_history=[]))
-    with pytest.raises(ValueError, match="conflicts"):
+        with pytest.raises(ValueError):
+            reviewed_inventory_categories(dict(record, curation_history=[altered]), validate)
+    with pytest.raises(ValueError, match="requires"):
+        reviewed_inventory_categories(dict(record, curation_history=[]), validate)
+    with pytest.raises(ValueError, match="differs"):
         reviewed_inventory_categories(
-            dict(record, ontology_mapping={"ontology_id": "CHEBI:1", "mapping_quality": "EXACT_MATCH"})
+            dict(record, ontology_mapping={"ontology_id": "CHEBI:1", "mapping_quality": "EXACT_MATCH"}), validate
         )
+    with pytest.raises(ValueError, match="differs"):
+        reviewed_inventory_categories(dict(record, identifier="CHEBI:1"), validate)
 
 
 def test_reviewed_registry_keeps_unmapped_nodes_complete_decisions_and_external_direction():

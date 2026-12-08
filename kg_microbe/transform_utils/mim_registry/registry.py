@@ -22,6 +22,7 @@ REGISTRY = "data/ids/mim_id_registry.tsv"
 LIFECYCLE = "data/ids/mim_id_lifecycle.tsv"
 SOURCE = "mim_registry"
 PROFILE = "mimprofile:reviewed-registry/v1"
+INVENTORY_CATEGORIES = frozenset({"BIOCHEMICAL_REACTION_SUBSTRATE"})
 EXTERNAL = frozenset({"CHEBI", "cas", "mesh", "NCIT", "MICRO", "FOODON", "ENVO", "UBERON", "BTO"})
 # This initial candidate is qualified only for the independently audited December release.
 RELEASE_SHA256 = "686f09628ae60a102af2e7199bf366663d1c90fd2672aa6470a65ad388423579"
@@ -38,6 +39,54 @@ def require(value, message):
 def sha(raw):
     """Return the SHA-256 of exact input bytes."""
     return hashlib.sha256(raw).hexdigest()
+
+
+def inventory_categories(record):
+    """Read the optional native material categories from their controlled vocabulary."""
+    values = record.get("inventory_categories", [])
+    require(
+        isinstance(values, list)
+        and all(isinstance(value, str) and value in INVENTORY_CATEGORIES for value in values)
+        and len(set(values)) == len(values),
+        "Invalid native MIM inventory categories",
+    )
+    return sorted(values)
+
+
+def reviewed_inventory_categories(record):
+    """Require native source and identity evidence for every current material category."""
+    values = inventory_categories(record)
+    supported = set()
+    mapping = record.get("ontology_mapping") or {}
+    for event in record.get("curation_history") or []:
+        if not isinstance(event, dict) or event.get("action") != "RECORDED_REACTION_INPUT_CATEGORY":
+            continue
+        evidence = event.get("inventory_category_evidence")
+        require(isinstance(evidence, dict), "Missing native inventory category evidence")
+        category = evidence.get("category")
+        source_id = evidence.get("source_material_id")
+        require(
+            category == "BIOCHEMICAL_REACTION_SUBSTRATE"
+            and evidence.get("source") == "Rhea"
+            and evidence.get("source_role") == "reaction_input"
+            and isinstance(source_id, str)
+            and re.fullmatch(r"[^\s:|]+:[^\s:|]+", source_id)
+            and all(
+                isinstance(evidence.get(key), str) and re.fullmatch(r"[0-9a-f]{64}", evidence[key])
+                for key in ("source_evidence_sha256", "identity_evidence_sha256")
+            ),
+            "Invalid native inventory category evidence",
+        )
+        target = mapping.get("ontology_id", "")
+        if (
+            mapping.get("mapping_quality") == "EXACT_MATCH"
+            and target.startswith("CHEBI:")
+            and source_id.startswith("CHEBI:")
+        ):
+            require(target == source_id, "Native category evidence conflicts with the reviewed chemical identity")
+        supported.add(category)
+    require(set(values) <= supported, "Native inventory category lacks reviewed material evidence")
+    return values
 
 
 def micro_declarations(raw, rows):
@@ -133,6 +182,9 @@ def registry_records(archive, commit):
             "label": label,
             "mapping_status": record["mapping_status"],
         }
+        categories = reviewed_inventory_categories(record)
+        if categories:
+            owners[record["mim_id"]]["inventory_categories"] = categories
     return owners, {name: digests[name] for name in sorted(required)}
 
 

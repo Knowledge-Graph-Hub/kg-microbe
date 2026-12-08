@@ -1,14 +1,24 @@
 """Boundaries for source-independent reviewed registry and external-release graph projection."""
 
 import copy
+import io
 import json
+import tarfile
 from importlib.resources import files
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
-from kg_microbe.transform_utils.mim_registry.graph import INVENTORY_FIELD, RegistryGraph, validate_fields
+from kg_microbe.transform_utils.mim_registry import registry
+from kg_microbe.transform_utils.mim_registry.graph import (
+    INVENTORY_FIELD,
+    MATERIAL_TYPE_FIELD,
+    RegistryGraph,
+    registry_owner_node,
+    validate_fields,
+)
 from kg_microbe.transform_utils.mim_registry.mim_registry import merge_build
 from kg_microbe.transform_utils.mim_registry.registry import (
     inventory_categories,
@@ -93,6 +103,151 @@ def test_native_inventory_category_requires_unique_controlled_terms(values):
     with pytest.raises(ValueError, match="inventory categories"):
         inventory_categories({"inventory_categories": values})
     assert inventory_categories({}) == inventory_categories({"inventory_categories": []}) == []
+
+
+def test_material_class_retains_the_original_native_granularity():
+    """An explicitly named class remains a class on its own permanent node."""
+    graph, _ = scoped_graph()
+    owner = "MIM:0000002"
+    class_node = registry_owner_node(
+        owner, {"label": "material family", "ingredient_type": "CHEMICAL_CLASS"}, graph.manifest
+    )
+    validate_fields(class_node, is_node=True)
+    assert class_node[MATERIAL_TYPE_FIELD] == "CHEMICAL_CLASS"
+    assert INVENTORY_FIELD not in class_node
+    with pytest.raises(ValueError, match="Invalid native material"):
+        validate_fields(dict(class_node, **{MATERIAL_TYPE_FIELD: "specific molecule"}), is_node=True)
+    native = dict(graph.nodes)
+    native[class_node["id"]] = dict(native[class_node["id"]], **{MATERIAL_TYPE_FIELD: "CHEMICAL_CLASS"})
+    with pytest.raises(ValueError, match="Changed registry"):
+        graph.verify(native.values(), graph.edges.values())
+    edge = next(iter(graph.edges.values()))
+    with pytest.raises(ValueError, match="Invalid reviewed registry"):
+        validate_fields(dict(edge, **{MATERIAL_TYPE_FIELD: "CHEMICAL_CLASS"}), is_node=False)
+
+
+def native_test_archive(tmp_path, members):
+    """Pack exact archive member bytes in the directory layout the registry reader opens."""
+    path, commit = tmp_path / "native.tar.gz", "a" * 40
+    with tarfile.open(path, "w:gz") as archive:
+        for name, raw in members.items():
+            member = tarfile.TarInfo(f"MediaIngredientMech-{commit}/{name}")
+            member.size = len(raw)
+            archive.addfile(member, io.BytesIO(raw))
+    return path, commit
+
+
+@pytest.mark.parametrize(
+    "kind, class_schema, succeeds",
+    [
+        ("CHEMICAL_CLASS", False, False),
+        ("CHEMICAL_CLASS", True, True),
+        ("SINGLE_INGREDIENT", False, True),
+    ],
+)
+def test_native_schema_generation_must_support_class_records(tmp_path, monkeypatch, kind, class_schema, succeeds):
+    """An older archive cannot introduce a new class value through an unvalidated YAML field."""
+    checker = b"def parse_registry(*args): return {}\ndef validate_records(*args): pass\n"
+    updated_schema = b"schema defining CHEMICAL_CLASS"
+    monkeypatch.setattr(registry, "NATIVE_VALIDATOR_SHA256", registry.sha(checker))
+    monkeypatch.setattr(registry, "CLASS_SCHEMA_SHA256", registry.sha(updated_schema))
+    owner = {"mim_id": "MIM:0000001", "preferred_term": "material", "mapping_status": "MAPPED", "ingredient_type": kind}
+    members = {
+        registry.REGISTRY: b"mint",
+        registry.LIFECYCLE: b"lifecycle",
+        registry.NATIVE_VALIDATOR: checker,
+        registry.NATIVE_SCHEMA: updated_schema if class_schema else b"earlier schema",
+        "data/ingredients/mapped/material.yaml": yaml.safe_dump(owner).encode(),
+    }
+    path, commit = native_test_archive(tmp_path, members)
+    if succeeds:
+        owners, authority = registry.registry_records(path, commit)
+        assert (registry.NATIVE_SCHEMA in authority) == (kind == "CHEMICAL_CLASS")
+        assert owners["MIM:0000001"].get("ingredient_type") == (kind if class_schema else None)
+    else:
+        with pytest.raises(ValueError, match="Unreviewed native chemical class schema"):
+            registry.registry_records(path, commit)
+
+
+@pytest.mark.parametrize(
+    "polymer_schema,polymer_validator", [(True, True), (True, False), (False, True), (False, False)]
+)
+def test_native_unmapped_source_polymer_requires_paired_evidence(
+    tmp_path, monkeypatch, polymer_schema, polymer_validator
+):
+    """Replay an original source accession for a variable polymer against each native generation."""
+    checker = b"def parse_registry(*args): return {}\ndef validate_records(*args): pass\n"
+    schema, earlier = b"source-defined polymer schema", b"ontology-only class schema"
+    monkeypatch.setattr(registry, "NATIVE_VALIDATOR_SHA256", registry.sha(checker))
+    monkeypatch.setattr(registry, "LOCAL_POLYMER_SCHEMA_SHA256", registry.sha(schema))
+    monkeypatch.setattr(registry, "CLASS_SCHEMA_SHA256", registry.sha(earlier))
+    source = "rheav:Compound_14707"
+    name, category = "linear maltodextrin", "BIOCHEMICAL_REACTION_SUBSTRATE"
+    evidence = {
+        "category": category,
+        "source": "Rhea",
+        "source_role": "reaction_input",
+        "source_material_id": source,
+        "identity_evidence_sha256": "a" * 64,
+        "source_evidence_sha256": "b" * 64,
+        "original_source_key": "KGMVOCABv1:" + registry.sha(b"rhea_mappings\x00endpoint\x00" + source.encode()),
+        "source_name_sha256": registry.sha(name.encode()),
+        "polymer_index": "n",
+    }
+    event = {
+        "action": "RECORDED_REACTION_INPUT_CATEGORY",
+        "curator": "fixture",
+        "timestamp": "2026-12-08T00:00:00Z",
+        "inventory_category_evidence": evidence,
+    }
+    record = {
+        "mim_id": "MIM:0000001",
+        "identifier": "UNMAPPED_0001",
+        "preferred_term": name,
+        "mapping_status": "UNMAPPED",
+        "inventory_categories": [category],
+        "ingredient_type": "CHEMICAL_CLASS",
+        "curation_history": [event],
+    }
+    module = (
+        Path(__file__).parent / "resources/ingredient_bundle/native/mim-local-polymer-validator.txt"
+        if polymer_validator
+        else files("kg_microbe").joinpath("profiles/mim_inventory_categories.txt")
+    )
+    members = {
+        registry.REGISTRY: b"mint",
+        registry.LIFECYCLE: b"lifecycle",
+        registry.NATIVE_VALIDATOR: checker,
+        registry.NATIVE_SCHEMA: schema if polymer_schema else earlier,
+        registry.NATIVE_CATEGORY_VALIDATOR: module.read_bytes(),
+        "data/ingredients/unmapped/material.yaml": yaml.safe_dump(record).encode(),
+    }
+    archive = native_test_archive(tmp_path, members)
+    if polymer_schema and polymer_validator:
+        owners, authority = registry.registry_records(*archive)
+        owner = owners["MIM:0000001"]
+        assert (owner["mapping_status"], owner["ingredient_type"], owner["inventory_categories"]) == (
+            "UNMAPPED",
+            "CHEMICAL_CLASS",
+            [category],
+        )
+        assert authority[registry.NATIVE_SCHEMA] == registry.sha(schema)
+        assert authority[registry.NATIVE_CATEGORY_VALIDATOR] == registry.LOCAL_POLYMER_VALIDATOR_SHA256
+    else:
+        message = "schema and validator together" if polymer_schema != polymer_validator else "complete"
+        with pytest.raises(ValueError, match=message):
+            registry.registry_records(*archive)
+
+
+def test_historical_reader_rejects_a_newer_local_polymer_profile(tmp_path, monkeypatch):
+    """The original archive has its own parity validator even if another valid profile is installed."""
+    fixture = Path(__file__).parent / "resources/ingredient_bundle/native"
+    installed = tmp_path / "profiles/mim_inventory_categories.txt"
+    installed.parent.mkdir()
+    installed.write_bytes((fixture / "mim-local-polymer-validator.txt").read_bytes())
+    monkeypatch.setattr(registry, "files", lambda _: tmp_path)
+    with pytest.raises(ValueError, match="Changed historical"):
+        native_category_validator((fixture / "mim-inventory-validator.txt").read_bytes(), tmp_path)
 
 
 @pytest.mark.parametrize("first_generation", [True, False])

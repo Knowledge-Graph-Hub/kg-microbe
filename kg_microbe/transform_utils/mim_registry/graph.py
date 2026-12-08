@@ -17,6 +17,7 @@ from scripts.mim_reviewed_release import row_sha256
 
 KINDS = {"registry_owner", "mapping_decision"}
 INVENTORY_FIELD = "ingredient_inventory_categories"
+MATERIAL_TYPE_FIELD = "ingredient_material_type"
 
 
 def external_target(identifier):
@@ -51,6 +52,8 @@ def registry_owner_node(owner, record, manifest):
     categories = inventory_categories(record)
     if categories:
         node[INVENTORY_FIELD] = "|".join(categories)
+    if record.get("ingredient_type") == "CHEMICAL_CLASS":
+        node[MATERIAL_TYPE_FIELD] = "CHEMICAL_CLASS"
     return node
 
 
@@ -68,6 +71,9 @@ def validate_fields(row, *, is_node):
         values = inventory_categories({"inventory_categories": raw.split("|")})
         require(raw == "|".join(values), "Noncanonical registry inventory categories")
         required.add(INVENTORY_FIELD)
+    if MATERIAL_TYPE_FIELD in fields and is_node and row.get("ingredient_record_kind") == "registry_owner":
+        require(row[MATERIAL_TYPE_FIELD] == "CHEMICAL_CLASS", "Invalid native material type")
+        required.add(MATERIAL_TYPE_FIELD)
     require(fields == required and row["ingredient_profile"] == PROFILE, "Invalid reviewed registry profile")
     manifest = row["ingredient_bundle_sha256"]
     require(isinstance(manifest, str) and re.fullmatch("[a-f0-9]{64}", manifest), "Missing reviewed registry manifest")
@@ -193,7 +199,10 @@ class RegistryGraph:
             if "ingredient_record_kind" in expected:
                 require(
                     all(row.get(key) == value for key, value in expected.items())
-                    and row.get(INVENTORY_FIELD, "") == expected.get(INVENTORY_FIELD, ""),
+                    and all(
+                        row.get(field, "") == expected.get(field, "")
+                        for field in (INVENTORY_FIELD, MATERIAL_TYPE_FIELD)
+                    ),
                     "Changed registry owner or assertion node",
                 )
             else:
@@ -210,7 +219,7 @@ class RegistryGraph:
             expected = self.edges.get(key)
             require(
                 expected
-                and not row.get(INVENTORY_FIELD)
+                and not any(row.get(field) for field in (INVENTORY_FIELD, MATERIAL_TYPE_FIELD))
                 and all(
                     row.get(k) == expected[k]
                     for k in (

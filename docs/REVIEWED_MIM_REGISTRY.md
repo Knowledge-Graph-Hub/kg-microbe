@@ -16,6 +16,8 @@ External endpoints use ordinary KG-Microbe ontology nodes. Native authority fina
 
 The 34 released MICRO target labels come from their exact class declarations in the pinned native OWL. Three manual SSSOM decisions identify a legacy declaration IRI containing `/MicrO.owl/`. Their receipt retains those original IRIs independently of the released graph CURIE. Each label, source IRI and OWL digest is checked again before publication into the private workspace.
 
+A native owner explicitly declared as `CHEMICAL_CLASS` keeps that value in the KGX node field `ingredient_material_type`. Its preferred term and permanent accession identify the class at the granularity stated by the source. Individual class members require their own evidence.
+
 ## Run the private source
 
 Use a new workspace outside the checkout with sibling `raw`, `transformed` and `merged` directories. Place the normal native ontology authorities used by source finalization in `raw` and the normal configured Biolink model in the checkout. Choose the intact ordinary December release pin, original commit archive and four-file reviewed release directory. Write `raw/mim_registry/selection.json` in the workspace.

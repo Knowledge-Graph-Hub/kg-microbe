@@ -10,12 +10,13 @@ from kg_microbe.transform_utils.constants import (
     MANUAL_AGENT,
     MIM_KNOWLEDGE_SOURCE,
 )
-from kg_microbe.transform_utils.mim_registry.registry import EXTERNAL, PROFILE, require
+from kg_microbe.transform_utils.mim_registry.registry import EXTERNAL, PROFILE, inventory_categories, require
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, read_json
 from kg_microbe.utils.stable_ingredient_kgx import ASSERTION_JSON, stable_graph_id
 from scripts.mim_reviewed_release import row_sha256
 
 KINDS = {"registry_owner", "mapping_decision"}
+INVENTORY_FIELD = "ingredient_inventory_categories"
 
 
 def external_target(identifier):
@@ -31,6 +32,28 @@ def mapping_agent(raw):
     )
 
 
+def registry_node(identifier, kind, label, manifest):
+    """Construct the material or assertion node bound to its registry generation."""
+    return {
+        "id": identifier,
+        "category": "biolink:InformationContentEntity" if kind == "mapping_decision" else "biolink:NamedThing",
+        "name": label,
+        "provided_by": MIM_KNOWLEDGE_SOURCE,
+        "ingredient_record_kind": kind,
+        "ingredient_profile": PROFILE,
+        "ingredient_bundle_sha256": manifest,
+    }
+
+
+def registry_owner_node(owner, record, manifest):
+    """Project the registered native material and its source-backed inventory categories."""
+    node = registry_node(stable_graph_id(owner), "registry_owner", record["label"], manifest)
+    categories = inventory_categories(record)
+    if categories:
+        node[INVENTORY_FIELD] = "|".join(categories)
+    return node
+
+
 def validate_fields(row, *, is_node):
     """Keep mapping assertions, source predicates and release-scoped evidence distinct."""
     fields = {k for k, v in row.items() if k.startswith("ingredient_") and v not in ("", None)}
@@ -39,6 +62,12 @@ def validate_fields(row, *, is_node):
         "ingredient_bundle_sha256",
         "ingredient_record_kind" if is_node else ASSERTION_JSON,
     }
+    if INVENTORY_FIELD in fields and is_node and row.get("ingredient_record_kind") == "registry_owner":
+        raw = row[INVENTORY_FIELD]
+        require(isinstance(raw, str), "Invalid registry inventory category")
+        values = inventory_categories({"inventory_categories": raw.split("|")})
+        require(raw == "|".join(values), "Noncanonical registry inventory categories")
+        required.add(INVENTORY_FIELD)
     require(fields == required and row["ingredient_profile"] == PROFILE, "Invalid reviewed registry profile")
     manifest = row["ingredient_bundle_sha256"]
     require(isinstance(manifest, str) and re.fullmatch("[a-f0-9]{64}", manifest), "Missing reviewed registry manifest")
@@ -99,7 +128,7 @@ class RegistryGraph:
         self.manifest = reviewed.manifest_sha256
         self.micro = micro or {}
         for owner, record in sorted(owners.items()):
-            self._node(stable_graph_id(owner), "registry_owner", record["label"])
+            self._node(registry_owner_node(owner, record, self.manifest))
         decisions = defaultdict(deque)
         for decision in reviewed.disposition_rows:
             decisions[(decision["disposition"], decision["row_sha256"])].append(decision)
@@ -116,7 +145,7 @@ class RegistryGraph:
                     {"row": raw, "decision": decision, "projection": "active_external" if eligible else "evidence_only"}
                 ).decode()
                 info = "MIM.assertion:" + self.manifest + "-" + str(decision["source_position"])
-                self._node(info, "mapping_decision", "")
+                self._node(registry_node(info, "mapping_decision", "", self.manifest))
                 self._edge(info, "biolink:related_to", owner, "IAO:0000136", evidence, AUTOMATED_AGENT)
                 if eligible:
                     if target not in self.nodes:
@@ -130,17 +159,10 @@ class RegistryGraph:
                     self._edge(owner, raw["predicate_id"], target, raw["predicate_id"], evidence, mapping_agent(raw))
         require(not any(decisions.values()), "Unrepresented released disposition")
 
-    def _node(self, identifier, kind, label):
+    def _node(self, row):
+        identifier = row["id"]
         require(identifier not in self.nodes, "Registry graph node collision")
-        self.nodes[identifier] = {
-            "id": identifier,
-            "category": "biolink:InformationContentEntity" if kind == "mapping_decision" else "biolink:NamedThing",
-            "name": label,
-            "provided_by": MIM_KNOWLEDGE_SOURCE,
-            "ingredient_record_kind": kind,
-            "ingredient_profile": PROFILE,
-            "ingredient_bundle_sha256": self.manifest,
-        }
+        self.nodes[identifier] = row
 
     def _edge(self, subject, predicate, obj, relation, evidence, agent):
         key = (subject, predicate, obj)
@@ -170,7 +192,8 @@ class RegistryGraph:
             require(expected, "Missing or altered native registry node")
             if "ingredient_record_kind" in expected:
                 require(
-                    all(row.get(key) == value for key, value in expected.items()),
+                    all(row.get(key) == value for key, value in expected.items())
+                    and row.get(INVENTORY_FIELD, "") == expected.get(INVENTORY_FIELD, ""),
                     "Changed registry owner or assertion node",
                 )
             else:
@@ -187,6 +210,7 @@ class RegistryGraph:
             expected = self.edges.get(key)
             require(
                 expected
+                and not row.get(INVENTORY_FIELD)
                 and all(
                     row.get(k) == expected[k]
                     for k in (

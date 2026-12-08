@@ -6,6 +6,7 @@ import runpy
 import tarfile
 import tempfile
 from collections import Counter
+from importlib.resources import files
 from pathlib import Path
 
 import yaml
@@ -16,12 +17,16 @@ from kg_microbe.utils.stable_ingredient_kgx import STABLE_PREFIX
 from scripts import mim_conservative_refresh, mim_reviewed_release, refresh_reviewed_mim
 
 NATIVE_VALIDATOR = "src/mediaingredientmech/stable_ids.py"
+NATIVE_CATEGORY_VALIDATOR = "src/mediaingredientmech/inventory_categories.py"
+FIRST_CATEGORY_VALIDATOR = "4ac48db9d01e44a75bafbd449b1ed8060f7159477a5a233ab69fac7ef08dea68"
+CATEGORY_VALIDATOR_SHA256 = "6c6cc31ed977f896e15861b2fcc60f66fd15cc7eb3ba4eae7ac78840cc5e8a16"
 # Reviewed standalone native implementation. Its only non-stdlib import is PyYAML.
 NATIVE_VALIDATOR_SHA256 = "9261173f4a9f5d9ed52f034d5a27308e1a44978aa58a9b47aa5a2294c2ce1e1b"
 REGISTRY = "data/ids/mim_id_registry.tsv"
 LIFECYCLE = "data/ids/mim_id_lifecycle.tsv"
 SOURCE = "mim_registry"
 PROFILE = "mimprofile:reviewed-registry/v1"
+INVENTORY_CATEGORIES = frozenset({"BIOCHEMICAL_REACTION_SUBSTRATE"})
 EXTERNAL = frozenset({"CHEBI", "cas", "mesh", "NCIT", "MICRO", "FOODON", "ENVO", "UBERON", "BTO"})
 # This initial candidate is qualified only for the independently audited December release.
 RELEASE_SHA256 = "686f09628ae60a102af2e7199bf366663d1c90fd2672aa6470a65ad388423579"
@@ -38,6 +43,46 @@ def require(value, message):
 def sha(raw):
     """Return the SHA-256 of exact input bytes."""
     return hashlib.sha256(raw).hexdigest()
+
+
+def inventory_categories(record):
+    """Read the optional native material categories from their controlled vocabulary."""
+    values = record.get("inventory_categories", [])
+    require(
+        isinstance(values, list)
+        and all(isinstance(value, str) and value in INVENTORY_CATEGORIES for value in values)
+        and len(set(values)) == len(values),
+        "Invalid native MIM inventory categories",
+    )
+    return sorted(values)
+
+
+def native_category_validator(raw, directory):
+    """Validate both identified generations under the reviewed native event requirements."""
+    if sha(raw) == FIRST_CATEGORY_VALIDATOR:
+        # The first native intake validated event attribution separately through the schema.
+        # Use its reviewed successor to apply those same requirements to retained archives.
+        raw = files("kg_microbe").joinpath("profiles/mim_inventory_categories.txt").read_bytes()
+    require(sha(raw) == CATEGORY_VALIDATOR_SHA256, "Unreviewed MIM category validator")
+    checker = directory / "inventory_categories.py"
+    checker.write_bytes(raw)
+    return runpy.run_path(str(checker))["validate_inventory_categories"]
+
+
+def reviewed_inventory_categories(record, validator):
+    """Use the original reviewed validator for any generation declaring category evidence."""
+    values = inventory_categories(record)
+    if validator is None:
+        history = record.get("curation_history") or []
+        has_evidence = any(
+            isinstance(event, dict)
+            and ("inventory_category_evidence" in event or event.get("action") == "RECORDED_REACTION_INPUT_CATEGORY")
+            for event in history
+        )
+        require(not (values or has_evidence), "Missing native MIM category validator")
+    else:
+        validator(record)
+    return values
 
 
 def micro_declarations(raw, rows):
@@ -89,17 +134,20 @@ def registry_records(archive, commit):
     """Read only current records and identity ledgers from the authenticated commit archive."""
     root = "MediaIngredientMech-" + commit + "/"
     required = {REGISTRY, LIFECYCLE, NATIVE_VALIDATOR}
+    modules_and_ledgers = required | {NATIVE_CATEGORY_VALIDATOR}
     captured, records, digests = {}, {}, {}
     with tarfile.open(archive, "r|gz") as source:
         for item in source:
             name = item.name.removeprefix(root)
-            selected = name in required or re.fullmatch(r"data/ingredients/(?:mapped|unmapped)/[^/]+\.yaml", name)
+            selected = name in modules_and_ledgers or re.fullmatch(
+                r"data/ingredients/(?:mapped|unmapped)/[^/]+\.yaml", name
+            )
             if not selected:
                 continue
             require(item.name.startswith(root) and item.isfile() and name not in digests, "Invalid registry member")
             raw = source.extractfile(item).read()
             digests[name] = sha(raw)
-            if name in required:
+            if name in modules_and_ledgers:
                 captured[name] = raw
             else:
                 loader = RecordLoader(raw)
@@ -110,7 +158,7 @@ def registry_records(archive, commit):
                 require(isinstance(record, dict), "Registry owner is not a YAML record")
                 records[name] = record
     require(
-        set(captured) == required and digests[NATIVE_VALIDATOR] == NATIVE_VALIDATOR_SHA256,
+        required <= set(captured) and digests[NATIVE_VALIDATOR] == NATIVE_VALIDATOR_SHA256,
         "Unreviewed MIM registry validator",
     )
     # Never execute input-selected code. The hash above fixes the exact reviewed, zero-sibling-import module.
@@ -118,6 +166,11 @@ def registry_records(archive, commit):
         checker = Path(temporary) / "stable_ids.py"
         checker.write_bytes(captured[NATIVE_VALIDATOR])
         native = runpy.run_path(str(checker))
+        category_validator = (
+            native_category_validator(captured[NATIVE_CATEGORY_VALIDATOR], Path(temporary))
+            if NATIVE_CATEGORY_VALIDATOR in captured
+            else None
+        )
     registry = native["parse_registry"](captured[REGISTRY], captured[LIFECYCLE])
     native["validate_records"](registry, records)
     owners = {}
@@ -133,7 +186,10 @@ def registry_records(archive, commit):
             "label": label,
             "mapping_status": record["mapping_status"],
         }
-    return owners, {name: digests[name] for name in sorted(required)}
+        categories = reviewed_inventory_categories(record, category_validator)
+        if categories:
+            owners[record["mim_id"]]["inventory_categories"] = categories
+    return owners, {name: digests[name] for name in sorted(captured)}
 
 
 def selected_inputs(selector):

@@ -2,19 +2,26 @@
 
 import copy
 import json
+from importlib.resources import files
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from kg_microbe.transform_utils.mim_registry.graph import RegistryGraph, validate_fields
+from kg_microbe.transform_utils.mim_registry.graph import INVENTORY_FIELD, RegistryGraph, validate_fields
 from kg_microbe.transform_utils.mim_registry.mim_registry import merge_build
-from kg_microbe.transform_utils.mim_registry.registry import micro_declarations, selected_inputs
+from kg_microbe.transform_utils.mim_registry.registry import (
+    inventory_categories,
+    micro_declarations,
+    native_category_validator,
+    reviewed_inventory_categories,
+    selected_inputs,
+)
 from kg_microbe.utils.stable_ingredient_kgx import ASSERTION_JSON
 from scripts.mim_reviewed_release import row_sha256
 
 
-def scoped_graph():
+def scoped_graph(categories=None):
     """Model two approved database claims, a protected source collision, an unfamiliar prefix and a withheld row."""
     owner = "MIM:0000001"
     released, decisions = [], []
@@ -42,7 +49,106 @@ def scoped_graph():
     bundle = SimpleNamespace(
         manifest_sha256="a" * 64, supported_rows=released[:-1], withheld_rows=released[-1:], disposition_rows=decisions
     )
-    return RegistryGraph(bundle, {owner: {"label": "one"}, "MIM:0000002": {"label": "unmapped"}}), released
+    owners = {owner: {"label": "one"}, "MIM:0000002": {"label": "unmapped"}}
+    for identifier, values in (categories or {}).items():
+        owners[identifier]["inventory_categories"] = values
+    return RegistryGraph(bundle, owners), released
+
+
+@pytest.mark.parametrize("identifier", ["MIM:0000001", "MIM:0000002"])
+def test_native_category_is_scoped_to_its_registered_owner(identifier):
+    """A reaction input can have a mapped or unmapped owner, with independently reviewed edges."""
+    category = "BIOCHEMICAL_REACTION_SUBSTRATE"
+    original, _ = scoped_graph()
+    graph, _ = scoped_graph({identifier: [category]})
+    assert original.edges == graph.edges
+    selected = identifier.replace("MIM:", "MIM.ingredient:")
+    assert [n["id"] for n in graph.nodes.values() if n.get(INVENTORY_FIELD)] == [selected]
+    graph.verify(graph.nodes.values(), graph.edges.values())
+    for row in graph.nodes.values():
+        if row.get("ingredient_profile"):
+            validate_fields(row, is_node=True)
+        altered = dict(row)
+        if row["id"] == selected:
+            assert altered.pop(INVENTORY_FIELD) == category
+        else:
+            altered[INVENTORY_FIELD] = category
+        nodes = dict(graph.nodes)
+        nodes[row["id"]] = altered
+        with pytest.raises(ValueError, match="Changed registry|External target"):
+            graph.verify(nodes.values(), graph.edges.values())
+    for row in graph.edges.values():
+        altered = dict(row, **{INVENTORY_FIELD: category})
+        with pytest.raises(ValueError):
+            validate_fields(altered, is_node=False)
+        with pytest.raises(ValueError, match="Changed registry"):
+            graph.verify(graph.nodes.values(), [altered])
+
+
+@pytest.mark.parametrize(
+    "values", [None, "BIOCHEMICAL_REACTION_SUBSTRATE", ["medium"], [{}], ["BIOCHEMICAL_REACTION_SUBSTRATE"] * 2]
+)
+def test_native_inventory_category_requires_unique_controlled_terms(values):
+    """Reject scalar, conflicting and unknown native input before graph construction."""
+    with pytest.raises(ValueError, match="inventory categories"):
+        inventory_categories({"inventory_categories": values})
+    assert inventory_categories({}) == inventory_categories({"inventory_categories": []}) == []
+
+
+@pytest.mark.parametrize("first_generation", [True, False])
+def test_native_category_evidence_is_typed_and_binds_the_material(tmp_path, first_generation):
+    """Missing evidence or a different ChEBI form cannot qualify a material as a reaction substrate."""
+    category = "BIOCHEMICAL_REACTION_SUBSTRATE"
+    path = (
+        Path(__file__).parent / "resources/ingredient_bundle/native/mim-inventory-validator.txt"
+        if first_generation
+        else files("kg_microbe").joinpath("profiles/mim_inventory_categories.txt")
+    )
+    raw = path.read_bytes()
+    with pytest.raises(ValueError, match="Unreviewed"):
+        native_category_validator(raw + b"\n", tmp_path)
+    validate = native_category_validator(raw, tmp_path)
+    proof = {
+        "category": category,
+        "source": "Rhea",
+        "source_role": "reaction_input",
+        "source_material_id": "CHEBI:52051",
+        "source_evidence_sha256": "b" * 64,
+        "identity_evidence_sha256": "a" * 64,
+    }
+    event = {
+        "action": "RECORDED_REACTION_INPUT_CATEGORY",
+        "inventory_category_evidence": proof,
+        "curator": "fixture",
+        "timestamp": "2026-12-08T02:00:00Z",
+    }
+    record = {"inventory_categories": [category], "curation_history": [event], "mapping_status": "MAPPED"}
+    assert reviewed_inventory_categories(record, validate) == [category]
+    assert reviewed_inventory_categories({}, None) == []
+    for key in ("curator", "timestamp"):
+        altered = dict(event)
+        del altered[key]
+        with pytest.raises(ValueError):
+            reviewed_inventory_categories(dict(record, curation_history=[altered]), validate)
+    with pytest.raises(ValueError, match="Missing native"):
+        reviewed_inventory_categories(record, None)
+    for key, value in (
+        ("source_role", "unspecified"),
+        ("identity_evidence_sha256", "?"),
+        ("source_material_id", "unrelated:1"),
+        ("extra_field", "unsupported"),
+    ):
+        altered = dict(event, inventory_category_evidence={**proof, key: value})
+        with pytest.raises(ValueError):
+            reviewed_inventory_categories(dict(record, curation_history=[altered]), validate)
+    with pytest.raises(ValueError, match="requires"):
+        reviewed_inventory_categories(dict(record, curation_history=[]), validate)
+    with pytest.raises(ValueError, match="differs"):
+        reviewed_inventory_categories(
+            dict(record, ontology_mapping={"ontology_id": "CHEBI:1", "mapping_quality": "EXACT_MATCH"}), validate
+        )
+    with pytest.raises(ValueError, match="differs"):
+        reviewed_inventory_categories(dict(record, identifier="CHEBI:1"), validate)
 
 
 def test_reviewed_registry_keeps_unmapped_nodes_complete_decisions_and_external_direction():

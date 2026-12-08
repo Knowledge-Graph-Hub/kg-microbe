@@ -67,9 +67,11 @@ def native_category_validator(raw, directory):
         # The first native intake validated event attribution separately through the schema.
         # Use its reviewed successor to apply those same requirements to retained archives.
         raw = files("kg_microbe").joinpath("profiles/mim_inventory_categories.txt").read_bytes()
-    require(
-        sha(raw) in (CATEGORY_VALIDATOR_SHA256, LOCAL_POLYMER_VALIDATOR_SHA256), "Unreviewed MIM category validator"
-    )
+        require(sha(raw) == CATEGORY_VALIDATOR_SHA256, "Changed historical MIM category validator")
+    else:
+        require(
+            sha(raw) in (CATEGORY_VALIDATOR_SHA256, LOCAL_POLYMER_VALIDATOR_SHA256), "Unreviewed MIM category validator"
+        )
     checker = directory / "inventory_categories.py"
     checker.write_bytes(raw)
     return runpy.run_path(str(checker))["validate_inventory_categories"]

@@ -239,6 +239,17 @@ def test_native_unmapped_source_polymer_requires_paired_evidence(
             registry.registry_records(*archive)
 
 
+def test_historical_reader_rejects_a_newer_local_polymer_profile(tmp_path, monkeypatch):
+    """The original archive has its own parity validator even if another valid profile is installed."""
+    fixture = Path(__file__).parent / "resources/ingredient_bundle/native"
+    installed = tmp_path / "profiles/mim_inventory_categories.txt"
+    installed.parent.mkdir()
+    installed.write_bytes((fixture / "mim-local-polymer-validator.txt").read_bytes())
+    monkeypatch.setattr(registry, "files", lambda _: tmp_path)
+    with pytest.raises(ValueError, match="Changed historical"):
+        native_category_validator((fixture / "mim-inventory-validator.txt").read_bytes(), tmp_path)
+
+
 @pytest.mark.parametrize("first_generation", [True, False])
 def test_native_category_evidence_is_typed_and_binds_the_material(tmp_path, first_generation):
     """Missing evidence or a different ChEBI form cannot qualify a material as a reaction substrate."""

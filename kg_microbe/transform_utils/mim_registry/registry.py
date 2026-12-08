@@ -18,6 +18,8 @@ from scripts import mim_conservative_refresh, mim_reviewed_release, refresh_revi
 
 NATIVE_VALIDATOR = "src/mediaingredientmech/stable_ids.py"
 NATIVE_CATEGORY_VALIDATOR = "src/mediaingredientmech/inventory_categories.py"
+NATIVE_SCHEMA = "src/mediaingredientmech/schema/mediaingredientmech.yaml"
+CLASS_SCHEMA_SHA256 = "746cdf68eb0c5b7aeac116f0877dbe2a4e35154886dce9e4f2d3f9e14471e87e"
 FIRST_CATEGORY_VALIDATOR = "4ac48db9d01e44a75bafbd449b1ed8060f7159477a5a233ab69fac7ef08dea68"
 CATEGORY_VALIDATOR_SHA256 = "6c6cc31ed977f896e15861b2fcc60f66fd15cc7eb3ba4eae7ac78840cc5e8a16"
 # Reviewed standalone native implementation. Its only non-stdlib import is PyYAML.
@@ -134,7 +136,7 @@ def registry_records(archive, commit):
     """Read only current records and identity ledgers from the authenticated commit archive."""
     root = "MediaIngredientMech-" + commit + "/"
     required = {REGISTRY, LIFECYCLE, NATIVE_VALIDATOR}
-    modules_and_ledgers = required | {NATIVE_CATEGORY_VALIDATOR}
+    modules_and_ledgers = required | {NATIVE_CATEGORY_VALIDATOR, NATIVE_SCHEMA}
     captured, records, digests = {}, {}, {}
     with tarfile.open(archive, "r|gz") as source:
         for item in source:
@@ -174,6 +176,7 @@ def registry_records(archive, commit):
     registry = native["parse_registry"](captured[REGISTRY], captured[LIFECYCLE])
     native["validate_records"](registry, records)
     owners = {}
+    authority = {name: digests[name] for name in sorted(captured.keys() - {NATIVE_SCHEMA})}
     for path, record in records.items():
         label = record.get("preferred_term")
         require(
@@ -190,8 +193,10 @@ def registry_records(archive, commit):
         if categories:
             owners[record["mim_id"]]["inventory_categories"] = categories
         if record.get("ingredient_type") == "CHEMICAL_CLASS":
+            require(digests.get(NATIVE_SCHEMA) == CLASS_SCHEMA_SHA256, "Unreviewed native chemical class schema")
+            authority[NATIVE_SCHEMA] = digests[NATIVE_SCHEMA]
             owners[record["mim_id"]]["ingredient_type"] = "CHEMICAL_CLASS"
-    return owners, {name: digests[name] for name in sorted(captured)}
+    return owners, authority
 
 
 def selected_inputs(selector):

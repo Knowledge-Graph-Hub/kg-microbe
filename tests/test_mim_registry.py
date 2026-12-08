@@ -1,13 +1,17 @@
 """Boundaries for source-independent reviewed registry and external-release graph projection."""
 
 import copy
+import io
 import json
+import tarfile
 from importlib.resources import files
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
+from kg_microbe.transform_utils.mim_registry import registry
 from kg_microbe.transform_utils.mim_registry.graph import (
     INVENTORY_FIELD,
     MATERIAL_TYPE_FIELD,
@@ -120,6 +124,43 @@ def test_material_class_retains_the_original_native_granularity():
     edge = next(iter(graph.edges.values()))
     with pytest.raises(ValueError, match="Invalid reviewed registry"):
         validate_fields(dict(edge, **{MATERIAL_TYPE_FIELD: "CHEMICAL_CLASS"}), is_node=False)
+
+
+@pytest.mark.parametrize(
+    "kind, class_schema, succeeds",
+    [
+        ("CHEMICAL_CLASS", False, False),
+        ("CHEMICAL_CLASS", True, True),
+        ("SINGLE_INGREDIENT", False, True),
+    ],
+)
+def test_native_schema_generation_must_support_class_records(tmp_path, monkeypatch, kind, class_schema, succeeds):
+    """An older archive cannot introduce a new class value through an unvalidated YAML field."""
+    checker = b"def parse_registry(*args): return {}\ndef validate_records(*args): pass\n"
+    updated_schema = b"schema defining CHEMICAL_CLASS"
+    monkeypatch.setattr(registry, "NATIVE_VALIDATOR_SHA256", registry.sha(checker))
+    monkeypatch.setattr(registry, "CLASS_SCHEMA_SHA256", registry.sha(updated_schema))
+    owner = {"mim_id": "MIM:0000001", "preferred_term": "material", "mapping_status": "MAPPED", "ingredient_type": kind}
+    members = {
+        registry.REGISTRY: b"mint",
+        registry.LIFECYCLE: b"lifecycle",
+        registry.NATIVE_VALIDATOR: checker,
+        registry.NATIVE_SCHEMA: updated_schema if class_schema else b"earlier schema",
+        "data/ingredients/mapped/material.yaml": yaml.safe_dump(owner).encode(),
+    }
+    path, commit = tmp_path / "native.tar.gz", "a" * 40
+    with tarfile.open(path, "w:gz") as archive:
+        for name, raw in members.items():
+            member = tarfile.TarInfo(f"MediaIngredientMech-{commit}/{name}")
+            member.size = len(raw)
+            archive.addfile(member, io.BytesIO(raw))
+    if succeeds:
+        owners, authority = registry.registry_records(path, commit)
+        assert (registry.NATIVE_SCHEMA in authority) == (kind == "CHEMICAL_CLASS")
+        assert owners["MIM:0000001"].get("ingredient_type") == (kind if class_schema else None)
+    else:
+        with pytest.raises(ValueError, match="Unreviewed native chemical class schema"):
+            registry.registry_records(path, commit)
 
 
 @pytest.mark.parametrize("first_generation", [True, False])

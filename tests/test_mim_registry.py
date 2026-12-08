@@ -2,6 +2,7 @@
 
 import copy
 import json
+from importlib.resources import files
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -94,10 +95,16 @@ def test_native_inventory_category_requires_unique_controlled_terms(values):
     assert inventory_categories({}) == inventory_categories({"inventory_categories": []}) == []
 
 
-def test_native_category_evidence_is_typed_and_binds_the_material(tmp_path):
+@pytest.mark.parametrize("first_generation", [True, False])
+def test_native_category_evidence_is_typed_and_binds_the_material(tmp_path, first_generation):
     """Missing evidence or a different ChEBI form cannot qualify a material as a reaction substrate."""
     category = "BIOCHEMICAL_REACTION_SUBSTRATE"
-    raw = (Path(__file__).parent / "resources/ingredient_bundle/native/mim-inventory-validator.txt").read_bytes()
+    path = (
+        Path(__file__).parent / "resources/ingredient_bundle/native/mim-inventory-validator.txt"
+        if first_generation
+        else files("kg_microbe").joinpath("profiles/mim_inventory_categories.txt")
+    )
+    raw = path.read_bytes()
     with pytest.raises(ValueError, match="Unreviewed"):
         native_category_validator(raw + b"\n", tmp_path)
     validate = native_category_validator(raw, tmp_path)
@@ -109,10 +116,20 @@ def test_native_category_evidence_is_typed_and_binds_the_material(tmp_path):
         "source_evidence_sha256": "b" * 64,
         "identity_evidence_sha256": "a" * 64,
     }
-    event = {"action": "RECORDED_REACTION_INPUT_CATEGORY", "inventory_category_evidence": proof}
+    event = {
+        "action": "RECORDED_REACTION_INPUT_CATEGORY",
+        "inventory_category_evidence": proof,
+        "curator": "fixture",
+        "timestamp": "2026-12-08T02:00:00Z",
+    }
     record = {"inventory_categories": [category], "curation_history": [event], "mapping_status": "MAPPED"}
     assert reviewed_inventory_categories(record, validate) == [category]
     assert reviewed_inventory_categories({}, None) == []
+    for key in ("curator", "timestamp"):
+        altered = dict(event)
+        del altered[key]
+        with pytest.raises(ValueError):
+            reviewed_inventory_categories(dict(record, curation_history=[altered]), validate)
     with pytest.raises(ValueError, match="Missing native"):
         reviewed_inventory_categories(record, None)
     for key, value in (

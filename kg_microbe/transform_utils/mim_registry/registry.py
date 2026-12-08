@@ -6,6 +6,7 @@ import runpy
 import tarfile
 import tempfile
 from collections import Counter
+from importlib.resources import files
 from pathlib import Path
 
 import yaml
@@ -17,7 +18,8 @@ from scripts import mim_conservative_refresh, mim_reviewed_release, refresh_revi
 
 NATIVE_VALIDATOR = "src/mediaingredientmech/stable_ids.py"
 NATIVE_CATEGORY_VALIDATOR = "src/mediaingredientmech/inventory_categories.py"
-CATEGORY_VALIDATOR_SHA256 = "4ac48db9d01e44a75bafbd449b1ed8060f7159477a5a233ab69fac7ef08dea68"
+FIRST_CATEGORY_VALIDATOR = "4ac48db9d01e44a75bafbd449b1ed8060f7159477a5a233ab69fac7ef08dea68"
+CATEGORY_VALIDATOR_SHA256 = "6c6cc31ed977f896e15861b2fcc60f66fd15cc7eb3ba4eae7ac78840cc5e8a16"
 # Reviewed standalone native implementation. Its only non-stdlib import is PyYAML.
 NATIVE_VALIDATOR_SHA256 = "9261173f4a9f5d9ed52f034d5a27308e1a44978aa58a9b47aa5a2294c2ce1e1b"
 REGISTRY = "data/ids/mim_id_registry.tsv"
@@ -56,7 +58,11 @@ def inventory_categories(record):
 
 
 def native_category_validator(raw, directory):
-    """Load only the reviewed, stdlib-only native category validation implementation."""
+    """Validate both identified generations under the reviewed native event requirements."""
+    if sha(raw) == FIRST_CATEGORY_VALIDATOR:
+        # The first native intake validated event attribution separately through the schema.
+        # Use its reviewed successor to apply those same requirements to retained archives.
+        raw = files("kg_microbe").joinpath("profiles/mim_inventory_categories.txt").read_bytes()
     require(sha(raw) == CATEGORY_VALIDATOR_SHA256, "Unreviewed MIM category validator")
     checker = directory / "inventory_categories.py"
     checker.write_bytes(raw)

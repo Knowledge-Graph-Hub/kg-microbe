@@ -326,7 +326,7 @@ def _graph_member(open_member, members, name):
             require(members.get(name) == binary.counted.summary(), "physical member identity differs: " + name)
 
 
-def _verify_package(manifest, base, open_member, physical_names, expected_profile=None):
+def _verify_package(manifest, base, open_member, physical_names, expected_profile=None, expected_manifest_sha=None):
     """Reopen the published bodies through the same contract for tar and loose TSV outputs."""
     from kg_microbe.merge_utils.artifact_manifest import stream_identity
 
@@ -354,6 +354,10 @@ def _verify_package(manifest, base, open_member, physical_names, expected_profil
             manifest_bytes = stream.read()
         input_manifest.document(manifest_bytes)
         manifest_sha = input_manifest.content_sha256(manifest_bytes)
+    if expected_manifest_sha is not None:
+        require(
+            manifest_sha == expected_manifest_sha, "physical input manifest differs from the admitted source version"
+        )
     declarations = ingredient_artifacts(profile, base, manifest_sha)
     coordinate_names = {spec["file"] for _, _, spec in declarations.values()}
     for names in (physical_names, manifest["members"]):
@@ -409,7 +413,7 @@ def _verify_package(manifest, base, open_member, physical_names, expected_profil
         verify_members(nodes, edges, ledger, coordinates, iron_positions, material_positions)
 
 
-def verify_archive(path, base, expected_profile=None):
+def verify_archive(path, base, expected_profile=None, expected_manifest_sha=None):
     """Read the physical compressed destination before publication."""
     with tarfile.open(path, "r:gz") as archive:
         members = archive.getmembers()
@@ -421,10 +425,10 @@ def verify_archive(path, base, expected_profile=None):
         with archive.extractfile("manifest.json") as stream:
             manifest = read_json(stream.read())
         require(names - {"manifest.json"} == set(manifest["members"]), "physical archive inventory differs")
-        _verify_package(manifest, base, archive.extractfile, names, expected_profile)
+        _verify_package(manifest, base, archive.extractfile, names, expected_profile, expected_manifest_sha)
 
 
-def verify_loose(manifest_path, base, expected_profile=None):
+def verify_loose(manifest_path, base, expected_profile=None, expected_manifest_sha=None):
     """Read the physical loose graph destination before publication."""
 
     def open_member(name):
@@ -440,4 +444,5 @@ def verify_loose(manifest_path, base, expected_profile=None):
         open_member,
         {path.name for path in manifest_path.parent.iterdir()},
         expected_profile,
+        expected_manifest_sha,
     )

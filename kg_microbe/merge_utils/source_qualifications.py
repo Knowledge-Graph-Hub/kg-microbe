@@ -24,6 +24,31 @@ def _ingredient_snapshots(record):
     return INGREDIENT_SNAPSHOTS.intersection(record) | {key for key in record if key.startswith("material_member_")}
 
 
+def admitted_ingredient_selection(records):
+    """Retain the source-selected identity independently of every generated loose or compressed archive."""
+    from kg_microbe.transform_utils.mediadive import input_manifest
+
+    sources = [
+        record
+        for record in records
+        if record.get("source") == "mediadive"
+        and record.get("participation") == "graph_input"
+        and record.get("reviewed_ingredient_profile")
+    ]
+    input_manifest.require(len(sources) <= 1, "multiple ingredient selections admit the same graph")
+    if not sources:
+        return None, None
+    selected = sources[0]
+    profile = selected["reviewed_ingredient_profile"]
+    if profile != input_manifest.PROFILE:
+        input_manifest.require("ingredient_input_manifest" not in selected, "unexpected manifest on earlier source")
+        return profile, None
+    digest = selected.get("ingredient_input_manifest", {}).get("sha256")
+    input_manifest.require(isinstance(digest, str) and len(digest) == 64, "missing admitted input manifest")
+    input_manifest.registered(digest)
+    return profile, digest
+
+
 def selected_qualifications(admission, selected_paths):
     """Detach only admitted source/dependency qualifications before invoking KGX."""
     selected = {str(Path(path).resolve()) for path in selected_paths}

@@ -4,7 +4,16 @@ The ordinary v6 source replay assigns `MIM.ingredient:0001837` to 1,582 reviewed
 
 Every one of the 114,819 edge rows and 32,075 node rows survives. Exactly 1,581 edge endpoints change; there are no other row changes, additions or removals. The native producer fingerprint remains `99833205be544e1feebc3a0fcbc8fc3e7320109581918c3ae4a957593e7cdb83`. Of 50 physical source inputs, 48 retain the v5 bytes; only the reviewed NaCl packet and input manifest differ. [Verified prerequisites](retry-prerequisites.json)
 
-The ordinary source–registry census verifies 1,747 of 35,133 direct positions (1,743 permanent MIM endpoints and four reviewed external endpoints). Nested coverage remains 656 of 4,821. Combined coverage in this candidate source is 2,403 of 39,954 positions, with 37,551 open. Production readiness remains false and the archive is unverified. The existing v5/full-target selection has not been switched. [Aggregate census](source-registry-census-summary.json)
+The ordinary source–registry census verifies 1,747 of 35,133 direct positions (1,743 permanent MIM endpoints and four reviewed external endpoints). Nested coverage is 656 of 4,821. Combined coverage in this candidate source is 2,403 of 39,954 positions, with 37,551 open. Its dedicated 15-member source archive reproduced these counts. The merged production archive still requires a full-build witness. [Aggregate census](source-registry-census-summary.json) · [Source archive readback](source-archive-readback.json)
+
+The archived edge and node tables matched the input census across all 114,819 edges and 32,075 nodes. The native loose reader and standalone tar reader both accepted the source package. The corrected staging check binds the copied bytes to the original input before writing the archive. The independent readback streams the complete physical graph members and checks both digests again. The final private tar has SHA-256 `d7d5ea001f4ee2b7f9f5f8102e53b8cfaa2527fc6ce277f23e6e6ce05685f1db`. Archive creation metadata can change the tar digest between runs. The graph bytes, material counts and endpoint digests matched the preceding rehearsal. The original reader listed three outstanding source blockers. The corrected release gate also requires independent evidence that the whole build participated. [Member check](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/2139) · [Full-build gate](https://github.com/Knowledge-Graph-Hub/kg-microbe/pull/2140)
+
+To reproduce the archive, run the following from the physical v6 producer checkout using the project's installed Python. `ARCHIVE_TOOL` points to `scripts/adhoc/archive_nacl_material_source.py` on this review branch. The separate, fully populated reader checkout is pinned to `74a29e15c3692cdb90d54f5afc5ebe4936deb22c`. Both output paths must be fresh.
+
+```sh
+PYTHONPATH=. python "$ARCHIVE_TOOL" "$SOURCE_SELECTION" "$ORIGINAL_LOOSE_CENSUS" \
+  "$PRIVATE_SOURCE_TAR" "$AGGREGATE_RECEIPT" "$READER_CHECKOUT"
+```
 
 The immutable v6 roster has SHA-256 `336cfed81544dc31795fbe56bb7fa0f03b40a341fb67322fab899312373a58a6`. It preserves v1–v5 and every other v5 enrollment. The source writer is pinned to `2608183ad1c46dc25038d3bc58ee109055303c6f`; the census reader ran at `9f7f4bb206135fefdd70ff4f4fb6755c3a6ef2ad`. The native census returned exit 2 for its explicit remaining production blockers. Its full private report has SHA-256 `0d19b012249e71c73ac415b4de2ca89eac3841b1f122a80741e3cbc96540b3a2`.
 

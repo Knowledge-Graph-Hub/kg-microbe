@@ -8,6 +8,7 @@ The producer receipt uses the native declaration and actual Git root (#2122).
 
 import argparse
 import csv
+import inspect
 import json
 import subprocess
 from collections import Counter
@@ -91,6 +92,11 @@ def compare(args):
     require(
         Path(producer["directory"]) == producer_root / "kg_microbe/transform_utils/mediadive",
         "different physical producer root",
+    )
+    require(
+        Path(inspect.getfile(MediaDiveTransform)).resolve().parent == Path(producer["directory"])
+        and Path.cwd().resolve() == producer_root,
+        "run comparison from the retained producer checkout with its Python namespace",
     )
     git = candidate_git(producer_root)
     revision = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()  # noqa: S603

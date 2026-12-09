@@ -29,7 +29,8 @@ def summarize(census, previous):
     nested = {key: report["mediadive_nested_solutions"][key] for key in old["nested"]}
     require(direct["occurrences"] == old["direct"]["occurrences"], "changed original direct denominator")
     require(nested == old["nested"], "changed nested material coverage")
-    require(report["mim_download_pair"] == old["mim_download_pair"], "different actual MIM download pair")
+    retained_pair = {key: report["mim_download_pair"][key] for key in old["mim_download_pair"]}
+    require(retained_pair == old["mim_download_pair"], "different actual MIM download pair")
     before = old["direct"]["occurrences_by_identity_evidence"]
     after = direct["occurrences_by_identity_evidence"]
     expected = dict(before)

@@ -1,0 +1,13 @@
+/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/.venv/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.5) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+Traceback (most recent call last):
+  File "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/scripts/adhoc/summarize_nacl_source_census.py", line 78, in <module>
+    main()
+  File "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/scripts/adhoc/summarize_nacl_source_census.py", line 72, in main
+    result = summarize(args.census, args.previous)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/scripts/adhoc/summarize_nacl_source_census.py", line 32, in summarize
+    require(report["mim_download_pair"] == old["mim_download_pair"], "different actual MIM download pair")
+  File "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/kg_microbe/transform_utils/mediadive/input_manifest.py", line 61, in require
+    raise SourceFinalizationRequired("Reviewed ingredient input manifest: " + message)
+kg_microbe.utils.source_finalization.SourceFinalizationRequired: Reviewed ingredient input manifest: different actual MIM download pair

@@ -1,5 +1,6 @@
 """Join original ferrous sulfate heptahydrate occurrences to an expressly reviewed external mapping."""
 
+import csv
 import io
 import tarfile
 from pathlib import Path
@@ -9,7 +10,6 @@ from kg_microbe.ingredient_review_profiles import JCM_WATER_AND_IRON as PROFILE
 from kg_microbe.transform_utils.mediadive.water_coordinates import ORIGINAL_ROLES
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired, snapshot_consumed_input
-from scripts.mim_reviewed_release import _table, row_sha256
 
 ROLE = "reviewed_ferrous_coordinate_coverage"
 RELEASE_ROLE = "reviewed_ferrous_mapping_release"
@@ -49,7 +49,10 @@ def verify_exact(supported, withheld, dispositions):
 
     rows = pair(supported)
     require(len(rows) == 1 and not pair(withheld), "missing, competing or held external assertion")
-    require(rows[0]["predicate_id"] == "skos:exactMatch" and row_sha256(rows[0]) == ROW_SHA, "different full SSSOM row")
+    require(
+        rows[0]["predicate_id"] == "skos:exactMatch" and content_sha256(canonical_json(rows[0])) == ROW_SHA,
+        "different full SSSOM row",
+    )
     decisions = pair(dispositions)
     require(len(decisions) == 1, "ambiguous original row disposition")
     decision = decisions[0]
@@ -81,8 +84,14 @@ def _release(data, final):
         tables = []
         for name in ("ingredient_mappings.sssom.tsv", "withheld_mappings.sssom.tsv", "mapping-dispositions.tsv"):
             raw = member(name)
-            text = "".join(line for line in raw.decode("utf-8").splitlines(keepends=True) if not line.startswith("#"))
-            tables.append(_table(text, name)[1])
+            lines = io.StringIO(raw.decode("utf-8"), newline="")
+            header = next((line for line in lines if not line.startswith("#")), "")
+            reader = csv.DictReader(io.StringIO(header + lines.read(), newline=""), delimiter="\t", strict=True)
+            fields = reader.fieldnames or []
+            require(fields and all(fields) and len(fields) == len(set(fields)), "invalid mapping table header")
+            rows = tuple(reader)
+            require(all(None not in row and None not in row.values() for row in rows), "invalid mapping table width")
+            tables.append(rows)
     verify_exact(*tables)
 
 

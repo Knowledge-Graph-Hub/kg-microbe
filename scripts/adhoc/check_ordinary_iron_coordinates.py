@@ -13,7 +13,6 @@ from pathlib import Path
 from kg_microbe.transform_utils.mediadive import iron_coordinates as iron
 from kg_microbe.transform_utils.mediadive import water_coordinates as water
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
-from scripts.adhoc.compare_ordinary_jcm_403_graphs import graph
 
 
 def canary(previous, raw, coverage, release, key):
@@ -56,6 +55,8 @@ def canary(previous, raw, coverage, release, key):
 
 def compare(previous, selected, coverage, release):
     """Verify both finalized graphs and the complete original iron population before disclosing a coverage delta."""
+    from scripts.adhoc.compare_ordinary_jcm_403_graphs import graph
+
     before, baseline = graph(previous)
     after, candidate = graph(selected)
     prior_marker = read_json((previous / "source_finalization.json").read_bytes())

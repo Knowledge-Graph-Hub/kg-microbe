@@ -1,5 +1,7 @@
 """Check native material, reviewed external-row and original-coordinate evidence for the iron trial."""
 
+import builtins
+import importlib.util
 import io
 import tarfile
 
@@ -11,6 +13,23 @@ from kg_microbe.transform_utils.mediadive import iron_coordinates as iron
 from kg_microbe.transform_utils.mediadive import water_coordinates as water
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired
+
+
+def test_ordinary_mediadive_iron_import_does_not_require_checkout_scripts(monkeypatch):
+    """The wheel installs kg_microbe while the repository scripts directory stays outside the distribution."""
+    importing = builtins.__import__
+
+    def installed_only(name, *args, **kwargs):
+        """Simulate a distribution with no repository-only scripts namespace."""
+        if name.partition(".")[0] == "scripts":
+            raise ModuleNotFoundError(name)
+        return importing(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", installed_only)
+    spec = importlib.util.spec_from_file_location("installed_iron_coordinates", iron.__file__)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.EXTERNAL == iron.EXTERNAL
 
 
 def iron_fixture(monkeypatch):

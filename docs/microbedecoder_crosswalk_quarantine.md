@@ -126,4 +126,29 @@ September occurrence 7,750,709 carries the folded taxid 707183 and the original 
 
 Use the EdgeMech environment to reproduce the curated file with `scripts/adhoc/audit_four_native_taxonomy_crosswalks_20261209.py`. Supply the original CSV, GSS, pinned September and GOLD projections and the original NCBI Datasets JSON reports in the table order. Run `--phase canary` with only the first report, reopen its output and verify the two original occurrences and assembly. Then run `--phase four` with all four reports and compare the output with `mappings/canonical/microbedecoder_four_source_crosswalk_reviews.json`.
 
-The KG-Microbe producer replay accepts `--phase four-source-canary`, followed by `--phase four-source-controls`, using the same launcher as the earlier study. Each candidate refusal carries the original complete rejected assertion and the new supplementary evidence digest. A subsequent published graph requires its own release verification.
+To compare the actual pre-fold producers, use the launcher from this change for all three runs. Set `MASTER` to a clean checkout of `eea874265`, `PR2111` to the reviewed predecessor `ea26eb780`, and `CANDIDATE` to this correction. Use a KG-Microbe interpreter with the locked dependencies and set `OUT` to a new private directory. Each arm records the original policy hashes and the exact supplementary bytes passed to the guard. The new supplementary digest appears only in the corrected arm. A subsequent published graph requires its own release verification.
+
+```bash
+set -euC
+umask 077
+mkdir -m 700 "$OUT"
+launcher="$CANDIDATE/scripts/adhoc/replay_assembly_crosswalk_quarantine_2109.py"
+for arm in default-master reviewed-2109 reviewed-four; do
+  case "$arm" in
+    default-master) checkout="$MASTER" ;;
+    reviewed-2109) checkout="$PR2111" ;;
+    reviewed-four) checkout="$CANDIDATE" ;;
+  esac
+  for phase in four-source-canary four-source-controls; do
+    PYTHONPATH="$checkout" "$KG_PYTHON" "$launcher" --data "$KG_DATA" \
+      --arm "$arm" --phase "$phase" > "$OUT/$arm-$phase.json"
+    jq -e --arg arm "$arm" --arg phase "$phase" '
+      .arm == $arm and .phase == $phase and
+      ((.records | length) == (if $phase=="four-source-canary" then 1 else 9 end)) and
+      (.records["15348"].claims | any(.subject=="ncbi.assembly:GCF_014654535.1" and .predicate=="biolink:in_taxon")) and
+      ((.records["15348"].refused | map(.source_column) | sort) ==
+        (if $arm=="reviewed-four" then ["GOLD_Organism_ID","NCBI_Taxonomy_ID"] else [] end))
+    ' "$OUT/$arm-$phase.json" >/dev/null
+  done
+done
+```

@@ -163,3 +163,25 @@ def test_alias_reader_consumes_the_exact_authenticated_bytes(tmp_path, monkeypat
     assert declared == {"ncbi.assembly:GCA_000192295.2"}
     with pytest.raises(ValueError, match="Changed native source"):
         replay.checked_assembly_aliases(nodes, tmp_path)
+
+
+def test_four_source_replay_authenticates_the_named_checkout_and_both_live_inputs(tmp_path, monkeypatch):
+    """Reject swapped arms and external file mutation, and bind the immutable bytes supplied to the guard."""
+    from scripts.adhoc import replay_assembly_crosswalk_quarantine_2109 as replay
+
+    for wrong in ("parent", "candidate", "default-master", "reviewed-2109"):
+        with pytest.raises(ValueError, match="explicit arm"):
+            replay.inputs_for_arm("four-source-canary", wrong)
+    original = tmp_path / "four.json"
+    original.write_bytes(FOUR_SOURCE_REVIEWS.read_bytes())
+    monkeypatch.setattr(replay.quarantine, "FOUR_SOURCE_REVIEWS", original)
+    inputs, identities = replay.inputs_for_arm("four-source-controls", "reviewed-four")
+    original.write_bytes(b"{}")
+    assert identities == {
+        "assembly_reviews": ASSEMBLY_REVIEWS_SHA256,
+        "four_source_reviews": FOUR_SOURCE_REVIEWS_SHA256,
+    }
+    for key, stream in inputs.items():
+        assert hashlib.sha256(stream.read().encode()).hexdigest() == identities[key]
+    with pytest.raises(ValueError, match="Changed native source"):
+        replay.inputs_for_arm("four-source-canary", "reviewed-four")

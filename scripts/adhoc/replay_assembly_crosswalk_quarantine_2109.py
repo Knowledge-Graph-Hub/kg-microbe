@@ -30,6 +30,11 @@ PHASES = {
     "four-source-canary": {15348},
     "four-source-controls": {15347, 15348, 15349, 15362, 19969, 19976, 20503, 20527, 20528},
 }
+REVIEW_INPUTS = (
+    ("assembly_reviews", "ASSEMBLY_REVIEWS"),
+    ("four_source_reviews", "FOUR_SOURCE_REVIEWS"),
+)
+ARMS = {"default-master": 0, "reviewed-2109": 1, "reviewed-four": 2}
 
 
 class Collector:
@@ -60,18 +65,36 @@ def checked_assembly_aliases(nodes, scratch):
     return load_assembly_aliases(snapshot)
 
 
-def replay(data, case, candidate, scratch):
+def inputs_for_arm(case, arm):
+    """Authenticate the exact review bytes passed to the selected runtime, preserving legacy arm names."""
+    available = [(role, key) for role, key in REVIEW_INPUTS if hasattr(quarantine, key)]
+    if case.startswith("four-source-"):
+        if arm not in ARMS or available != list(REVIEW_INPUTS[: ARMS[arm]]):
+            raise ValueError("Four-source replay requires the explicit arm matching the imported checkout")
+        selected = available
+    else:
+        if arm not in {"parent", "candidate"}:
+            raise ValueError("Two-source replay requires its original parent or candidate arm")
+        selected = available if arm == "candidate" else []
+    inputs, identities = {}, {}
+    for role, key in selected:
+        pin = getattr(quarantine, key + "_SHA256")
+        snapshot = checked(getattr(quarantine, key), pin)
+        inputs[role] = io.StringIO(snapshot.decode("utf-8"))
+        identities[role] = hashlib.sha256(snapshot).hexdigest()
+    return inputs, identities
+
+
+def replay(data, case, arm, scratch):
     """Run the real guard's original complete preflight then sample only requested crosswalk dispatches."""
     positions = PHASES[case]
+    kwargs, identities = inputs_for_arm(case, arm)
     raw = checked(data / "raw/database.csv", RAW)
     gss = checked(data / "raw/lpsn_gss.csv", GSS).decode()
     accepted = resolve_accepted_records({r["record_no"]: r for r in csv.DictReader(io.StringIO(gss)) if r["record_no"]})
     transform = MicrobeDecoderTransform(input_dir=data / "raw", output_dir=scratch)
     policy_path = quarantine.DEFAULT_CROSSWALK_QUARANTINE_POLICY
     policy = quarantine.QuarantinePolicy.load(policy_path)
-    kwargs = {"assembly_reviews": quarantine.ASSEMBLY_REVIEWS} if candidate else {}
-    if candidate and hasattr(quarantine, "FOUR_SOURCE_REVIEWS"):
-        kwargs["four_source_reviews"] = quarantine.FOUR_SOURCE_REVIEWS
     guard = quarantine.CrosswalkQuarantine(
         policy, policy_path.with_name(policy.decisions_file), policy_path.with_name(policy.evidence_file), **kwargs
     )
@@ -114,15 +137,22 @@ def replay(data, case, candidate, scratch):
         ]
     if result.keys() != positions:
         raise ValueError("Missing requested controls")
-    return {
+    report = {
         "phase": case,
-        "candidate": candidate,
         "raw_sha256": RAW,
         "gss_sha256": GSS,
         "gtdb_nodes_sha256": GTDB_NODES,
         "stage": "sampled_pre_fold_crosswalk_dispatch",
         "records": result,
     }
+    if case.startswith("four-source-"):
+        report.update(
+            arm=arm, supplemental_review_sha256=identities, core_decisions_sha256=policy.decisions_sha256,
+            core_evidence_sha256=policy.evidence_sha256,
+        )
+    else:
+        report["candidate"] = arm == "candidate"
+    return report
 
 
 def main():
@@ -130,10 +160,10 @@ def main():
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("--data", required=True, type=Path)
     args.add_argument("--phase", choices=tuple(PHASES), required=True)
-    args.add_argument("--arm", choices=("parent", "candidate"), required=True)
+    args.add_argument("--arm", choices=("parent", "candidate", *ARMS), required=True)
     options = args.parse_args()
     with redirect_stdout(sys.stderr), TemporaryDirectory() as scratch:
-        result = replay(options.data, options.phase, options.arm == "candidate", Path(scratch))
+        result = replay(options.data, options.phase, options.arm, Path(scratch))
     print(json.dumps(result, indent=2, sort_keys=True))
 
 

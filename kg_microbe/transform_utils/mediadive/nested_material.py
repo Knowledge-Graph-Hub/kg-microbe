@@ -17,8 +17,17 @@ require = input_manifest.require
 
 
 def reject_unselected(row):
-    """Reject a derived whole-material claim in a graph without a selected intake."""
+    """Preserve the provider's child solution when no whole-stock intake was selected."""
     require(not (row.get("source_assertion_id") or "").endswith(SUFFIX), "unenrolled nested material assertion")
+    if row.get("predicate") != "biolink:has_part" or not (row.get("subject") or "").startswith("mediadive.solution:"):
+        return
+    source_record = row.get("source_record")
+    if source_record:
+        raw = read_json(source_record.encode())
+        if isinstance(raw, dict) and raw.get("solution_id") is not None:
+            from kg_microbe.transform_utils.mediadive.recipe_identity import nested_identifier
+
+            require(row.get("object") == nested_identifier(raw), "changed unenrolled nested child endpoint")
 
 
 class Positions:

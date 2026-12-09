@@ -9,6 +9,7 @@ from pathlib import Path
 
 import yaml
 
+from kg_microbe.merge_utils import source_participation
 from kg_microbe.merge_utils.source_admission import SourceAdmission
 from kg_microbe.transform_utils.constants import HAS_PART, MEDIADIVE, PRIMARY_KNOWLEDGE_SOURCE_COLUMN, RELATION_COLUMN
 from kg_microbe.transform_utils.mediadive import input_manifest, nested_material, recipe_identity
@@ -294,7 +295,7 @@ def summarize(
     return summary, rows
 
 
-def archive_result(
+def _archive_evidence(
     path,
     original,
     actual,
@@ -306,7 +307,7 @@ def archive_result(
 ):
     """Check the physical archive's original-key/endpoint table without inferring other producers' coverage."""
     if path is None:
-        return "unverified"
+        return "unverified", None
     with tarfile.open(path, "r:gz") as archive:
         manifest = read_json(archive.extractfile("manifest.json").read())
         require(
@@ -348,7 +349,39 @@ def archive_result(
                     observed = endpoints(stream, original)
             require(observed == actual, "Archived ingredient endpoints differ from source")
     jcm.verify_archive(path, names[0].removesuffix("_edges.tsv"), expected_profile, ingredient_manifest_sha)
-    return "mediadive_occurrences_match"
+    return "mediadive_occurrences_match", manifest["provenance"]
+
+
+def archive_result(
+    path,
+    original,
+    actual,
+    expected_profile=jcm.PROFILE,
+    ingredient_manifest_sha=None,
+    *,
+    download_pair=None,
+    nested_positions=None,
+):
+    """Report the existing source occurrence result independently of whole-build participation."""
+    return _archive_evidence(
+        path,
+        original,
+        actual,
+        expected_profile,
+        ingredient_manifest_sha,
+        download_pair=download_pair,
+        nested_positions=nested_positions,
+    )[0]
+
+
+def final_archive_blockers(participation, manifest_selection):
+    """Return outstanding final-build proof while preserving a successful source occurrence readback."""
+    if participation == "verified_complete_build_inputs":
+        return []
+    blockers = ["final_archive_ingredient_occurrences_unverified"]
+    if manifest_selection is None:
+        blockers.append("caller_selected_build_input_manifest_required")
+    return blockers
 
 
 def verify_material_registry(reviewed, owners, registry_receipt, exact, enrollment=None):
@@ -489,7 +522,7 @@ def validate_selection(config, config_path, sources):
     return paths[0].parent
 
 
-def assess(selection_path, *, archive=None, expected_source=None):
+def assess(selection_path, *, archive=None, expected_source=None, staged_build_manifest=None):
     """Authenticate this successor's inputs, census its emitted ingredients and disclose outstanding scope."""
     guard = SourceAdmission()
     selector = read_json(guard.capture(selection_path, retain=True))
@@ -497,7 +530,7 @@ def assess(selection_path, *, archive=None, expected_source=None):
     if selector.get("profile") == INPUT_MANIFEST_PROFILE:
         fields.add("ingredient_input_manifest_sha256")
     require(
-        set(selector) == fields and selector["profile"] in SOURCE_PROFILES,
+        set(selector) - {"build_input_manifest"} == fields and selector["profile"] in SOURCE_PROFILES,
         "Wrong ingredient release selection",
     )
     source, inventory, registry = (
@@ -620,8 +653,8 @@ def assess(selection_path, *, archive=None, expected_source=None):
         material_positions,
         eligible_owners=eligible_owners,
     )
-    archive_sha = guard.capture(archive)["sha256"] if archive else None
-    archived = archive_result(
+    archive_identity = guard.capture(archive) if archive else None
+    archived, archive_provenance = _archive_evidence(
         archive,
         all_original,
         all_actual,
@@ -630,6 +663,21 @@ def assess(selection_path, *, archive=None, expected_source=None):
         download_pair=download_pair,
         nested_positions=nested_positions,
     )
+    fingerprint = guard.capture(source / "source_fingerprint.json")
+    build_manifest, manifest_sha = source_participation.selected_manifest(
+        selector.get("build_input_manifest"), guard, staged_build_manifest
+    )
+    participation = "unverified"
+    if archive_provenance is not None:
+        canonical = captured(guard, ROOT / "merge.yaml", CANONICAL_CONFIG)
+        participation = source_participation.archive_scope(
+            archive_provenance,
+            archive_identity,
+            build_manifest,
+            yaml.safe_load(canonical)["merged_graph"]["source"],
+            {"members": report["members"], "completion": content_sha256(marker), "fingerprint": fingerprint["sha256"]},
+            registry_receipt,
+        )
     blockers = []
     if summary["source_ids_with_outstanding_occurrences"]:
         blockers.append("unverified_ingredient_occurrence_identities")
@@ -639,10 +687,8 @@ def assess(selection_path, *, archive=None, expected_source=None):
     # cannot establish which graph producers actually emit media ingredients or mixtures.
     if scopes.keys() - {"MediaDive"}:
         blockers.append("complete_build_producer_ingredient_role_coverage_unverified")
-    if archived == "unverified":
-        blockers.append("final_archive_ingredient_occurrences_unverified")
+    blockers.extend(final_archive_blockers(participation, selector.get("build_input_manifest")))
     source_root = Path(report["producer_code"]["directory"]).resolve().parents[2]
-    fingerprint = guard.capture(source / "source_fingerprint.json")
     code_revision, producer_revision = _head(ROOT), _head(source_root)
     guard.verify()
     return {
@@ -656,7 +702,9 @@ def assess(selection_path, *, archive=None, expected_source=None):
         "mediadive_nested_solutions": nested,
         "mediadive_recipe_ingredient_occurrences": len(all_original),
         "archive": archived,
-        "archive_sha256": archive_sha,
+        "archive_sha256": archive_identity["sha256"] if archive_identity else None,
+        "archive_input_participation": participation,
+        "build_input_manifest_sha256": manifest_sha,
         "kgm_gate_revision": code_revision,
         "kgm_producer_checkout_revision": producer_revision,
         "kgm_producer_fingerprint": report["producer_code"]["fingerprint"],

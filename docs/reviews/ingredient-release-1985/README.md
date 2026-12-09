@@ -59,3 +59,15 @@ ingredient acceptance is tracked separately.
 [Production requirement](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/1985) ·
 [Ordinary archive prerequisites](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/1995) ·
 [Publication handoff](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/2000)
+
+## Verify the final archive
+
+The `archive` field reports the readback of the original MediaDive ingredient occurrences. A finalized MediaDive package can satisfy this check. The final archive blocker clears only when `archive_input_participation` is `verified_complete_build_inputs` for the ordinary source roster.
+
+A strict compressed merge writes `<destination>_admitted_inputs.json` next to its archive. Retain this manifest with the producing job. It binds the archive bytes to the ordered input slots and the accepted source graph files, completion records and fingerprints. To verify an existing delivery, add the producing job’s manifest and its independently retained SHA-256 to the ingredient selector, then run `kg check-ingredient-release SELECTION --archive ARCHIVE`.
+
+```json
+"build_input_manifest": {"path": "/build/merged-kg_admitted_inputs.json", "sha256": "<retained SHA-256>"}
+```
+
+For a live gated merge, set `build_input_manifest` to `{"publish_paths": ["/build/merged-kg_admitted_inputs.json"]}` using the intended absolute destination paths. The merge verifies its staged receipt before publishing. A restricted merge reports `verified_different_source_roster`. An explicitly source-only package reports `finalized_source_only`. An older archive lacking a recorded input roster reports `historical_participation_unverified`.

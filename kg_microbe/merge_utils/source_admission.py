@@ -26,6 +26,7 @@ class SourceAdmission:
         self.trees = {}
         self.payloads = {}
         self.resolutions = []
+        self.graph_inputs = {}
 
     def capture_resolution(self, resolver, *args):
         """Bind precedence-sensitive input resolution, not just the originally chosen lexical path."""

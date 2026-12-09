@@ -652,7 +652,19 @@ def test_bakta_selected_dataset_uses_parent_producer_marker(tmp_path):
         str(dataset / "edges.tsv"),
     ]
     config.write_text(yaml.safe_dump(payload))
-    merge_kg._assert_sources_finalized(str(config))
+    admission = merge_kg._assert_sources_finalized(str(config))
+    for path, member in admission.graph_inputs.items():
+        assert path.parent == dataset
+        assert member["fingerprint_location"] == "producer_parent"
+        assert member["fingerprint"] == {
+            "name": "source_fingerprint.json",
+            **admission.capture(source.output_dir / "source_fingerprint.json"),
+        }
+        assert member["completion"] == {
+            "name": "source_finalization.json",
+            **admission.capture(dataset / "source_finalization.json"),
+        }
+    assert len(admission.graph_inputs) == 2
 
 
 def test_valid_scoped_record_supersedes_stale_whole_ontology_record(tmp_path):
@@ -664,7 +676,12 @@ def test_valid_scoped_record_supersedes_stale_whole_ontology_record(tmp_path):
     nodes.write_text(nodes.read_text().replace("One", "Updated"))
     source.finalize(file_prefix="pato_", fresh_run=True)
     config = merge_config(tmp_path, [source])
-    merge_kg._assert_sources_finalized(str(config))
+    admission = merge_kg._assert_sources_finalized(str(config))
+    assert len(admission.graph_inputs) == 2
+    for member in admission.graph_inputs.values():
+        assert member["producer"] == "ontologies"
+        assert member["fingerprint_location"] == "graph_directory"
+        assert member["completion"]["name"] == "pato_source_finalization.json"
 
 
 @pytest.mark.parametrize("schema", [None, {"version": "unknown", "digest": "matching-but-unproven"}])

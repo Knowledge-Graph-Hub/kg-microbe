@@ -91,9 +91,10 @@ def test_mutation_during_verification_is_not_snapshotted_as_current(tmp_path, mo
 
     def change_after_metadata_check(self, *args, **kwargs):
         """Modify a previously hashed member while admission is still in progress."""
-        original(self, *args, **kwargs)
+        fingerprint = original(self, *args, **kwargs)
         with source.output_node_file.open("a") as stream:
             stream.write("fixture:3\tbiolink:NamedThing\tNew\tinfores:test\t\n")
+        return fingerprint
 
     def unexpected_merge(*args, **kwargs):
         """Admission itself must fail before KGX gets the changed source."""

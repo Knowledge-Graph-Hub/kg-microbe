@@ -47,7 +47,7 @@ class _SourceFreshness:
         self.shared = shared_code_fingerprint(self.root)
         self.schema = schema_fingerprint(self.root)
         self.reports = {}
-        self.checked = set()
+        self.checked = {}
         self.active = set()
         self.packages = {}
 
@@ -202,13 +202,14 @@ class _SourceFreshness:
                 raise SourceFinalizationRequired(f"{source}: invalid upstream {upstream}: {error}") from error
         if marker.get("upstream") != upstream_fingerprint(directory.parent, cls.TRANSFORM_INPUTS):
             raise SourceFinalizationRequired(f"{source}: upstream fingerprint changed; rerun kg transform")
+        return marker_path
 
     def validate_record(self, path, *, upstream=False, expected_source=None):
         """Validate one candidate with cycle detection; scoped records never establish a full upstream."""
         path = Path(path).resolve()
         key = (path, upstream, expected_source)
         if key in self.checked:
-            return
+            return self.checked[key]
         if path in self.active:
             raise SourceFinalizationRequired(f"Cyclic upstream dependency at {path}")
         self.active.add(path)
@@ -220,8 +221,9 @@ class _SourceFreshness:
             scoped = self._scoped_ontology(path, report, source)
             if scoped and upstream:
                 raise SourceFinalizationRequired(f"Scoped ontology record cannot establish a whole upstream: {path}")
-            self._check_marker(path, report, source, cls, code)
-            self.checked.add(key)
+            marker_path = self._check_marker(path, report, source, cls, code)
+            self.checked[key] = source, marker_path
+            return self.checked[key]
         finally:
             self.active.remove(path)
 
@@ -234,7 +236,17 @@ class _SourceFreshness:
                 report = self._load(record_path)
                 if path.name not in report.get("members", {}):
                     continue
-                self.validate_record(record_path)
+                source, fingerprint = self.validate_record(record_path)
+                self.admission.graph_inputs[path] = {
+                    "producer": source,
+                    "member": path.name,
+                    "identity": self._identity(path),
+                    "completion": {"name": record_path.name, **self._identity(record_path)},
+                    "fingerprint": {"name": fingerprint.name, **self._identity(fingerprint)},
+                    "fingerprint_location": "graph_directory"
+                    if fingerprint.parent == path.parent
+                    else "producer_parent",
+                }
                 return
             except SourceFinalizationRequired as error:
                 errors.append(str(error))

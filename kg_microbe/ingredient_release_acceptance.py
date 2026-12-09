@@ -10,6 +10,7 @@ import yaml
 
 from kg_microbe.merge_utils.source_admission import SourceAdmission
 from kg_microbe.transform_utils.mediadive import iron_coordinates as iron
+from kg_microbe.transform_utils.mediadive import material_coordinates as material
 from kg_microbe.transform_utils.mediadive import recipe_identity
 from kg_microbe.transform_utils.mediadive import reviewed_ingredient as jcm
 from kg_microbe.transform_utils.mediadive import water_coordinates as water
@@ -22,11 +23,13 @@ PROFILE = "ordinary-ingredient-release-1985/v1"
 COORDINATE_PROFILE = "ordinary-ingredient-release-1985/water-coordinates-v1"
 COMBINED_COORDINATE_PROFILE = "ordinary-ingredient-release-1985/water-coordinates-v2"
 IRON_COORDINATE_PROFILE = "ordinary-ingredient-release-1985/water-and-ferrous-coordinates-v1"
+MATERIAL_COORDINATE_PROFILE = "ordinary-ingredient-release-1985/water-ferrous-and-material-coordinates-v1"
 SOURCE_PROFILES = {
     PROFILE: jcm.PROFILE,
     COORDINATE_PROFILE: water.PROFILE,
     COMBINED_COORDINATE_PROFILE: water.COMBINED_PROFILE,
     IRON_COORDINATE_PROFILE: iron.PROFILE,
+    MATERIAL_COORDINATE_PROFILE: material.PROFILE,
 }
 INVENTORY = {
     "aggregate.json": "7360f1fed5daee50d0baae54d16ceceeda8ad5fb0f458a9b8713554e2be636cb",
@@ -145,7 +148,7 @@ def unambiguous_exact(supported, withheld):
     return exact - ineligible
 
 
-def summarize(original, actual, ledger, exact, coordinates=None, iron_positions=None):
+def summarize(original, actual, ledger, exact, coordinates=None, iron_positions=None, material_positions=None):
     """Count every original ingredient position and preserve unresolved cases for curation."""
     table = Counter()
     for locator, target in actual.items():
@@ -161,6 +164,8 @@ def summarize(original, actual, ledger, exact, coordinates=None, iron_positions=
             owner = expected if expected == water.OWNER else None
         if iron_positions is not None and raw["compound_id"] == 12:
             owner = iron.owner_at(iron_positions, locator, raw, target)
+        if material_positions is not None and provider == material.MATERIAL.source_id:
+            owner = material_positions.owner_at(locator, raw, target)
         table[(provider, target, endpoint_kind(target), identity_status(owner, target, exact))] += 1
     rows = [
         dict(source_id=key[0], endpoint=key[1], emitted_kind=key[2], identity_evidence=key[3], occurrences=n)
@@ -208,6 +213,19 @@ def archive_result(path, original, actual, expected_profile=jcm.PROFILE):
             require(endpoints(stream, original) == actual, "Archived ingredient endpoints differ from source")
     jcm.verify_archive(path, names[0].removesuffix("_edges.tsv"), expected_profile)
     return "mediadive_occurrences_match"
+
+
+def verify_material_registry(reviewed, owners, registry_receipt, exact):
+    """Authenticate the selected permanent owner and original held row in the census's own registry release."""
+    enrollment = material.MATERIAL
+    require(
+        registry_receipt["release_sha256"] == reviewed.manifest_sha256 == iron.MANIFEST_SHA
+        and owners.get(enrollment.native_owner, {}).get("sha256") == enrollment.owner_sha
+        and stable_graph_id(enrollment.native_owner) == enrollment.graph_owner
+        and (enrollment.graph_owner, enrollment.held["object"]) not in exact,
+        "Different material registry, owner or formal external hold",
+    )
+    material.verify_held(reviewed.supported_rows, reviewed.withheld_rows, reviewed.disposition_rows)
 
 
 def validate_selection(config, config_path, sources):
@@ -278,7 +296,8 @@ def assess(selection_path, *, archive=None, expected_source=None):
         )
     coordinates = water.read_recorded(source_profile, report["consumed_inputs"], guard)
     iron_positions = iron.read_recorded(source_profile, report["consumed_inputs"], guard)
-    jcm.verify_directory(source, ledger, coordinates, iron_positions)
+    material_positions = material.read_recorded(source_profile, report["consumed_inputs"], guard)
+    jcm.verify_directory(source, ledger, coordinates, iron_positions, material_positions)
     original = original_occurrences(guard, report)
     with (source / "edges.tsv").open(encoding="utf-8", newline="") as handle:
         actual = endpoints(handle, original)
@@ -316,7 +335,9 @@ def assess(selection_path, *, archive=None, expected_source=None):
             "different selected registry, owner or unambiguous exact mapping",
         )
         iron.verify_exact(reviewed.supported_rows, reviewed.withheld_rows, reviewed.disposition_rows)
-    summary, rows = summarize(original, actual, ledger, exact, coordinates, iron_positions)
+    if material_positions is not None:
+        verify_material_registry(reviewed, owners, registry_receipt, exact)
+    summary, rows = summarize(original, actual, ledger, exact, coordinates, iron_positions, material_positions)
     archive_sha = guard.capture(archive)["sha256"] if archive else None
     archived = archive_result(archive, original, actual, source_profile)
     blockers = []
@@ -359,6 +380,11 @@ def assess(selection_path, *, archive=None, expected_source=None):
                 role: report["consumed_inputs"][role]["sha256"]
                 for role in iron.selected_roles(source_profile, report["consumed_inputs"])
             },
+            **(
+                {material.ROLE: report["consumed_inputs"][material.ROLE]["sha256"]}
+                if material_positions is not None
+                else {}
+            ),
         },
         "source_members": report["members"],
         "occurrence_endpoint_sha256": content_sha256(canonical_json(sorted(actual.items()))),

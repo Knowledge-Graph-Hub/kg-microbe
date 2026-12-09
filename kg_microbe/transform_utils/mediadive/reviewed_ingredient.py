@@ -9,6 +9,7 @@ from pathlib import Path
 from kg_microbe.ingredient_review_profiles import JCM as PROFILE
 from kg_microbe.ingredient_review_profiles import PROFILES
 from kg_microbe.transform_utils.mediadive import iron_coordinates as iron
+from kg_microbe.transform_utils.mediadive import material_coordinates as material
 from kg_microbe.transform_utils.mediadive import water_coordinates as water
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired
@@ -78,15 +79,19 @@ def verify_occurrence(ledger, locator, original):
     )
 
 
-def verify_members(nodes, edges, ledger, coordinates=None, iron_positions=None):
+def verify_members(nodes, edges, ledger, coordinates=None, iron_positions=None, material_positions=None):
     """Check the emitted owner and every original position in ordinary graph members."""
     owner_rows = 0
     water_owners = 0
     water_seen = set()
     iron_seen = set()
+    material_owners = 0
+    material_seen = set()
     for row in nodes:
         if coordinates is not None:
             water_owners += water.observe_node(row)
+        if material_positions is not None:
+            material_owners += material_positions.observe_node(row)
         if row["id"] == OWNER:
             owner_rows += 1
             require(
@@ -105,6 +110,8 @@ def verify_members(nodes, edges, ledger, coordinates=None, iron_positions=None):
             water.observe_edge(row, coordinates, water_seen)
         if iron_positions is not None:
             iron.observe_edge(row, iron_positions, iron_seen)
+        if material_positions is not None:
+            material_positions.observe_edge(row, material_seen)
         if OWNER in {row["subject"], row["object"]} and {row["subject"], row["object"]} & {
             "MICRO:0000460",
             "kgmicrobe.ingredient:vitamin_solution_see_medium_no_403",
@@ -135,9 +142,14 @@ def verify_members(nodes, edges, ledger, coordinates=None, iron_positions=None):
         )
     if iron_positions is not None:
         require(iron_seen == iron_positions.keys(), "incomplete ferrous sulfate coordinate coverage")
+    if material_positions is not None:
+        require(
+            material_owners == 1 and material_seen == material_positions.keys(),
+            "incomplete native material owner or coordinate coverage",
+        )
 
 
-def verify_directory(directory, ledger, coordinates=None, iron_positions=None):
+def verify_directory(directory, ledger, coordinates=None, iron_positions=None, material_positions=None):
     """Read the physical finalized TSV pair and check its ingredient declarations and occurrences."""
     with (directory / "nodes.tsv").open(newline="") as nodes, (directory / "edges.tsv").open(newline="") as edges:
         verify_members(
@@ -146,6 +158,7 @@ def verify_directory(directory, ledger, coordinates=None, iron_positions=None):
             ledger,
             coordinates,
             iron_positions,
+            material_positions,
         )
 
 
@@ -176,7 +189,7 @@ def water_artifacts(profile, base):
 def ingredient_artifacts(profile, base):
     """Describe the native evidence packaged for the selected ordinary source profile."""
     declarations = water_artifacts(profile, base)
-    if profile == iron.PROFILE:
+    if profile in {iron.PROFILE, material.PROFILE}:
         declarations[iron.ROLE] = (
             "iron_coordinate_coverage",
             "iron_coordinates",
@@ -195,7 +208,31 @@ def ingredient_artifacts(profile, base):
                 "supported_mapping_row_sha256": iron.ROW_SHA,
             },
         )
+    if profile == material.PROFILE:
+        declarations[material.ROLE] = (
+            "material_coordinate_coverage",
+            "material_coordinates",
+            {
+                "file": f"{base}_mim_material_coordinate_coverage.json",
+                "sha256": material.COVERAGE_SHA,
+                "consumer_claims_sha256": material.CLAIMS_SHA,
+            },
+        )
     return declarations
+
+
+def _shared_source_inputs(first, second, roles):
+    """Require that distinct reviewed products used the same original source files for each shared role."""
+    first_inputs = read_json(first)["source_inputs"]
+    second_inputs = read_json(second)["source_inputs"]
+    for role in roles:
+        shared_sha = first_inputs.get(role, {}).get("sha256")
+        require(
+            isinstance(shared_sha, str)
+            and len(shared_sha) == 64
+            and second_inputs.get(role, {}).get("sha256") == shared_sha,
+            "coordinate evidence selects different " + role,
+        )
 
 
 def coordinate_evidence(bodies):
@@ -206,17 +243,21 @@ def coordinate_evidence(bodies):
     iron_positions = None
     if iron.ROLE in bodies:
         iron_positions = iron.positions(bodies[iron.ROLE], bodies[iron.RELEASE_ROLE])
-        water_inputs = read_json(bodies[water.ROLE])["source_inputs"]
-        iron_inputs = read_json(bodies[iron.ROLE])["source_inputs"]
-        for role in (*water.ORIGINAL_ROLES, "registry", "lifecycle"):
-            shared_sha = water_inputs.get(role, {}).get("sha256")
-            require(
-                isinstance(shared_sha, str)
-                and len(shared_sha) == 64
-                and iron_inputs.get(role, {}).get("sha256") == shared_sha,
-                "water and iron evidence select different " + role,
-            )
+        _shared_source_inputs(bodies[water.ROLE], bodies[iron.ROLE], (*water.ORIGINAL_ROLES, "registry", "lifecycle"))
     return water_positions, iron_positions
+
+
+def material_evidence(bodies):
+    """Read the permanent material coverage against the same archived release and source as the iron selection."""
+    if material.ROLE not in bodies:
+        return None
+    require(iron.ROLE in bodies and iron.RELEASE_ROLE in bodies, "missing shared mapping release or iron coverage")
+    _shared_source_inputs(
+        bodies[iron.ROLE],
+        bodies[material.ROLE],
+        (*water.ORIGINAL_ROLES, "registry", "lifecycle", "archive", "canonical", "mapping_review"),
+    )
+    return material.positions(bodies[material.ROLE], bodies[iron.RELEASE_ROLE])
 
 
 class _GraphBytes(io.BufferedIOBase):
@@ -277,6 +318,7 @@ def _verify_package(manifest, base, open_member, physical_names, expected_profil
             for name in names
             if (name.startswith(base + "_mim_water_") and name.endswith(".json"))
             or name.startswith(base + "_mim_iron_")
+            or name.startswith(base + "_mim_material_")
         }
         require(found == coordinate_names, "archive ingredient evidence members differ from the selected profile")
     bodies = {}
@@ -303,6 +345,7 @@ def _verify_package(manifest, base, open_member, physical_names, expected_profil
             expected[key] = spec
             bodies[role] = body
     coordinates, iron_positions = coordinate_evidence(bodies)
+    material_positions = material_evidence(bodies)
     require(
         qualification["reviewed_ingredient"] == expected,
         "archive lost its selected review",
@@ -319,7 +362,7 @@ def _verify_package(manifest, base, open_member, physical_names, expected_profil
         _graph_member(open_member, members, f"{base}_nodes.tsv") as nodes,
         _graph_member(open_member, members, f"{base}_edges.tsv") as edges,
     ):
-        verify_members(nodes, edges, ledger, coordinates, iron_positions)
+        verify_members(nodes, edges, ledger, coordinates, iron_positions, material_positions)
 
 
 def verify_archive(path, base, expected_profile=None):

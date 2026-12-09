@@ -5,7 +5,7 @@ from types import MappingProxyType
 
 from kg_microbe.ingredient_review_profiles import JCM_AND_COMPOSED_WATER as COMBINED_PROFILE
 from kg_microbe.ingredient_review_profiles import JCM_AND_WATER as PROFILE
-from kg_microbe.ingredient_review_profiles import JCM_WATER_AND_IRON
+from kg_microbe.ingredient_review_profiles import JCM_WATER_AND_IRON, JCM_WATER_IRON_AND_MATERIAL
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired
 
@@ -64,7 +64,7 @@ def require(condition, reason):
 
 def coverage_roles(profile):
     """Return the ordered, independently enrolled native inputs for the selected profile."""
-    if profile in (COMBINED_PROFILE, JCM_WATER_AND_IRON):
+    if profile in (COMBINED_PROFILE, JCM_WATER_AND_IRON, JCM_WATER_IRON_AND_MATERIAL):
         return (ROLE, ADDITIONAL_ROLE)
     return (ROLE,) if profile == PROFILE else ()
 

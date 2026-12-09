@@ -334,6 +334,7 @@ def _run_one(
     reviewed_mediadive_additional_coordinate_coverage: Optional[str] = None,
     reviewed_mediadive_iron_coverage: Optional[str] = None,
     reviewed_mediadive_iron_release: Optional[str] = None,
+    reviewed_mediadive_material_coverage: Optional[str] = None,
 ) -> None:
     """Run one registered source, or one ontology by name, and report what it wrote."""
     if source in DATA_SOURCES:
@@ -344,6 +345,7 @@ def _run_one(
             t.reviewed_additional_coordinate_path = reviewed_mediadive_additional_coordinate_coverage
             t.reviewed_iron_coordinate_path = reviewed_mediadive_iron_coverage
             t.reviewed_iron_release_path = reviewed_mediadive_iron_release
+            t.reviewed_material_coordinate_path = reviewed_mediadive_material_coverage
         _invalidate_fingerprint(t)
         t.run(show_status=show_status)
         _finalize_output(t)
@@ -397,6 +399,7 @@ def transform(
     reviewed_mediadive_additional_coordinate_coverage: Optional[str] = None,
     reviewed_mediadive_iron_coverage: Optional[str] = None,
     reviewed_mediadive_iron_release: Optional[str] = None,
+    reviewed_mediadive_material_coverage: Optional[str] = None,
 ) -> None:
     """
     Transform based on resource and class declared in DATA_SOURCES.
@@ -439,9 +442,15 @@ def transform(
             reviewed_mediadive_additional_coordinate_coverage,
             reviewed_mediadive_iron_coverage,
             reviewed_mediadive_iron_release,
+            reviewed_mediadive_material_coverage,
         )
     ):
-        from kg_microbe.transform_utils.mediadive import iron_coordinates, reviewed_ingredient, water_coordinates
+        from kg_microbe.transform_utils.mediadive import (
+            iron_coordinates,
+            material_coordinates,
+            reviewed_ingredient,
+            water_coordinates,
+        )
 
         if reviewed_mediadive_ingredient not in reviewed_ingredient.PROFILES or (sources and MEDIADIVE not in sources):
             raise ValueError("Select the enrolled ingredient review with the MediaDive source")
@@ -451,10 +460,16 @@ def transform(
         if (water_coordinates.ADDITIONAL_ROLE in roles) != bool(reviewed_mediadive_additional_coordinate_coverage):
             raise ValueError("The composed water profile requires its additional native coordinate coverage file")
         for selected_input in (reviewed_mediadive_iron_coverage, reviewed_mediadive_iron_release):
-            if (reviewed_mediadive_ingredient == iron_coordinates.PROFILE) != bool(selected_input):
+            if (reviewed_mediadive_ingredient in (iron_coordinates.PROFILE, material_coordinates.PROFILE)) != bool(
+                selected_input
+            ):
                 raise ValueError(
                     "The iron profile requires its native coordinate coverage and reviewed mapping archive"
                 )
+        if (reviewed_mediadive_ingredient == material_coordinates.PROFILE) != bool(
+            reviewed_mediadive_material_coverage
+        ):
+            raise ValueError("The material profile requires its native coordinate coverage file")
     if not sources:
         # run all sources
         sources = [source for source in DATA_SOURCES if source not in EXPLICIT_ONLY_SOURCES]
@@ -564,6 +579,8 @@ def transform(
             if selection and reviewed_mediadive_iron_coverage is not None:
                 selection["reviewed_mediadive_iron_coverage"] = reviewed_mediadive_iron_coverage
                 selection["reviewed_mediadive_iron_release"] = reviewed_mediadive_iron_release
+            if selection and reviewed_mediadive_material_coverage is not None:
+                selection["reviewed_mediadive_material_coverage"] = reviewed_mediadive_material_coverage
             _run_one(source, input_dir, output_dir, show_status, **selection)
             # Defence in depth with the add below: a failed single ontology marks
             # `ontologies` unavailable, and a later successful ontologies run in

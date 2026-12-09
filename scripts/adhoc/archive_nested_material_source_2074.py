@@ -100,7 +100,18 @@ def package(args):
             )
             tables.append(table)
         comparison[name] = delta(*tables, name, newly_selected)
-    with tempfile.TemporaryDirectory(dir=args.output.parent) as directory:
+    receipt = write_source_package(guard, paths, claims, content_sha256(raw), version, args.output)
+    return {
+        **receipt,
+        "previous_finalization_sha256": predecessor,
+        version_field: version,
+        "physical_comparison": comparison,
+    }
+
+
+def write_source_package(guard, paths, claims, marker_sha, version, output, *, download_pair=None):
+    """Write the selected MediaDive members and reopen their loose and archive qualifications."""
+    with tempfile.TemporaryDirectory(dir=output.parent) as directory:
         stage = Path(directory)
         members, expected, portable = package_qualifications(claims, stage, BASE)
         for src in paths:
@@ -115,9 +126,11 @@ def package(args):
             "release_approval": False,
             "source_finalization": {"required": True, "diagnostic_opt_out": False},
             "source_qualifications": portable,
-            "original_source_finalization_sha256": content_sha256(raw),
+            "original_source_finalization_sha256": marker_sha,
             "reviewed_input_manifest_sha256": version,
         }
+        if download_pair is not None:
+            provenance["mim_download_pair"] = download_pair
         loose, archive = stage / "loose.json", stage / "candidate.tar.gz"
         write_loose_manifest(loose, members, provenance, expected_members=expected)
         reviewed_ingredient.verify_loose(loose, BASE, input_manifest.PROFILE, version)
@@ -126,18 +139,15 @@ def package(args):
         receipt = {
             "scope": provenance["scope"],
             "kgx_merge_performed": False,
-            "source_finalization_sha256": content_sha256(raw),
-            "previous_finalization_sha256": predecessor,
-            version_field: version,
-            "physical_comparison": comparison,
+            "source_finalization_sha256": marker_sha,
             "source_graph": {p.name: expected[f"{BASE}_{p.name}"] for p in paths},
-            "physical_source_archive_sha256": guard.capture(archive)["sha256"],
-            "loose_manifest_sha256": guard.capture(loose)["sha256"],
+            "physical_source_archive_sha256": file_identity(archive)["sha256"],
+            "loose_manifest_sha256": file_identity(loose)["sha256"],
         }
         guard.verify()
-        os.link(archive, args.output)
+        os.link(archive, output)
     input_manifest.require(
-        file_identity(args.output)["sha256"] == receipt["physical_source_archive_sha256"],
+        file_identity(output)["sha256"] == receipt["physical_source_archive_sha256"],
         "persisted source archive differs",
     )
     return receipt

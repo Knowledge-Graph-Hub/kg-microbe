@@ -1,4 +1,4 @@
-"""Register the 5980 intake or replay one native stock reference and its derived role (KG #2074, 2026-12-09)."""
+"""Register a reviewed stock or replay one original position and its derived role (KG #2074, 2026-12-09)."""
 
 import argparse
 import csv
@@ -18,13 +18,17 @@ STOCK_777 = "f00c3a0649b7e537c0372d986bfb9dca7b619fb4b7c7d3f4846afa7d4b1252a4"
 V3 = "053eb2855359a810cefb31f20311f17ccc4e4ae309d11f637a0dc1d9324a5009"
 V3_MARKER = "163a8e723fb1784bc036444d53946903d6209d947fba4e28ddd162bfa376a5f7"
 COMPANION = "a34f256f107a92147cbc081a5dcd2239b514b66be5e8f3541f39aefd1459144c"
+V4 = "6b50e9e1374aef6f0e5fcaf7db47c3481cb78e04a9eb8b92edb80f8f70d5c63a"
+V4_MARKER = "a3a9534d3bc597d6731786a24b3906386b28b35d78e669eda828a103eef87a5d"
+STOCK_241 = "0e2d05b50c26103af76cc3a25b4e17465e180acfdd8a3b90d1b18fc6242dc964"
+REGISTRATION = {5980: (PREVIOUS, PACKET), 777: (V3, STOCK_777), 241: (V4, STOCK_241)}
+CANARY_MARKERS = {777: (V3_MARKER, "5980"), 241: (V4_MARKER, "777")}
 
 
 def register(args):
     """Retain the predecessor version and select the one new reviewed stock from the physical downloads."""
     base, body, companion = (p.read_bytes() for p in (args.previous, args.packet, args.companion))
-    later = args.stock == 777
-    previous_sha, packet_sha = (V3, STOCK_777) if later else (PREVIOUS, PACKET)
+    previous_sha, packet_sha = REGISTRATION[args.stock]
     roster.require(
         (sha(base), sha(body), sha(companion)) == (previous_sha, packet_sha, COMPANION), "different intake acquisition"
     )
@@ -35,7 +39,7 @@ def register(args):
         records = csv.DictReader(io.TextIOWrapper(archive.extractfile("mim_nodes.tsv")), delimiter="\t")
         (node,) = (record for record in records if record["id"] == owner["mim_id"])
     roster.require(sha(canonical_json(node)) == owner["ingredient_node_sha256"], "different registered stock node")
-    role = nested.ROLE + "_777" if later else nested.ROLE
+    role = nested.ROLE if args.stock == 5980 else f"{nested.ROLE}_{args.stock}"
     entry = {
         "role": role,
         "source_id": packet["source_id"],
@@ -47,9 +51,11 @@ def register(args):
         "definition_sha256": packet["source_definition_sha256"],
         "companion_sha256": COMPANION,
     }
-    if later:
+    if args.stock != 5980:
         entry.update({key: packet[key] for key in ("same_name_source_ids", "generic_label_disposition")})
-        spec["nested_stocks"] = [spec.pop("nested_stock"), entry]
+        if "nested_stock" in spec:
+            spec["nested_stocks"] = [spec.pop("nested_stock")]
+        spec["nested_stocks"].append(entry)
     else:
         spec["nested_stock"] = entry
     spec["artifacts"][role] = {"filename": f"stock-{args.stock}-intake.json", "sha256": packet_sha}
@@ -60,8 +66,9 @@ def register(args):
 def canary(args):
     """Read the authentic original and persist one pair of role assertions checked by ordinary source readers."""
     marker_bytes = (args.source / "source_finalization.json").read_bytes()
-    if args.stock == 777:
-        roster.require(sha(marker_bytes) == V3_MARKER, "different finalized 5980 source canary baseline")
+    if args.stock in CANARY_MARKERS:
+        expected, previous_stock = CANARY_MARKERS[args.stock]
+        roster.require(sha(marker_bytes) == expected, f"different finalized {previous_stock} source canary baseline")
     marker = read_json(marker_bytes)
     snapshots = marker["consumed_inputs"]
     roles = roster.artifact_paths(args.manifest)
@@ -113,7 +120,7 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     for name, fields in (("register", ("previous", "packet", "companion")), ("canary", ("source", "manifest"))):
         case = sub.add_parser(name)
-        case.add_argument("--stock", type=int, choices=(5980, 777), default=5980)
+        case.add_argument("--stock", type=int, choices=tuple(REGISTRATION), default=5980)
         if name == "canary":
             case.add_argument("--locator")
         for key in (*fields, "output"):

@@ -175,6 +175,14 @@ def test_reopen_archive_carries_complete_native_product_and_verifies_every_endpo
     with pytest.raises(SourceFinalizationRequired, match="endpoint audit identity"):
         verify(output, "kg", water.PROFILE)
     portable[0]["audit"]["sha256"] = file_identity(audit)["sha256"]
+    extra = (
+        "mediadive.solution:1\tbiolink:has_part\tCHEBI:15377\tmediadive.solution:1#recipe/3959\t"
+        f"{canonical_json(raw).decode()}\n"
+    )
+    edges.write_text(header + "".join(rows) + extra)
+    write(output, members, provenance)
+    with pytest.raises(SourceFinalizationRequired, match="additional original water"):
+        verify(output, "kg", water.PROFILE)
     edges.write_text(header + "".join(rows[:-1]))
     write(output, members, provenance)
     with pytest.raises(SourceFinalizationRequired):

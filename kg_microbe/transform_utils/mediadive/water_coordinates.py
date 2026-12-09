@@ -156,6 +156,9 @@ def observe_edge(row, coverage, seen):
     key = row.get("source_assertion_id", "")
     ingredient = row["predicate"] == "biolink:has_part" and row["subject"].startswith("mediadive.solution:")
     if key not in coverage and not (ingredient and row["object"] in {SOURCE, OWNER}):
+        if ingredient and row.get("source_record"):
+            original = read_json(row["source_record"].encode())
+            require(original.get("compound_id") != 4, "additional original water occurrence outside native coverage")
         return
     require(
         ingredient and key in coverage and key not in seen and row["subject"] == key.split("#")[0],

@@ -14,7 +14,7 @@ from lxml import etree
 
 from kg_microbe.utils.ingredient_bundle_contract import read_json
 from kg_microbe.utils.stable_ingredient_kgx import STABLE_PREFIX
-from scripts import mim_conservative_refresh, mim_reviewed_release, refresh_reviewed_mim
+from scripts import mim_conservative_refresh, mim_reviewed_release, mim_successor_release, refresh_reviewed_mim
 
 NATIVE_VALIDATOR = "src/mediaingredientmech/stable_ids.py"
 NATIVE_CATEGORY_VALIDATOR = "src/mediaingredientmech/inventory_categories.py"
@@ -32,9 +32,13 @@ SOURCE = "mim_registry"
 PROFILE = "mimprofile:reviewed-registry/v1"
 INVENTORY_CATEGORIES = frozenset({"BIOCHEMICAL_REACTION_SUBSTRATE"})
 EXTERNAL = frozenset({"CHEBI", "cas", "mesh", "NCIT", "MICRO", "FOODON", "ENVO", "UBERON", "BTO"})
-# This initial candidate is qualified only for the independently audited December release.
+# Keep each reviewed generation's manifest paired with its own producer archive and recipe.
 RELEASE_SHA256 = "686f09628ae60a102af2e7199bf366663d1c90fd2672aa6470a65ad388423579"
 ARCHIVE_SHA256 = "27d5a1fa8a21b52e7d4583806f6fd92e7d9fa96f3bafdee316d7de4da2646501"
+SUCCESSOR_GENERATION = (
+    "9948440dff7f71e883689d5521186b0cf021de36b53755fff745effbeb00c86a",
+    "6d2bd025582b894e0db3bfcadc6ac7a6f8b6c83403daa0ae7a41e46978f04260",
+)
 MICRO_SHA256 = "ef21dbfab755143a9c390ad274d4e1405f344f6a8dbfbd749de09af0b4b54910"
 
 
@@ -225,19 +229,22 @@ def selected_inputs(selector):
         all(p.is_absolute() and p.resolve(strict=True) == p for p in (pin_path, archive, release)),
         "Unaliased absolute inputs required",
     )
+    pin_file = Path(pin_path.parent.name) / pin_path.name
     require(
-        pin_path.parent.name == "mappings" and pin_path.name == refresh_reviewed_mim.PIN_FILE.name,
+        pin_file in (refresh_reviewed_mim.PIN_FILE, refresh_reviewed_mim.SUCCESSOR_PIN_FILE),
         "Invalid ordinary pin path",
     )
     require(sha(pin_path.read_bytes()) == spec["release_pin_sha256"], "Reviewed release pin changed")
-    pin = refresh_reviewed_mim.load_release_pin(pin_path.parent.parent)
+    pin = refresh_reviewed_mim.load_release_pin(pin_path.parent.parent, pin_file)
+    recipe = pin.get("export_recipe", {}).get("id")
     require(
-        pin.get("export_recipe", {}).get("id") == refresh_reviewed_mim.STABLE_RECIPE,
+        recipe in (refresh_reviewed_mim.STABLE_RECIPE, mim_successor_release.RECIPE),
         "Stable withdrawal-aware immutable release required",
     )
     require(
-        (pin["manifest_sha256"], pin["source_archive"]["sha256"]) == (RELEASE_SHA256, ARCHIVE_SHA256),
-        "Registry scope requires the independently reviewed December generation",
+        (pin["manifest_sha256"], pin["source_archive"]["sha256"])
+        == (SUCCESSOR_GENERATION if recipe == mim_successor_release.RECIPE else (RELEASE_SHA256, ARCHIVE_SHA256)),
+        "Registry scope requires an independently reviewed release generation",
     )
     paths = {
         "registry_selection": selector,

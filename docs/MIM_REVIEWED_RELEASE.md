@@ -1,5 +1,26 @@
 # Reviewed MIM releases in KGM
 
+## December successor candidate
+
+The [paired successor review](https://github.com/CultureBotAI/MediaIngredientMech/pull/1704)
+can be selected explicitly for an isolated ordinary refresh. Supply the unpacked
+reviewed package and the **source** tarball from the URL in
+`mappings/mim_reviewed_successor.json`. These are different archives.
+
+```bash
+poetry run python -m scripts.refresh_reviewed_mim \
+  --release-pin mappings/mim_reviewed_successor.json \
+  --release-directory "$release" --source-archive "$source_archive" \
+  --data-root "$kgm_data" --output-directory "$new_candidate"
+```
+
+The importer verifies the archived selector, both current reviews, their source
+and owner digests, and every current decision against the canonical SSSOM row.
+It checks historical withdrawals at their original coordinates and excludes the
+withdrawn mapping triples from current support regardless of row order.
+The private registry transform can consume the same pin in its existing
+`selection.json`. Source-to-ingredient admissions retain their separate authority.
+
 ## Status and scope
 
 The authorized update in [#1788](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/1788)

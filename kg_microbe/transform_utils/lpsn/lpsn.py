@@ -723,7 +723,9 @@ class LPSNTransform(Transform):
         genus = (row.get(COL_GENUS) or "").strip()
         sp = (row.get(COL_SP_EPITHET) or "").strip()
         subsp = (row.get(COL_SUBSP_EPITHET) or "").strip()
-        name_parts = [p for p in (genus, sp, subsp) if p]
+        name_parts = [p for p in (genus, sp) if p]
+        if subsp:
+            name_parts.extend(("subsp.", subsp))
         name = " ".join(name_parts)
 
         description = (row.get(COL_AUTHORS) or "").strip()

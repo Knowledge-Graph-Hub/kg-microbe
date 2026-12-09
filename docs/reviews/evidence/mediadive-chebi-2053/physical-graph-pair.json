@@ -1,0 +1,40 @@
+{
+  "by_added_graph_source": {
+    "chebi": {
+      "cumulative_protected_without_a_name_or_type": 0,
+      "cumulative_referenced_without_a_node": 0,
+      "cumulative_unresolved_by_namespace": {},
+      "first_cumulative_unresolved": [],
+      "source_mixture_declarations": [
+        {
+          "category": "biolink:ChemicalEntity",
+          "name": "mixture"
+        }
+      ],
+      "source_mixture_references_by_predicate": {
+        "biolink:subclass_of": 135
+      }
+    },
+    "mediadive": {
+      "cumulative_protected_without_a_name_or_type": 1,
+      "cumulative_referenced_without_a_node": 1,
+      "cumulative_unresolved_by_namespace": {
+        "CHEBI": 1
+      },
+      "first_cumulative_unresolved": [
+        "CHEBI:60004"
+      ],
+      "source_mixture_declarations": [],
+      "source_mixture_references_by_predicate": {
+        "biolink:subclass_of": 5442
+      }
+    }
+  },
+  "scope": "original_graph_inputs_before_merge",
+  "sha256": {
+    "chebi_edges": "9a74dd1a3d92a5f82fd7361c58d1ba971abde1f8ebb5c8f2ed0c77990544e1e1",
+    "chebi_nodes": "02024ca0a29cafaac16b43a06a786edd0368a8a646b75ab1002b6239c1219f60",
+    "mediadive_edges": "470ff6c8f623be5f3fd21931e1f193e59c1b7f361395b41ad3e5cfbd423196a1",
+    "mediadive_nodes": "52b828d951a4be6c7c733c9de2777d21de70240e7a9376102cd1402600d07948"
+  }
+}

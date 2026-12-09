@@ -59,3 +59,42 @@ ingredient acceptance is tracked separately.
 [Production requirement](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/1985) ·
 [Ordinary archive prerequisites](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/1995) ·
 [Publication handoff](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/2000)
+
+## Select the build whose inputs should count
+
+An ordinary strict merge records each graph input that KGX selected and the
+registered producer, graph file, completion record and fingerprint that passed
+admission for that input. A producer checked only as an upstream dependency
+does not appear in this list. Each compressed destination also emits
+`<destination>_admitted_inputs.json`. That detached manifest identifies
+the physical archive by byte size and SHA-256. Retain it with the build job
+that produced the intended archive.
+
+For standalone readback, add a `build_input_manifest` field to the ingredient
+selection JSON. Use the trusted manifest from the chosen job and its
+independently retained SHA-256.
+
+```json
+"build_input_manifest": {
+  "path": "/build-evidence/merged-kg_admitted_inputs.json",
+  "sha256": "<64 hexadecimal characters from the selected build>"
+}
+```
+
+```sh
+poetry run kg check-ingredient-release selection.json --archive /artifacts/merged-kg.tar.gz --show-rows
+```
+
+A live gated merge can select its planned, absolute destination paths before
+compression by supplying `"build_input_manifest": {"publish_paths":
+["/artifacts/merged-kg_admitted_inputs.json"]}`. The merge checks its staged
+manifest and archive before publication. A later standalone readback requires
+the retained manifest and its digest.
+
+`archive` reports the physical MediaDive occurrence check.
+`archive_input_participation` records whether the archive contains the
+admitted inputs for every configured ordinary source. A pinned source subset
+returns `verified_different_source_roster`. Archives from earlier builds can
+still return `mediadive_occurrences_match` alongside
+`historical_participation_unverified`. A complete input roster satisfies one
+build requirement. Remaining scientific blockers appear in `blockers`.

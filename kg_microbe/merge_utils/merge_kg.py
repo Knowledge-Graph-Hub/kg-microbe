@@ -13,6 +13,7 @@ from typing import Dict, List, Optional
 import networkx as nx  # type: ignore
 import yaml
 
+from kg_microbe.merge_utils import source_participation
 from kg_microbe.merge_utils.artifact_manifest import (
     build_provenance,
     file_identity,
@@ -154,6 +155,7 @@ def _validate_release_destinations(config: Dict) -> Dict:
             "_edges.tsv",
             "_reference_resolution.tsv",
             "_manifest.json",
+            source_participation.SUFFIX,
             ".tar.gz",
             QUALIFICATION_SUFFIX,
         )
@@ -239,6 +241,13 @@ def load_and_merge(
         )
     ]
     qualifications = selected_qualifications(admission, selected_paths)
+    participating = source_participation.graph_inputs(
+        config,
+        Path(yaml_file),
+        sources,
+        admission,
+        lambda filename: _source_filename_at_original_location(filename, Path(yaml_file).resolve().parent),
+    )
     if required_mediadive_ingredient is not None:
         from kg_microbe.transform_utils.mediadive.reviewed_ingredient import require_selection
 
@@ -276,6 +285,7 @@ def load_and_merge(
             expected_graph_members=identities,
             native_declarations=getattr(admission, "gold_native_declarations", None),
             source_qualifications=qualifications,
+            **({"admitted_graph_inputs": participating} if participating is not None else {}),
             **({"registry_receipt": registry.receipt} if registry else {}),
         )
         if admission is not None:
@@ -289,6 +299,10 @@ def load_and_merge(
                     Path(ingredient_release_gate),
                     expected_source=candidate_source,
                     archive=staged_output / (destination["filename"] + ".tar.gz"),
+                    staged_build_manifest=(
+                        staged_output / (destination["filename"] + source_participation.SUFFIX),
+                        final_output / (destination["filename"] + source_participation.SUFFIX),
+                    ),
                 )
                 if not report["production_ready"]:
                     raise ValueError("Incomplete production ingredient archive: " + ", ".join(report["blockers"]))
@@ -376,6 +390,7 @@ def _validate_publication_paths(config: Dict, config_file: Path, *, protected_pa
             "_edges.tsv",
             "_reference_resolution.tsv",
             "_manifest.json",
+            source_participation.SUFFIX,
             ".tar.gz",
             QUALIFICATION_SUFFIX,
         ):
@@ -477,7 +492,12 @@ def _publish_staged_outputs(
     written = set()
     # Ship archive/manifest markers last. This does not claim cross-file
     # atomicity for loose pairs or several independent destinations.
-    staged_files.sort(key=lambda path: path.name.endswith((".tar.gz", "_manifest.json")))
+    staged_files.sort(
+        key=lambda path: (
+            path.name.endswith(source_participation.SUFFIX),
+            path.name.endswith((".tar.gz", "_manifest.json")),
+        )
+    )
     for staged in staged_files:
         published = final_output / staged.relative_to(staged_output)
         published.parent.mkdir(parents=True, exist_ok=True)
@@ -498,6 +518,7 @@ def _cleanup_merged_outputs(
     expected_graph_members: Optional[Dict] = None,
     native_declarations=None,
     source_qualifications=(),
+    admitted_graph_inputs=None,
     registry_receipt=None,
 ) -> set:
     r"""
@@ -630,6 +651,8 @@ def _cleanup_merged_outputs(
             )
             diagnostic = config.get("configuration", {}).get("allow_unfinalized_sources", False)
             provenance["source_finalization"] = {"required": not diagnostic, "diagnostic_opt_out": diagnostic}
+            if admitted_graph_inputs is not None:
+                provenance["admitted_graph_inputs"] = admitted_graph_inputs
             qualification_files, qualification_identities, qualifications = package_qualifications(
                 source_qualifications, output_dir, base
             )
@@ -689,6 +712,10 @@ def _cleanup_merged_outputs(
                     from kg_microbe.transform_utils.mediadive.reviewed_ingredient import verify_archive
 
                     verify_archive(archive, base, ingredient_profile)
+                if admitted_graph_inputs is not None:
+                    receipt = output_dir / (base + source_participation.SUFFIX)
+                    source_participation.write_receipt(receipt, archive, admitted_graph_inputs)
+                    written.add(receipt)
                 progress.advance(3 + len(qualification_files))
             nodes_file.unlink(missing_ok=True)
             edges_file.unlink(missing_ok=True)

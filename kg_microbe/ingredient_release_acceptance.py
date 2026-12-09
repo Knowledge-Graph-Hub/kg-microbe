@@ -11,12 +11,14 @@ import yaml
 from kg_microbe.merge_utils.source_admission import SourceAdmission
 from kg_microbe.transform_utils.mediadive import recipe_identity
 from kg_microbe.transform_utils.mediadive import reviewed_ingredient as jcm
+from kg_microbe.transform_utils.mediadive import water_coordinates as water
 from kg_microbe.transform_utils.mim_registry.registry import load_registry_release, require
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.stable_ingredient_kgx import stable_graph_id
 from kg_microbe.utils.stable_source_candidate import _head
 
 PROFILE = "ordinary-ingredient-release-1985/v1"
+COORDINATE_PROFILE = "ordinary-ingredient-release-1985/water-coordinates-v1"
 INVENTORY = {
     "aggregate.json": "7360f1fed5daee50d0baae54d16ceceeda8ad5fb0f458a9b8713554e2be636cb",
     "material-source-status.tsv": "762a3c63e0ae63340265da0c0736b14caf10ef8750a1f73c9b9bb2345ede30f4",
@@ -134,7 +136,7 @@ def unambiguous_exact(supported, withheld):
     return exact - ineligible
 
 
-def summarize(original, actual, ledger, exact):
+def summarize(original, actual, ledger, exact, coordinates=None):
     """Count every original ingredient position and preserve unresolved cases for curation."""
     table = Counter()
     for locator, target in actual.items():
@@ -144,6 +146,10 @@ def summarize(original, actual, ledger, exact):
         if locator in ledger:
             jcm.verify_occurrence(ledger, locator, raw)
             owner = jcm.OWNER
+        if coordinates is not None and raw["compound_id"] == 4:
+            expected = water.target(coordinates, locator, raw)
+            water.require(expected == target, "ingredient census differs from native coordinate decision")
+            owner = expected if expected == water.OWNER else None
         table[(provider, target, endpoint_kind(target), identity_status(owner, target, exact))] += 1
     rows = [
         dict(source_id=key[0], endpoint=key[1], emitted_kind=key[2], identity_evidence=key[3], occurrences=n)
@@ -174,7 +180,7 @@ def summarize(original, actual, ledger, exact):
     return summary, rows
 
 
-def archive_result(path, original, actual):
+def archive_result(path, original, actual, expected_profile=jcm.PROFILE):
     """Check the physical archive's original-key/endpoint table without inferring other producers' coverage."""
     if path is None:
         return "unverified"
@@ -189,7 +195,7 @@ def archive_result(path, original, actual):
         require(len(names) == 1, "Expected one physical destination edge table")
         with io.TextIOWrapper(archive.extractfile(names[0]), encoding="utf-8", newline="") as stream:
             require(endpoints(stream, original) == actual, "Archived ingredient endpoints differ from source")
-    jcm.verify_archive(path, names[0].removesuffix("_edges.tsv"))
+    jcm.verify_archive(path, names[0].removesuffix("_edges.tsv"), expected_profile)
     return "mediadive_occurrences_match"
 
 
@@ -229,7 +235,8 @@ def assess(selection_path, *, archive=None, expected_source=None):
     guard = SourceAdmission()
     selector = read_json(guard.capture(selection_path, retain=True))
     require(
-        set(selector) == {"profile", "inventory", "mediadive", "registry"} and selector["profile"] == PROFILE,
+        set(selector) == {"profile", "inventory", "mediadive", "registry"}
+        and selector["profile"] in {PROFILE, COORDINATE_PROFILE},
         "Wrong ingredient release selection",
     )
     source, inventory, registry = (
@@ -242,9 +249,10 @@ def assess(selection_path, *, archive=None, expected_source=None):
     scopes, inventory_media = typed_inventory(guard, inventory)
     marker = guard.capture(source / "source_finalization.json", retain=True)
     report = read_json(marker)
+    source_profile = water.PROFILE if selector["profile"] == COORDINATE_PROFILE else jcm.PROFILE
     require(
         report["source"] == "mediadive"
-        and report["producer_native_inputs"].get("reviewed_ingredient_profile") == jcm.PROFILE,
+        and report["producer_native_inputs"].get("reviewed_ingredient_profile") == source_profile,
         "Missing selected native MediaDive profile",
     )
     for role, expected in jcm.PINS.items():
@@ -258,7 +266,8 @@ def assess(selection_path, *, archive=None, expected_source=None):
         require(
             guard.capture(source / name)["sha256"] == report["members"][name]["sha256"], "Changed physical graph member"
         )
-    jcm.verify_directory(source, ledger)
+    coordinates = water.read_recorded(source_profile, report["consumed_inputs"], guard)
+    jcm.verify_directory(source, ledger, coordinates)
     original = original_occurrences(guard, report)
     with (source / "edges.tsv").open(encoding="utf-8", newline="") as handle:
         actual = endpoints(handle, original)
@@ -276,9 +285,21 @@ def assess(selection_path, *, archive=None, expected_source=None):
             guard.capture(Path(binding["path"]))["sha256"] == binding["sha256"], "Changed bound registry input " + name
         )
     exact = unambiguous_exact(reviewed.supported_rows, reviewed.withheld_rows)
-    summary, rows = summarize(original, actual, ledger, exact)
+    if coordinates is not None:
+        require(
+            owners[water.NATIVE_OWNER]["sha256"] == water.OWNER_SHA
+            and any(
+                row["subject_id"] == water.NATIVE_OWNER
+                and row["object_id"] == water.HELD
+                and row["predicate_id"] == "skos:exactMatch"
+                for row in reviewed.withheld_rows
+            )
+            and (water.OWNER, water.HELD) not in exact,
+            "Water owner or formal external hold differs",
+        )
+    summary, rows = summarize(original, actual, ledger, exact, coordinates)
     archive_sha = guard.capture(archive)["sha256"] if archive else None
-    archived = archive_result(archive, original, actual)
+    archived = archive_result(archive, original, actual, source_profile)
     blockers = []
     if summary["source_ids_with_outstanding_occurrences"]:
         blockers.append("unverified_ingredient_occurrence_identities")
@@ -293,7 +314,7 @@ def assess(selection_path, *, archive=None, expected_source=None):
     code_revision, producer_revision = _head(ROOT), _head(source_root)
     guard.verify()
     return {
-        "profile": PROFILE,
+        "profile": selector["profile"],
         "production_ready": not blockers,
         "blockers": blockers,
         "inventory_sha256": INVENTORY,
@@ -312,7 +333,10 @@ def assess(selection_path, *, archive=None, expected_source=None):
         "mim_revision": SOURCE_REVISION,
         "registry_manifest_sha256": registry_receipt["release_sha256"],
         "original_input_sha256": ORIGINAL,
-        "selected_mapping_and_review_sha256": jcm.PINS,
+        "selected_mapping_and_review_sha256": {
+            **jcm.PINS,
+            **({water.ROLE: water.COVERAGE_SHA} if coordinates is not None else {}),
+        },
         "source_members": report["members"],
         "occurrence_endpoint_sha256": content_sha256(canonical_json(sorted(actual.items()))),
     }, rows

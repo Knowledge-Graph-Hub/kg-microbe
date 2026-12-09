@@ -5,10 +5,12 @@ import io
 import tarfile
 from pathlib import Path
 
+from kg_microbe.ingredient_review_profiles import JCM as PROFILE
+from kg_microbe.ingredient_review_profiles import PROFILES
+from kg_microbe.transform_utils.mediadive import water_coordinates as water
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired
 
-PROFILE = "mediadive-1855-source-v2"
 SOURCE = "mediadive.ingredient:1855"
 OWNER = "MIM.ingredient:0002625"
 NAME = "JCM 403 vitamin solution"
@@ -46,7 +48,7 @@ def require_selection(profile, qualifications):
         for q in qualifications
         if q.get("source") == "mediadive" and q.get("participation") == "graph_input"
     ]
-    require(profile == PROFILE and selected == [PROFILE], "required reviewed MediaDive source did not participate")
+    require(profile in PROFILES and selected == [profile], "required reviewed MediaDive source did not participate")
 
 
 def positions(data):
@@ -74,10 +76,14 @@ def verify_occurrence(ledger, locator, original):
     )
 
 
-def verify_members(nodes, edges, ledger):
+def verify_members(nodes, edges, ledger, coordinates=None):
     """Check the emitted owner and every original position in ordinary graph members."""
     owner_rows = 0
+    water_owners = 0
+    water_seen = set()
     for row in nodes:
+        if coordinates is not None:
+            water_owners += water.observe_node(row)
         if row["id"] == OWNER:
             owner_rows += 1
             require(
@@ -92,6 +98,8 @@ def verify_members(nodes, edges, ledger):
     require(owner_rows == 1, "missing or duplicate qualified owner")
     seen = set()
     for row in edges:
+        if coordinates is not None:
+            water.observe_edge(row, coordinates, water_seen)
         if OWNER in {row["subject"], row["object"]} and {row["subject"], row["object"]} & {
             "MICRO:0000460",
             "kgmicrobe.ingredient:vitamin_solution_see_medium_no_403",
@@ -116,32 +124,66 @@ def verify_members(nodes, edges, ledger):
         verify_occurrence(ledger, locator, read_json(row["source_record"].encode()))
         seen.add(locator)
     require(seen == set(ledger), "missing a reviewed graph occurrence")
+    if coordinates is not None:
+        water.require(
+            water_owners == 1 and water_seen == coordinates.keys(), "incomplete water owner or coordinate coverage"
+        )
 
 
-def verify_directory(directory, ledger):
+def verify_directory(directory, ledger, coordinates=None):
     """Read the physical finalized TSV pair and check its ingredient declarations and occurrences."""
     with (directory / "nodes.tsv").open(newline="") as nodes, (directory / "edges.tsv").open(newline="") as edges:
         verify_members(
             csv.DictReader(nodes, delimiter="\t", quoting=csv.QUOTE_NONE),
             csv.DictReader(edges, delimiter="\t", quoting=csv.QUOTE_NONE),
             ledger,
+            coordinates,
         )
 
 
-def _verify_package(manifest, base, open_member):
+def _verify_package(manifest, base, open_member, expected_profile=None):
     """Reopen the published bodies through the same contract for tar and loose TSV outputs."""
     provenance = manifest["provenance"]
     require(provenance["source_finalization"] == {"required": True, "diagnostic_opt_out": False}, "unfinalized archive")
     reviews = [
-        item["reviewed_ingredient"]
+        item
         for item in provenance["source_qualifications"]
         if item.get("source") == "mediadive"
         and item.get("participation") == "graph_input"
         and "reviewed_ingredient" in item
     ]
     ledger_name = f"{base}_reviewed_mediadive_ingredients.tsv"
+    require(len(reviews) == 1, "archive requires one selected review")
+    qualification = reviews[0]
+    profile = qualification["reviewed_ingredient"].get("profile")
     require(
-        reviews == [{"profile": PROFILE, "ledger": ledger_name, "input_sha256": PINS}],
+        profile in PROFILES and (expected_profile is None or profile == expected_profile),
+        "different archived selection",
+    )
+    expected = {"profile": profile, "ledger": ledger_name, "input_sha256": PINS}
+    coordinates = None
+    if profile == water.PROFILE:
+        from kg_microbe.merge_utils.artifact_manifest import stream_identity
+        from kg_microbe.merge_utils.source_qualifications import QUALIFICATION_SUFFIX
+
+        audit_name = f"{base}{QUALIFICATION_SUFFIX}"
+        with open_member(audit_name) as stream:
+            audit = stream_identity(stream)
+        require(
+            qualification.get("audit") == {"name": audit_name, **audit}
+            and manifest["members"].get(audit_name) == audit,
+            "endpoint audit identity differs from its physical member",
+        )
+        coverage_name = f"{base}_mim_water_coordinate_coverage.json"
+        expected["coordinates"] = {
+            "file": coverage_name,
+            "sha256": water.COVERAGE_SHA,
+            "consumer_claims_sha256": water.CLAIMS_SHA,
+        }
+        with open_member(coverage_name) as stream:
+            coordinates = water.positions(stream.read())
+    require(
+        qualification["reviewed_ingredient"] == expected,
         "archive lost its selected review",
     )
     with open_member(ledger_name) as ledger_handle:
@@ -154,17 +196,23 @@ def _verify_package(manifest, base, open_member):
             csv.DictReader(nodes, delimiter="\t", quoting=csv.QUOTE_NONE),
             csv.DictReader(edges, delimiter="\t", quoting=csv.QUOTE_NONE),
             ledger,
+            coordinates,
         )
 
 
-def verify_archive(path, base):
+def verify_archive(path, base, expected_profile=None):
     """Read the physical compressed destination before publication."""
     with tarfile.open(path, "r:gz") as archive:
         with archive.extractfile("manifest.json") as stream:
             manifest = read_json(stream.read())
-        _verify_package(manifest, base, archive.extractfile)
+        _verify_package(manifest, base, archive.extractfile, expected_profile)
 
 
-def verify_loose(manifest_path, base):
+def verify_loose(manifest_path, base, expected_profile=None):
     """Read the physical loose graph destination before publication."""
-    _verify_package(read_json(manifest_path.read_bytes()), base, lambda name: (manifest_path.parent / name).open("rb"))
+    _verify_package(
+        read_json(manifest_path.read_bytes()),
+        base,
+        lambda name: (manifest_path.parent / name).open("rb"),
+        expected_profile,
+    )

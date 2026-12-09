@@ -64,9 +64,9 @@ from kg_microbe.utils.source_finalization import SourceFinalizationRequired
 DEFAULT_POLICY = (
     Path(__file__).resolve().parents[3] / "mappings/canonical/microbedecoder_bacdive_join_dispositions.json"
 )
-POLICY_SHA256 = "63526dcf3f37046f2c4c410827d7d16f62289ca4c8ff425c57970415c81d37be"
-EVIDENCE_SHA256 = "bdb9d22337ca5f6adac6fbf585a64372180f70f506aeb8cde376abc0ff98c453"
-DECISIONS_SHA256 = "bbe8fb1cfcbf86baa52111600ad062f406e9fd4d0cf9c5c4d8b7196e19b47d20"
+POLICY_SHA256 = "13fe60b3c4400c77e4354211b3927fac5fb8a2cb0dffe3d0f5cbffd5bfa30957"
+EVIDENCE_SHA256 = "0c8eae4a9897327f6ebb340e7a05e13db0d3aee2cab94bc70eb64228abeb9e2c"
+DECISIONS_SHA256 = "662ea4bda8b93c655ff05456558fdf09c4fcb2a974ed5a54f905a1a1324ac5e0"
 CONTRACT_KEY = "bacdive_join_dispositions"
 AUDIT_FILE = "bacdive_join_dispositions.tsv"
 ROLE_POLICY = "bacdive_join_policy"
@@ -93,6 +93,7 @@ AUDIT_FIELDS = (
 )
 _DISPOSITION = "quarantine_contradicted_record_join"
 SAME_SPECIES_DISPOSITION = "withhold_wrong_strain_attribution_within_supported_species"
+OTHER_SUBSPECIES_FAMILY = "reported_deposit_of_other_subspecies_without_verified_replacement"
 SAME_SPECIES_FAMILY = "different_deposits_same_accepted_species"
 SNAPSHOT_DISPOSITION = "retain_on_record_scoped_source_node_without_taxon_identity"
 _RECORD_PREFIX = SOURCE_RECORD_PREFIX + "microbedecoder_bacdive_"
@@ -258,6 +259,32 @@ def _verify_taxonomic_witness(row, rule, witness, accepted, gss, accepted_ids):
     family = rule["witness_family"]
     if family != witness["primary_witness"]["witness_family"]:
         _fail("finite witness family changed")
+    if family == OTHER_SUBSPECIES_FAMILY:
+        identity = witness["strain_identity"]
+        neighbor = identity["neighbor"]
+        reported = identity["reported_record"]
+        native_deposits = {item.strip() for item in row["Strain"].split(";")}
+        other_deposits = set(neighbor["type_designations"])
+        reported_deposits = {reported["strain_designation"], *reported["deposits"]}
+        if (
+            native_deposits != set(identity["type_designations"])
+            or row["GTDB_ID"] != identity["assembly"]
+            or identity["assembly_strain"] not in native_deposits
+            or str(reported["bacdive_id"]) != rule["bacdive_id"]
+            or not set(reported["deposits"])
+            or not reported["strain_designation"]
+            or not reported_deposits <= other_deposits
+            or not native_deposits.isdisjoint(other_deposits)
+            or neighbor["lpsn"] == accepted
+            or accepted_ids.get(neighbor["lpsn"], neighbor["lpsn"]) != neighbor["lpsn"]
+            or identity["verified_replacement_bacdive_id"] is not None
+            or not all(
+                k in gss and _hash(_json(gss[k]).encode()) == witness["gss_row_sha256"].get(k)
+                for k in (accepted, neighbor["lpsn"])
+            )
+        ):
+            _fail("distinct subspecies, native deposit or no-replacement witness drift")
+        return
     if family == SAME_SPECIES_FAMILY:
         identity = witness["strain_identity"]
         native_deposits = {s.strip() for s in row["Strain"].split(";")}
@@ -437,7 +464,7 @@ class BacDiveJoinGuard:
                     or self.evidence.get("snapshot_observation_disposition") != SNAPSHOT_DISPOSITION
                 ):
                     _fail("approved snapshot disposition or complete occurrence witness changed")
-                if rule["witness_family"] in {"distinct_type_strains", SAME_SPECIES_FAMILY}:
+                if rule["witness_family"] in {"distinct_type_strains", SAME_SPECIES_FAMILY, OTHER_SUBSPECIES_FAMILY}:
                     if _hash(_json(sorted(keys)).encode()) != projection["source_values_sha256"]:
                         _fail("complete native snapshot projection drift")
                     audit_hashes = projection["emitted_audit_row_sha256"]

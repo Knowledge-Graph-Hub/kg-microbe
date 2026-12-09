@@ -2,6 +2,70 @@
   "cases": [
     {
       "gss_row_sha256": {
+        "37094": "dbc0921e0c9c1fc6e8285dde488751f3493e653a06dc61f0f566fee8447b5dcd",
+        "37844": "75b198c71b6828f6525cad34bf876ad5d23a7a54f24413445e0d4942345f8059"
+      },
+      "ordinal": 16674,
+      "primary_witness": {
+        "doi": "10.1099/ijsem.0.005777",
+        "pmid": "36884370",
+        "reviewed_locator": "Printed pages 15 and 16, subspecies descriptions and type deposits.",
+        "reviewed_pdf_sha256": "39f63f04a6e410cda740c81e6f99240f1211c0fa05712e3007d200aa0f3da68d",
+        "witness_family": "reported_deposit_of_other_subspecies_without_verified_replacement"
+      },
+      "snapshot_projection": {
+        "emitted_audit_row_sha256": [],
+        "normalization_audit_sha256": "a8ac1d47fe2d9454a6b01e3726704292f40e6d8f7448714f723f0687b89d8ae4",
+        "source_values_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "strain_identity": {
+        "assembly": "RS_GCF_022602435.1",
+        "assembly_metadata_sha256": "87dcd85607bb13e27dc7cc520fc6c888bef618b34689a1510a443803ca468615",
+        "assembly_strain": "K24",
+        "bacdive_download_sha256": "57344e55e5683d168b735b6f186fd239d5637820d0c1559a210945bca883cea2",
+        "lpsn_metadata_sha256": {
+          "37094": "492289e760041a79f69d2efdc7a54e49ce02c38eb4201472febf279fee142db9",
+          "37844": "d9c83694bbbc6918894a0e8834a73ef7902688f800c8aa42d9b995002b05154e"
+        },
+        "neighbor": {
+          "assembly": "RS_GCF_018494055.1",
+          "lpsn": "37094",
+          "native_record_sha256": "20e0f820a7a7239b3046e88e86fcd5e0b71f56b6ed88736cf34e09156588bdad",
+          "ordinal": 16673,
+          "type_designations": [
+            "2.1A",
+            "CECT 8502",
+            "LMG 27956",
+            "S256"
+          ]
+        },
+        "record_token_scan": {
+          "K24": 3,
+          "LMG32785": 0,
+          "NCCB100924": 0,
+          "all_records": 99392,
+          "genus_K24": 0,
+          "genus_records": 9
+        },
+        "reported_record": {
+          "array_index": 90351,
+          "bacdive_id": 167350,
+          "deposits": [
+            "CECT 8502",
+            "LMG 27956"
+          ],
+          "strain_designation": "2.1A"
+        },
+        "type_designations": [
+          "K24",
+          "LMG 32785",
+          "NCCB 100924"
+        ],
+        "verified_replacement_bacdive_id": null
+      }
+    },
+    {
+      "gss_row_sha256": {
         "17238": "094a08eef7a587f891722563e92f8b2bdd53733f92a45a3bf2c03e8e0517a865",
         "772655": "42014beb464c81bbf4410f5474188b48715cfaac5a17537cb1f7b3be1a156776"
       },

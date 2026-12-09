@@ -62,11 +62,16 @@ def _check_selected_audits(transform, row, subject, expected, authority_path):
     return len(observed)
 
 
-def _independent_species_memberships(path):
+def _independent_species_memberships(path, case):
     """Bind the actual frozen BacDive producer rows supporting both same-species memberships."""
     digest = hashlib.sha256()
     selected = []
     expected = {b"kgmicrobe.strain:bacdive_13191", b"kgmicrobe.strain:bacdive_13192"}
+    taxon = b"lpsn:17238"
+    if case == "k24":
+        expected = {b"kgmicrobe.strain:bacdive_167350"}
+        taxon = b"lpsn:792508"
+    prefixes = tuple(subject + b"\t" for subject in expected)
     with path.open("rb") as stream:
         header = stream.readline()
         digest.update(header)
@@ -74,21 +79,21 @@ def _independent_species_memberships(path):
             raise ValueError("Unexpected BacDive producer edge schema")
         for ordinal, line in enumerate(stream, 1):
             digest.update(line)
-            if not line.startswith((b"kgmicrobe.strain:bacdive_13191\t", b"kgmicrobe.strain:bacdive_13192\t")):
+            if not line.startswith(prefixes):
                 continue
             fields = line.split(b"\t", 5)[:5]
-            if fields[1:] == [b"biolink:subclass_of", b"lpsn:17238", b"rdfs:subClassOf", b"infores:bacdive"]:
+            if fields[1:] == [b"biolink:subclass_of", taxon, b"rdfs:subClassOf", b"infores:bacdive"]:
                 selected.append(
                     {
                         "subject": fields[0].decode(),
-                        "object": "lpsn:17238",
+                        "object": taxon.decode(),
                         "source": "infores:bacdive",
                         "producer_ordinal": ordinal,
                         "full_row_sha256": hashlib.sha256(line).hexdigest(),
                     }
                 )
     if digest.hexdigest() != "94ad93a5f610338a9eaf6df4cfd5114779e54d9b9a82197fd9b029c94f3e0591" or (
-        len(selected) != 2 or {item["subject"].encode() for item in selected} != expected
+        len(selected) != len(expected) or {item["subject"].encode() for item in selected} != expected
     ):
         raise ValueError("Independent BacDive producer or membership evidence changed")
     return {"source_sha256": digest.hexdigest(), "assertions": selected}
@@ -102,12 +107,15 @@ def replay(raw_dir, assembly_nodes, include_neighbor, audit_authority=None, case
     transform._assembly_declared, transform._assembly_aliases = load_assembly_aliases(assembly_nodes)
     transform.begin_consumed_inputs()
     raw_path = raw_dir / "database.csv"
-    if case == "row339":
-        if bacdive_edges is None:
-            raise ValueError("Row 339 requires the independent BacDive producer edge file")
+    if case in ("row339", "k24") and bacdive_edges is None:
+        raise ValueError("The independent BacDive producer edge file is required")
+    if case == "k24":
+        positions = [339, 1084, 1085, 16673, 16674] if include_neighbor else [16674]
+    elif case == "row339":
         positions = [339, 1084, 1085] if include_neighbor else [339]
     else:
         positions = [1084, 1085] if include_neighbor else [1084]
+    target_ordinal = {"fr12": 1084, "row339": 339, "k24": 16674}[case]
     records = []
     refusals = []
     normalization_counts = {}
@@ -140,7 +148,7 @@ def replay(raw_dir, assembly_nodes, include_neighbor, audit_authority=None, case
             transform._source_record = f"sha256:{guard.policy['source_sha256']}#record={ordinal}"
             accepted = guard.accepted.get(row["LPSN_ID"], row["LPSN_ID"])
             transform._emit_crosswalk_edges("lpsn:" + accepted, row, Writer(lambda node: None), Writer(capture_claim))
-            if audit_authority and (ordinal == positions[0] or transform._source_record in guard.selected):
+            if audit_authority and (ordinal == target_ordinal or transform._source_record in guard.selected):
                 selected = guard.selected[transform._source_record]
                 normalization_counts[str(ordinal)] = _check_selected_audits(
                     transform, row, "lpsn:" + accepted, selected["phenotype_audit_hashes"], audit_authority
@@ -159,8 +167,8 @@ def replay(raw_dir, assembly_nodes, include_neighbor, audit_authority=None, case
     }
     if audit_authority:
         report["verified_normalization_audit_counts"] = normalization_counts
-    if case == "row339":
-        report["preserved_independent_bacdive_memberships"] = _independent_species_memberships(bacdive_edges)
+    if case in ("row339", "k24"):
+        report["preserved_independent_bacdive_memberships"] = _independent_species_memberships(bacdive_edges, case)
         report["refusal_dispositions"] = dispositions
     return report
 
@@ -169,7 +177,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--raw-dir", required=True, type=Path)
     parser.add_argument("--gtdb-nodes", required=True, type=Path)
-    parser.add_argument("--case", choices=["fr12", "row339"], default="fr12")
+    parser.add_argument("--case", choices=["fr12", "row339", "k24"], default="fr12")
     parser.add_argument("--bacdive-edges", type=Path)
     parser.add_argument("--include-neighbor", "--include-controls", action="store_true")
     parser.add_argument(

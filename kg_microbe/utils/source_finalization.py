@@ -1,11 +1,14 @@
 """Explicit, audited source normalization before source fingerprints and KGX merge (#1082)."""
 
 import csv
+import errno
 import hashlib
 import inspect
 import json
 import os
 import shutil
+import stat
+import sys
 import tempfile
 from collections import Counter
 from contextlib import ExitStack, contextmanager
@@ -158,33 +161,121 @@ def verify_consumed_inputs(transform, *, native_output_dir=None, raw_input_bindi
         _verify_ncbi_raw_root(transform, raw_input_binding)
 
 
+def _clone_parser_file(source, directory, filename):
+    """Clone this open regular file into a private directory on Darwin when its filesystem permits it."""
+    if sys.platform != "darwin":
+        return False
+    import ctypes
+
+    native = getattr(ctypes.CDLL(None, use_errno=True), "fclonefileat", None)
+    if native is None:
+        return False
+    native.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint32]
+    native.restype = ctypes.c_int
+    # CLONE_NOOWNERCOPY. The caller owns the private destination and its access mode.
+    if native(source.fileno(), directory, os.fsencode(filename), 0x0002) == 0:
+        return True
+    code = ctypes.get_errno()
+    if code in {errno.ENOSYS, errno.EXDEV, errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOTTY}:
+        return False
+    raise OSError(code, os.strerror(code), filename)
+
+
+def _file_state(info):
+    """Retain the identity and mutation clocks of a selected file or directory."""
+    return info.st_dev, info.st_ino, info.st_mode, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def _snapshot_digest(stream):
+    """Hash the held descriptor without depending on a mutable pathname or its parser offset."""
+    stream.seek(0)
+    digest = hashlib.sha256()
+    for block in iter(lambda: stream.read(1024 * 1024), b""):
+        digest.update(block)
+    stream.seek(0)
+    return digest.hexdigest()
+
+
 @contextmanager
 def snapshot_consumed_input(transform, name, path, *, binary=False):
-    """Yield immutable text or binary bytes; stream-copy/hash before parsing."""
-    path = Path(path).resolve()
+    """Yield the same private, byte-verified parser input through a clone or a bounded streaming copy."""
+    locator = Path(path).absolute()
     if not isinstance(name, str) or not name:
         raise ValueError("A consumed input requires a nonempty logical name")
-    # Owned temporary storage bounds memory even for large lookup TSVs. Open a
-    # separate O_RDONLY parser handle: wrapping w+b directly would expose write
-    # methods through both the text and underlying buffer APIs.
     try:
-        with tempfile.NamedTemporaryFile(mode="w+b", dir=transform.output_dir) as snapshot_file:
-            digest = hashlib.sha256()
-            with path.open("rb") as source:
-                for block in iter(lambda: source.read(1024 * 1024), b""):
-                    snapshot_file.write(block)
-                    digest.update(block)
-            snapshot_file.flush()
-            expected = {"path": str(path), "sha256": digest.hexdigest()}
+        path = locator.resolve(strict=True)
+        with ExitStack() as stack:
+            scratch = stack.enter_context(tempfile.TemporaryDirectory(prefix=".consumed-", dir=transform.output_dir))
+            directory = Path(scratch).absolute()
+            snapshot = directory / "parser-input"
+            dir_fd = None
+            if os.open in os.supports_dir_fd:
+                dir_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+                stack.callback(os.close, dir_fd)
+
+            def open_original(selected, flags):
+                return os.open(selected, flags | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+
+            def open_private(selected, flags):
+                return os.open(
+                    selected if dir_fd is None else snapshot.name,
+                    flags | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0),
+                    0o600,
+                    dir_fd=dir_fd,
+                )
+
+            source = stack.enter_context(open(path, "rb", opener=open_original))
+            original = os.fstat(source.fileno())
+            if not stat.S_ISREG(original.st_mode) or not os.path.samestat(original, path.lstat()):
+                raise SourceFinalizationRequired(f"Consumed input {name!r} is not the selected regular file")
+            if dir_fd is None or not _clone_parser_file(source, dir_fd, snapshot.name):
+                if shutil.disk_usage(directory).free < original.st_size:
+                    raise OSError(errno.ENOSPC, "insufficient space for private consumed-input copy", str(directory))
+                with open(snapshot, "xb", opener=open_private) as writer:
+                    shutil.copyfileobj(source, writer, 1024 * 1024)
+            private = stack.enter_context(open(snapshot, "rb", opener=open_private))
+            info = os.fstat(private.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or os.path.samestat(original, info):
+                raise SourceFinalizationRequired(f"Consumed input {name!r} lacks an independent private inode")
+            if hasattr(os, "fchmod"):
+                os.fchmod(private.fileno(), 0o400)
+            original_state = _file_state(original)
+            private_state = _file_state(os.fstat(private.fileno()))
+            directory_state = _file_state(os.fstat(dir_fd) if dir_fd is not None else directory.stat())
+            digest = _snapshot_digest(source)
+
+            def verify():
+                """Recheck the held descriptors and live paths after hashing the parser input."""
+                private_digest = _snapshot_digest(private)
+                try:
+                    current = (
+                        private_digest == digest
+                        and _file_state(os.fstat(private.fileno())) == private_state
+                        and _file_state(os.fstat(source.fileno())) == original_state
+                        and _file_state(directory.lstat()) == directory_state
+                        and _file_state(snapshot.lstat()) == private_state
+                        and _file_state(path.lstat()) == original_state
+                        and locator.resolve(strict=True) == path
+                    )
+                except (FileNotFoundError, NotADirectoryError):
+                    current = False
+                if not current:
+                    raise SourceFinalizationRequired(f"Consumed input {name!r} changed or missing: {path}")
+
+            verify()
+            expected = {"path": str(path), "sha256": digest}
             previous = transform._consumed_input_snapshots.get(name)
             if previous is not None and previous != expected:
                 raise SourceFinalizationRequired(f"Consumed input {name!r} changed within one producer run: {path}")
-            _verify_input_snapshot(name, expected)
             transform._consumed_input_snapshots[name] = expected
             options = {} if binary else {"encoding": "utf-8", "newline": ""}
-            with open(snapshot_file.name, "rb" if binary else "r", **options) as reader:
+            with open(snapshot, "rb" if binary else "r", opener=open_private, **options) as reader:
+                if _file_state(os.fstat(reader.fileno())) != private_state:
+                    raise SourceFinalizationRequired(f"Consumed input {name!r} parser reopened another file")
                 yield reader
-            _verify_input_snapshot(name, expected)
+            if _snapshot_digest(source) != digest:
+                raise SourceFinalizationRequired(f"Consumed input {name!r} changed or missing: {path}")
+            verify()
     except BaseException as exc:
         # A caller that catches a parse failure must not later certify partial
         # consumption. Only an explicit new producer run resets this failure.

@@ -111,3 +111,28 @@ def test_original_and_derived_roles_are_independently_conserved():
     ):
         with pytest.raises(SourceFinalizationRequired):
             positions.observe_material({**graph, key: value}, set())
+
+
+def test_recipe_reference_and_stock_keep_distinct_identifiers():
+    """Reject same-material mappings between the stock owner and provider recipe in either direction."""
+    spec, bodies, _ = nested_fixture()
+    positions = nested.Positions(spec, bodies[nested.ROLE])
+    for recipe in (
+        positions.source_id,
+        "https://mediadive.dsmz.de/solution/91",
+        "https://mediadive.dsmz.de/rest/solution/91",
+    ):
+        for owner in positions.aliases:
+            for left, right in ((recipe, owner), (owner, recipe)):
+                with pytest.raises(SourceFinalizationRequired, match="identity mapping"):
+                    positions.observe_material(
+                        {
+                            "subject": left,
+                            "object": right,
+                            "predicate": "biolink:related_to",
+                            "relation": "https://www.w3.org/2002/07/owl#sameAs",
+                        },
+                        set(),
+                    )
+                with pytest.raises(SourceFinalizationRequired, match="resolving alias"):
+                    positions.observe_node({"id": left, "xref": f"unrelated|{right}"})

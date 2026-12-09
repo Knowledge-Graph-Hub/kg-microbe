@@ -5,6 +5,8 @@ from pathlib import Path
 
 from kg_microbe.transform_utils.constants import AUTOMATED_AGENT, HAS_PART, KNOWLEDGE_ASSERTION, MIM_KNOWLEDGE_SOURCE
 from kg_microbe.transform_utils.mediadive import input_manifest
+from kg_microbe.transform_utils.mediadive.water_coordinates import EQUIVALENCE
+from kg_microbe.utils.graph_canonicalization import compact_identifier
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.stable_ingredient_kgx import stable_graph_id, stable_identifier_uri
 
@@ -36,6 +38,7 @@ class Positions:
         self.definition_sha = entry["definition_sha256"]
         self.number = int(self.source_id.removeprefix("mediadive.solution:"))
         self.aliases = {self.owner, self.native_owner, stable_identifier_uri(self.native_owner)}
+        self.recipe_ids = {self.source_id, f"https://mediadive.dsmz.de/rest/solution/{self.number}"}
         owner, release = packet["owner"], spec["release"]
         scope = packet["source_files_sha256"]
         self.sssom_sha = scope["sssom"]
@@ -178,6 +181,12 @@ class Positions:
 
     def observe_material(self, row, seen):
         """Verify an added assertion independently of the preserved source observation and quantities."""
+        if any(row.get(field) in EQUIVALENCE for field in ("predicate", "relation")):
+            terms = {row.get("subject", ""), row.get("object", "")}
+            require(
+                not (self.aliases & terms and self.recipe_ids & {compact_identifier(term) for term in terms}),
+                "recipe and reviewed stock acquired an identity mapping",
+            )
         assertion = row.get("source_assertion_id") or ""
         if not assertion.endswith(SUFFIX):
             require(
@@ -205,6 +214,19 @@ class Positions:
 
     def observe_node(self, row):
         """Check the reviewed permanent declaration as projected by the KG source."""
+        identifier = row.get("id") or ""
+        if compact_identifier(identifier) in self.recipe_ids or identifier in self.aliases:
+            aliases = {
+                term for field in ("xref", "same_as", "synonym") for term in (row.get(field) or "").split("|") if term
+            }
+            require(
+                not (
+                    self.aliases & aliases
+                    if compact_identifier(identifier) in self.recipe_ids
+                    else self.recipe_ids & {compact_identifier(term) for term in aliases}
+                ),
+                "recipe and reviewed stock acquired a resolving alias",
+            )
         if row.get("id") != self.owner:
             return False
         require(

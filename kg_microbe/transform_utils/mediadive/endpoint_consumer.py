@@ -286,8 +286,13 @@ def register_qualification(report_path, view):
         value["reviewed_ingredient_profile"] = report["producer_native_inputs"]["reviewed_ingredient_profile"]
         from kg_microbe.transform_utils.mediadive import water_coordinates
 
-        if value["reviewed_ingredient_profile"] == water_coordinates.PROFILE:
+        roles = water_coordinates.coverage_roles(value["reviewed_ingredient_profile"])
+        if water_coordinates.ROLE in roles:
             value["water_coordinate_coverage"] = dict(report["consumed_inputs"][water_coordinates.ROLE])
+        if water_coordinates.ADDITIONAL_ROLE in roles:
+            value["additional_water_coordinate_coverage"] = dict(
+                report["consumed_inputs"][water_coordinates.ADDITIONAL_ROLE]
+            )
     if not hasattr(guard, "source_qualifications"):
         guard.source_qualifications = {}
     previous = guard.source_qualifications.setdefault(str(path), value)

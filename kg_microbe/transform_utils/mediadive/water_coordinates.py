@@ -3,13 +3,17 @@
 from pathlib import Path
 from types import MappingProxyType
 
+from kg_microbe.ingredient_review_profiles import JCM_AND_COMPOSED_WATER as COMBINED_PROFILE
 from kg_microbe.ingredient_review_profiles import JCM_AND_WATER as PROFILE
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired
 
 ROLE = "reviewed_distilled_water_coordinate_coverage"
+ADDITIONAL_ROLE = "reviewed_distilled_water_additional_coordinate_coverage"
 COVERAGE_SHA = "4f34c75a1c8fa92aba53da9778d2d44ba8b16f5c5765d9d3cd8aae7eaebf1f7c"
 CLAIMS_SHA = "adc5c99ce54814e707569934b66b9e5d51fa47664ed705c0ba04604db031a51b"
+ADDITIONAL_COVERAGE_SHA = "c15ac0bf55948cf3d0fab8ccbfbc0668aec7516fc111624039ad7426de85355c"
+ADDITIONAL_CLAIMS_SHA = "e6ac2e0f135994c7d908dc1d72f6912bef8ae5d9b3e3f8929b74600021c436a6"
 NATIVE_OWNER = "MIM:0000963"
 OWNER = "MIM.ingredient:0000963"
 OWNER_SHA = "30756e9f8b487208580935713a6b5dc42318379e75e39300fa2bf6e700405234"
@@ -57,9 +61,15 @@ def require(condition, reason):
         raise SourceFinalizationRequired("Reviewed distilled-water coordinates: " + reason)
 
 
-def positions(data, snapshots=None):
-    """Recover the native supported claims and the complete complement from authenticated bytes."""
-    require(content_sha256(data) == COVERAGE_SHA, "changed coordinate coverage")
+def coverage_roles(profile):
+    """Return the ordered, independently enrolled native inputs for the selected profile."""
+    if profile == COMBINED_PROFILE:
+        return (ROLE, ADDITIONAL_ROLE)
+    return (ROLE,) if profile == PROFILE else ()
+
+
+def _enrolled_coverage(data, snapshots, role, coverage_sha, claims_sha, count):
+    require(content_sha256(data) == coverage_sha, "changed coordinate coverage")
     doc = read_json(data)
     if snapshots is not None:
         for native, kg in ORIGINAL_ROLES.items():
@@ -67,7 +77,7 @@ def positions(data, snapshots=None):
                 snapshots.get(kg, {}).get("sha256") == doc["source_inputs"][native]["sha256"],
                 "changed native input " + kg,
             )
-        require(snapshots.get(ROLE, {}).get("sha256") == COVERAGE_SHA, "coverage input missing")
+        require(snapshots.get(role, {}).get("sha256") == coverage_sha, "coverage input missing")
     coverage = doc["coverage"]
     claims = [
         {**row, "source_id": doc["source_id"], "graph_id": OWNER, "scope": "listed_source_coordinate"}
@@ -77,7 +87,7 @@ def positions(data, snapshots=None):
     require(
         doc["source_id"] == SOURCE
         and doc["source_inputs"]["owner"]["sha256"] == OWNER_SHA
-        and content_sha256(canonical_json(claims)) == CLAIMS_SHA,
+        and content_sha256(canonical_json(claims)) == claims_sha,
         "different reviewed source, owner or consumer claims",
     )
     result = {}
@@ -92,9 +102,39 @@ def positions(data, snapshots=None):
             ),
             "unrecognized coordinate disposition",
         )
-        result[key] = (row["source_row_sha256"], OWNER if selected else SOURCE)
-    require(len(claims) == 118 and len(result) == 3958, "incomplete scoped population")
-    return MappingProxyType(result)
+        result[key] = row
+    require(len(claims) == count and len(result) == 3958, "incomplete scoped population")
+    return doc, result
+
+
+def positions(data, snapshots=None, *, additional_data=None):
+    """Compose only disjoint reviewed claims over identical original rows and full source contexts."""
+    first, rows = _enrolled_coverage(data, snapshots, ROLE, COVERAGE_SHA, CLAIMS_SHA, 118)
+    selected = {key for key, row in rows.items() if row["disposition"] == "SUPPORTED"}
+    if additional_data is not None:
+        second, more = _enrolled_coverage(
+            additional_data, snapshots, ADDITIONAL_ROLE, ADDITIONAL_COVERAGE_SHA, ADDITIONAL_CLAIMS_SHA, 5
+        )
+        require(
+            first["source_inputs"] == second["source_inputs"]
+            and first["final_mapping"] == second["final_mapping"]
+            and rows.keys() == more.keys(),
+            "different native source, owner, archive or complete position set",
+        )
+        for key, row in more.items():
+            require(
+                all(
+                    rows[key][attr] == row[attr]
+                    for attr in ("source_row_sha256", "source_context_sha256", "medium_detail_copies")
+                ),
+                "different original row, enclosing context or copy count",
+            )
+            if row["disposition"] == "SUPPORTED":
+                require(key not in selected, "overlapping native admissions")
+                selected.add(key)
+    return MappingProxyType(
+        {key: (row["source_row_sha256"], OWNER if key in selected else SOURCE) for key, row in rows.items()}
+    )
 
 
 def target(coverage, key, original):
@@ -109,18 +149,26 @@ def target(coverage, key, original):
 
 def load(transform):
     """Consume the operator-selected MIM product through ordinary immutable source reads."""
-    require(transform.reviewed_coordinate_path is not None, "missing native MIM coverage")
-    with transform.consume_input(ROLE, Path(transform.reviewed_coordinate_path).absolute()) as stream:
-        data = stream.buffer.read()
-    return positions(data, transform.consumed_input_snapshots)
+    artifacts = {}
+    for role in coverage_roles(transform.reviewed_ingredient_profile):
+        path = transform.reviewed_coordinate_path if role == ROLE else transform.reviewed_additional_coordinate_path
+        require(path is not None, "missing native MIM coverage " + role)
+        with transform.consume_input(role, Path(path).absolute()) as stream:
+            artifacts[role] = stream.buffer.read()
+    return positions(
+        artifacts[ROLE], transform.consumed_input_snapshots, additional_data=artifacts.get(ADDITIONAL_ROLE)
+    )
 
 
 def read_recorded(profile, snapshots, guard):
     """Do not accept a removed profile or a newly substituted coverage body at finalization."""
-    require((profile == PROFILE) == (ROLE in snapshots), "selected profile and recorded coverage disagree")
-    if profile == PROFILE:
-        data = guard.capture(Path(snapshots[ROLE]["path"]), retain=True)
-        return positions(data, snapshots)
+    roles = coverage_roles(profile)
+    require(
+        set(roles) == {ROLE, ADDITIONAL_ROLE}.intersection(snapshots), "selected profile and recorded coverage disagree"
+    )
+    if roles:
+        inputs = {role: guard.capture(Path(snapshots[role]["path"]), retain=True) for role in roles}
+        return positions(inputs[ROLE], snapshots, additional_data=inputs.get(ADDITIONAL_ROLE))
     return None
 
 

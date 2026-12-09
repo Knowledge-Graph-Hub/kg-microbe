@@ -18,17 +18,20 @@ from kg_microbe.utils.ingredient_bundle_contract import content_sha256, read_jso
 from scripts.adhoc.compare_ordinary_jcm_403_graphs import graph
 
 
-def canary(coverage_path, raw, selected):
+def canary(coverage_path, raw, selected, additional_coverage=None):
     """Resolve one authentic original item with the writer after checking all provider inputs."""
     data = coverage_path.read_bytes()
     snapshots = {water.ROLE: {"sha256": content_sha256(data)}}
+    additional = additional_coverage.read_bytes() if additional_coverage else None
+    if additional is not None:
+        snapshots[water.ADDITIONAL_ROLE] = {"sha256": content_sha256(additional)}
     solutions = None
     for key, role in water.ORIGINAL_ROLES.items():
         original = (raw / f"{key}.json").read_bytes()
         snapshots[role] = {"sha256": content_sha256(original)}
         if key == "solutions":
             solutions = read_json(original)
-    coordinates = water.positions(data, snapshots)
+    coordinates = water.positions(data, snapshots, additional_data=additional)
     solution, index = selected.split("#recipe/")
     source = solutions[solution.removeprefix("mediadive.solution:")]["recipe"][int(index) - 1]
     transform = SimpleNamespace(_reviewed_water_positions=coordinates)
@@ -36,25 +39,45 @@ def canary(coverage_path, raw, selected):
         transform, str(source["compound_id"]), source["compound"], source_record=source, source_assertion_id=selected
     )
     water.require(endpoint == water.OWNER, "canary must be a supported original position")
+    if additional is not None:
+        water.require(
+            water.target(water.positions(data), selected, source) == water.SOURCE, "expected a newly reviewed position"
+        )
     return {
         "source_coordinate": selected,
         "source_id": water.SOURCE,
         "endpoint": endpoint,
         "verified_inputs": snapshots,
         "native_claims_sha256": water.CLAIMS_SHA,
+        **({"additional_claims_sha256": water.ADDITIONAL_CLAIMS_SHA} if additional is not None else {}),
     }
 
 
-def compare(previous, selected, coverage_path):
+def compare(previous, selected, coverage_path, additional_coverage=None):
     """Compare finalized ordinary sources and require exactly the enrolled endpoint changes."""
     before, old = graph(previous)
     after, new = graph(selected)
     water.require(before.keys() == after.keys(), "different ordinary source occurrence set")
     marker = read_json((selected / "source_finalization.json").read_bytes())
+    data = coverage_path.read_bytes()
+    additional = additional_coverage.read_bytes() if additional_coverage else None
+    prior_selected = set()
+    expected_profile = water.PROFILE
+    if additional is not None:
+        expected_profile = water.COMBINED_PROFILE
+        control = read_json((previous / "source_finalization.json").read_bytes())
+        water.require(
+            control["producer_native_inputs"]["reviewed_ingredient_profile"] == water.PROFILE,
+            "wrong earlier source profile",
+        )
+        old_coordinates = water.positions(data, control["consumed_inputs"])
+        jcm.verify_directory(previous, jcm.positions(jcm.FILES[jcm.LEDGER_ROLE].read_bytes()), old_coordinates)
+        prior_selected = {key for key, (_, endpoint) in old_coordinates.items() if endpoint == water.OWNER}
     water.require(
-        marker["producer_native_inputs"]["reviewed_ingredient_profile"] == water.PROFILE, "different selected producer"
+        marker["producer_native_inputs"]["reviewed_ingredient_profile"] == expected_profile,
+        "different selected producer",
     )
-    coords = water.positions(coverage_path.read_bytes(), marker["consumed_inputs"])
+    coords = water.positions(data, marker["consumed_inputs"], additional_data=additional)
     jcm.verify_directory(selected, jcm.positions(jcm.FILES[jcm.LEDGER_ROLE].read_bytes()), coords)
     changed = set()
     for locator, (provider, endpoint, raw) in after.items():
@@ -66,7 +89,8 @@ def compare(previous, selected, coverage_path):
             )
             changed.add(locator)
     water.require(
-        changed == {key for key, (_, target) in coords.items() if target == water.OWNER}, "incorrect change set"
+        changed == {key for key, (_, target) in coords.items() if target == water.OWNER} - prior_selected,
+        "incorrect change set",
     )
     counts = Counter(target for _, target, _ in after.values())
     return {
@@ -84,6 +108,14 @@ def compare(previous, selected, coverage_path):
         "external_water_disposition": "WITHHOLD",
         "coverage_sha256": water.COVERAGE_SHA,
         "native_claims_sha256": water.CLAIMS_SHA,
+        **(
+            {
+                "additional_coverage_sha256": water.ADDITIONAL_COVERAGE_SHA,
+                "additional_claims_sha256": water.ADDITIONAL_CLAIMS_SHA,
+            }
+            if additional is not None
+            else {}
+        ),
     }
 
 
@@ -98,10 +130,12 @@ if __name__ == "__main__":
     full.add_argument("previous", type=Path)
     full.add_argument("selected", type=Path)
     full.add_argument("coverage", type=Path)
+    for mode in (one, full):
+        mode.add_argument("--additional-coverage", type=Path)
     args = parser.parse_args()
     result = (
-        canary(args.coverage, args.raw, args.coordinate)
+        canary(args.coverage, args.raw, args.coordinate, args.additional_coverage)
         if args.mode == "canary"
-        else compare(args.previous, args.selected, args.coverage)
+        else compare(args.previous, args.selected, args.coverage, args.additional_coverage)
     )
     print(json.dumps(result, indent=2, sort_keys=True))

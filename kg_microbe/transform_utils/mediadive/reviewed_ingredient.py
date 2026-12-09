@@ -141,7 +141,31 @@ def verify_directory(directory, ledger, coordinates=None):
         )
 
 
-def _verify_package(manifest, base, open_member, expected_profile=None):
+def water_artifacts(profile, base):
+    """Exact native evidence files and consumer claim digests for an enrolled graph profile."""
+    specs = {
+        water.ROLE: ("water_coordinate_coverage", "coordinates", "coordinate", water.COVERAGE_SHA, water.CLAIMS_SHA),
+        water.ADDITIONAL_ROLE: (
+            "additional_water_coordinate_coverage",
+            "additional_coordinates",
+            "additional_coordinate",
+            water.ADDITIONAL_COVERAGE_SHA,
+            water.ADDITIONAL_CLAIMS_SHA,
+        ),
+    }
+    declarations = {}
+    for role in water.coverage_roles(profile):
+        snapshot, key, stem, coverage, claims = specs[role]
+        descriptor = {
+            "file": f"{base}_mim_water_{stem}_coverage.json",
+            "sha256": coverage,
+            "consumer_claims_sha256": claims,
+        }
+        declarations[role] = snapshot, key, descriptor
+    return declarations
+
+
+def _verify_package(manifest, base, open_member, physical_names, expected_profile=None):
     """Reopen the published bodies through the same contract for tar and loose TSV outputs."""
     provenance = manifest["provenance"]
     require(provenance["source_finalization"] == {"required": True, "diagnostic_opt_out": False}, "unfinalized archive")
@@ -162,7 +186,12 @@ def _verify_package(manifest, base, open_member, expected_profile=None):
     )
     expected = {"profile": profile, "ledger": ledger_name, "input_sha256": PINS}
     coordinates = None
-    if profile == water.PROFILE:
+    declarations = water_artifacts(profile, base)
+    coordinate_names = {spec["file"] for _, _, spec in declarations.values()}
+    for names in (physical_names, manifest["members"]):
+        found = {name for name in names if name.startswith(base + "_mim_water_") and name.endswith(".json")}
+        require(found == coordinate_names, "archive water coverage members differ from the selected profile")
+    if declarations:
         from kg_microbe.merge_utils.artifact_manifest import stream_identity
         from kg_microbe.merge_utils.source_qualifications import QUALIFICATION_SUFFIX
 
@@ -174,14 +203,19 @@ def _verify_package(manifest, base, open_member, expected_profile=None):
             and manifest["members"].get(audit_name) == audit,
             "endpoint audit identity differs from its physical member",
         )
-        coverage_name = f"{base}_mim_water_coordinate_coverage.json"
-        expected["coordinates"] = {
-            "file": coverage_name,
-            "sha256": water.COVERAGE_SHA,
-            "consumer_claims_sha256": water.CLAIMS_SHA,
-        }
-        with open_member(coverage_name) as stream:
-            coordinates = water.positions(stream.read())
+        bodies = {}
+        for role, (_, key, spec) in declarations.items():
+            name = spec["file"]
+            with open_member(name) as stream:
+                body = stream.read()
+            identity = stream_identity(io.BytesIO(body))
+            require(
+                identity["sha256"] == spec["sha256"] and manifest["members"].get(name) == identity,
+                "coordinate coverage identity differs from its physical member",
+            )
+            expected[key] = spec
+            bodies[role] = body
+        coordinates = water.positions(bodies[water.ROLE], additional_data=bodies.get(water.ADDITIONAL_ROLE))
     require(
         qualification["reviewed_ingredient"] == expected,
         "archive lost its selected review",
@@ -203,16 +237,31 @@ def _verify_package(manifest, base, open_member, expected_profile=None):
 def verify_archive(path, base, expected_profile=None):
     """Read the physical compressed destination before publication."""
     with tarfile.open(path, "r:gz") as archive:
+        members = archive.getmembers()
+        names = {member.name for member in members}
+        require(
+            len(members) == len(names) and "manifest.json" in names and all(m.isfile() for m in members),
+            "duplicate, missing or nonregular archive member",
+        )
         with archive.extractfile("manifest.json") as stream:
             manifest = read_json(stream.read())
-        _verify_package(manifest, base, archive.extractfile, expected_profile)
+        require(names - {"manifest.json"} == set(manifest["members"]), "physical archive inventory differs")
+        _verify_package(manifest, base, archive.extractfile, names, expected_profile)
 
 
 def verify_loose(manifest_path, base, expected_profile=None):
     """Read the physical loose graph destination before publication."""
+
+    def open_member(name):
+        path = manifest_path.parent / name
+        require(path.is_file() and not path.is_symlink(), "missing or nonregular loose member")
+        return path.open("rb")
+
+    require(not manifest_path.is_symlink(), "symlinked graph manifest")
     _verify_package(
         read_json(manifest_path.read_bytes()),
         base,
-        lambda name: (manifest_path.parent / name).open("rb"),
+        open_member,
+        {path.name for path in manifest_path.parent.iterdir()},
         expected_profile,
     )

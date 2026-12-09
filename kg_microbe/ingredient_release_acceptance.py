@@ -19,6 +19,12 @@ from kg_microbe.utils.stable_source_candidate import _head
 
 PROFILE = "ordinary-ingredient-release-1985/v1"
 COORDINATE_PROFILE = "ordinary-ingredient-release-1985/water-coordinates-v1"
+COMBINED_COORDINATE_PROFILE = "ordinary-ingredient-release-1985/water-coordinates-v2"
+SOURCE_PROFILES = {
+    PROFILE: jcm.PROFILE,
+    COORDINATE_PROFILE: water.PROFILE,
+    COMBINED_COORDINATE_PROFILE: water.COMBINED_PROFILE,
+}
 INVENTORY = {
     "aggregate.json": "7360f1fed5daee50d0baae54d16ceceeda8ad5fb0f458a9b8713554e2be636cb",
     "material-source-status.tsv": "762a3c63e0ae63340265da0c0736b14caf10ef8750a1f73c9b9bb2345ede30f4",
@@ -235,8 +241,7 @@ def assess(selection_path, *, archive=None, expected_source=None):
     guard = SourceAdmission()
     selector = read_json(guard.capture(selection_path, retain=True))
     require(
-        set(selector) == {"profile", "inventory", "mediadive", "registry"}
-        and selector["profile"] in {PROFILE, COORDINATE_PROFILE},
+        set(selector) == {"profile", "inventory", "mediadive", "registry"} and selector["profile"] in SOURCE_PROFILES,
         "Wrong ingredient release selection",
     )
     source, inventory, registry = (
@@ -249,7 +254,7 @@ def assess(selection_path, *, archive=None, expected_source=None):
     scopes, inventory_media = typed_inventory(guard, inventory)
     marker = guard.capture(source / "source_finalization.json", retain=True)
     report = read_json(marker)
-    source_profile = water.PROFILE if selector["profile"] == COORDINATE_PROFILE else jcm.PROFILE
+    source_profile = SOURCE_PROFILES[selector["profile"]]
     require(
         report["source"] == "mediadive"
         and report["producer_native_inputs"].get("reviewed_ingredient_profile") == source_profile,
@@ -335,7 +340,7 @@ def assess(selection_path, *, archive=None, expected_source=None):
         "original_input_sha256": ORIGINAL,
         "selected_mapping_and_review_sha256": {
             **jcm.PINS,
-            **({water.ROLE: water.COVERAGE_SHA} if coordinates is not None else {}),
+            **{role: report["consumed_inputs"][role]["sha256"] for role in water.coverage_roles(source_profile)},
         },
         "source_members": report["members"],
         "occurrence_endpoint_sha256": content_sha256(canonical_json(sorted(actual.items()))),

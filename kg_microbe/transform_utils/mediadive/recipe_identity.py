@@ -547,10 +547,25 @@ def restore_recipe_checkpoint(transform, report_path):
         reviewed_ingredient.require(selected in reviewed_ingredient.PROFILES, "unknown saved selection")
         transform.reviewed_ingredient_profile = selected
         transform._reviewed_ingredient_positions = reviewed_ingredient.load(transform)
-        if selected == water_coordinates.PROFILE:
-            saved_path = snapshots[water_coordinates.ROLE]["path"]
-            if transform.reviewed_coordinate_path is None:
-                transform.reviewed_coordinate_path = saved_path
+        roles = water_coordinates.coverage_roles(selected)
+        water_coordinates.require(
+            set(roles) == {water_coordinates.ROLE, water_coordinates.ADDITIONAL_ROLE}.intersection(snapshots),
+            "checkpoint profile and native water inputs disagree",
+        )
+        if roles:
+            for role, attr in (
+                (water_coordinates.ROLE, "reviewed_coordinate_path"),
+                (water_coordinates.ADDITIONAL_ROLE, "reviewed_additional_coordinate_path"),
+            ):
+                if role in roles:
+                    saved_path = snapshots[role]["path"]
+                    specified = getattr(transform, attr, None)
+                    if specified is not None:
+                        water_coordinates.require(
+                            Path(specified).absolute() == Path(saved_path),
+                            "requested water input path differs from checkpoint",
+                        )
+                    setattr(transform, attr, saved_path)
             transform._reviewed_water_positions = water_coordinates.load(transform)
     # Category/source finalization may have consumed further authority witnesses.
     # Re-read them exactly; do not install a receipt copied from the checkpoint.

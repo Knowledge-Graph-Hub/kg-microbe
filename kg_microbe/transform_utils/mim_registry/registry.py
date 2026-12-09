@@ -256,6 +256,51 @@ def selected_inputs(selector):
     return pin, archive, release, paths, sha(raw), spec["release_pin_sha256"]
 
 
+def verify_held_owner(owner, reviewed, hold, recipe):
+    """Keep P3556's independent hold through the reviewed change of native record and status."""
+    require(
+        not any(row["subject_id"] == "MIM:0001438" for row in reviewed.supported_rows),
+        "Review the independently held MIM owner before projecting this release",
+    )
+    if recipe == mim_successor_release.RECIPE:
+        path = "data/ingredients/unmapped/L-alpha-Phosphatidylcholine.yaml"
+        checksum = "4a0a3a11a53a36eca399af556aefaaae8ffdd271db0cd3222e8e465500ac6d41"
+        # The migrated December assertion includes the permanent subject in its complete row hash.
+        expected = (
+            "1614",
+            hold["decision"]["predicate_id"],
+            hold["decision"]["object_id"],
+            "WITHHOLD",
+            path,
+            checksum,
+            "6ad59107f36e31bab8cc5a439b29f86824c1b909c898b287fd8c8ef86acaf1ac",
+        )
+        keys = (
+            "source_position",
+            "predicate_id",
+            "object_id",
+            "disposition",
+            "owner_record",
+            "owner_record_sha256",
+            "row_sha256",
+        )
+        decisions = [
+            tuple(row[key] for key in keys) for row in reviewed.disposition_rows if row["subject_id"] == "MIM:0001438"
+        ]
+        require(
+            owner["path"] == path
+            and owner["sha256"] == checksum
+            and owner["mapping_status"] == "UNMAPPED"
+            and decisions == [expected],
+            "Unreviewed successor transition of the independently held MIM owner",
+        )
+    else:
+        require(
+            owner["path"] == hold["decision"]["owner_record"],
+            "Review the independently held MIM owner before projecting this release",
+        )
+
+
 def load_registry_release(selector):
     """Bind external decisions to their original native registry owner and exact complete record bytes."""
     pin, archive, directory, paths, selected_sha, pin_sha = selected_inputs(selector)
@@ -266,11 +311,7 @@ def load_registry_release(selector):
     )
     owners, authority = registry_records(archive, pin["source_commit"])
     hold = mim_conservative_refresh._downstream_hold_policy()
-    require(
-        owners["MIM:0001438"]["path"] == hold["decision"]["owner_record"]
-        and not any(row["subject_id"] == "MIM:0001438" for row in reviewed.supported_rows),
-        "Review the independently held MIM owner before projecting this release",
-    )
+    verify_held_owner(owners["MIM:0001438"], reviewed, hold, pin["export_recipe"]["id"])
     for decision in reviewed.disposition_rows:
         owner = owners.get(decision["subject_id"])
         require(

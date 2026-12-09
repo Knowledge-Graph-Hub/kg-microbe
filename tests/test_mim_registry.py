@@ -383,6 +383,46 @@ def test_reviewed_registry_requires_immutable_selection_and_strict_source(tmp_pa
         merge_build(config, SimpleNamespace(), [], tmp_path)
 
 
+@pytest.mark.parametrize("fault", ["", "owner", "status", "decision", "missing", "supported", "older_recipe"])
+def test_successor_retains_the_unmapped_p3556_owner_and_its_original_withdrawal(fault):
+    """Accept the reviewed moved owner while rejecting any changed owner or positive projection."""
+    hold = registry.mim_conservative_refresh._downstream_hold_policy()
+    owner = {
+        "path": "data/ingredients/unmapped/L-alpha-Phosphatidylcholine.yaml",
+        "sha256": "4a0a3a11a53a36eca399af556aefaaae8ffdd271db0cd3222e8e465500ac6d41",
+        "mapping_status": "UNMAPPED",
+    }
+    decision = {
+        "subject_id": "MIM:0001438",
+        "source_position": "1614",
+        "predicate_id": "skos:exactMatch",
+        "object_id": "CHEBI:86658",
+        "disposition": "WITHHOLD",
+        "owner_record": owner["path"],
+        "owner_record_sha256": owner["sha256"],
+        "row_sha256": "6ad59107f36e31bab8cc5a439b29f86824c1b909c898b287fd8c8ef86acaf1ac",
+    }
+    reviewed = SimpleNamespace(supported_rows=[], disposition_rows=[decision])
+    recipe = registry.mim_successor_release.RECIPE
+    if fault == "owner":
+        owner["sha256"] = "b" * 64
+    elif fault == "status":
+        owner["mapping_status"] = "MAPPED"
+    elif fault == "decision":
+        decision["object_id"] = "CHEBI:1"
+    elif fault == "missing":
+        reviewed.disposition_rows.clear()
+    elif fault == "supported":
+        reviewed.supported_rows.append({"subject_id": "MIM:0001438"})
+    elif fault == "older_recipe":
+        recipe = registry.refresh_reviewed_mim.STABLE_RECIPE
+    if fault:
+        with pytest.raises(ValueError, match="held MIM owner"):
+            registry.verify_held_owner(owner, reviewed, hold, recipe)
+    else:
+        registry.verify_held_owner(owner, reviewed, hold, recipe)
+
+
 def test_released_micro_label_requires_the_exact_original_declaration_iri():
     """The three source-reviewed legacy IRIs require explicit reviewed evidence for each endpoint."""
     document = (Path(__file__).parent / "resources/ingredient_bundle/native/micro-authority.owl").read_bytes()

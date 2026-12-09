@@ -332,6 +332,15 @@ def load(transform):
             with snapshot_consumed_input(transform, role, path.parent / entry["filename"], binary=True) as stream:
                 bodies[role] = stream.read()
         input_manifest.verify_bodies(bodies)
+        from kg_microbe.transform_utils.mediadive import nested_material
+
+        transform._reviewed_nested_positions = nested_material.from_bodies(bodies)
+        if transform._reviewed_nested_positions is not None:
+            require(
+                transform._reviewed_nested_positions.catalogue_sha
+                == transform.consumed_input_snapshots["mediadive_media_list"]["sha256"],
+                "original nested provider catalogue differs",
+            )
         return selected_positions(spec, bodies, transform.consumed_input_snapshots)
     path = getattr(transform, "reviewed_material_coordinate_path", None)
     release = getattr(transform, "reviewed_iron_release_path", None)

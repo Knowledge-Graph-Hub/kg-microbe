@@ -105,6 +105,9 @@ def _selected_ingredient_sources(record, output_dir, base):
         bodies[role] = path.read_bytes()
     reviewed_ingredient.coordinate_evidence(bodies)
     reviewed_ingredient.material_evidence(bodies)
+    from kg_microbe.transform_utils.mediadive import nested_material
+
+    nested_material.from_bodies(bodies)
     return [(key, spec, bodies[role]) for role, (_, key, spec) in declarations.items()]
 
 

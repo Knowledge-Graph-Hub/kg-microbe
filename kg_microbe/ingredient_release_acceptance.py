@@ -10,6 +10,7 @@ from pathlib import Path
 import yaml
 
 from kg_microbe.merge_utils.source_admission import SourceAdmission
+from kg_microbe.transform_utils.constants import HAS_PART, MEDIADIVE, PRIMARY_KNOWLEDGE_SOURCE_COLUMN, RELATION_COLUMN
 from kg_microbe.transform_utils.mediadive import input_manifest, recipe_identity
 from kg_microbe.transform_utils.mediadive import iron_coordinates as iron
 from kg_microbe.transform_utils.mediadive import material_coordinates as material
@@ -103,6 +104,10 @@ def endpoints(stream, original):
             and locator.split("#")[0] == row["subject"]
             and canonical_json(raw) == canonical_json(original[locator]),
             "Changed, extra or duplicate original occurrence",
+        )
+        require(
+            row.get(RELATION_COLUMN) == HAS_PART and row.get(PRIMARY_KNOWLEDGE_SOURCE_COLUMN) == f"infores:{MEDIADIVE}",
+            "Changed ingredient relation or primary knowledge source",
         )
         found[locator] = row["object"]
     require(found.keys() == original.keys(), "Missing original ingredient occurrence")

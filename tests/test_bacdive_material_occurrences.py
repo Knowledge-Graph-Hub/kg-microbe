@@ -131,3 +131,33 @@ def test_frozen_native_receipts_partition_all_original_fields():
         if name == "full":
             assert content_sha256(canonical_json(source["selected"])) == source["complete_coordinate_set_sha256"]
             assert writer["source_fields_observed"] == 94
+
+
+def test_probe_parses_exact_captured_routing_despite_selector_change(tmp_path, monkeypatch):
+    """Keep the material replay on the admitted bytes even when the ordinary caller would select a different file."""
+    from kg_microbe.merge_utils.source_admission import SourceAdmission
+    from kg_microbe.utils.mapping_file_utils import load_metpo_metabolite_utilization_mappings
+    from scripts.adhoc import probe_bacdive_quinic_writer as probe
+
+    first, second = tmp_path / "first", tmp_path / "second"
+    texts = (
+        "ID\tlabel\tsynonym property and value TUPLES\tassay outcome\n\n"
+        "METPO:FixtureA\tmaterial\toboInOwl:hasRelatedSynonym 'fixture'\t+\n"
+    )
+    for root, identifier in ((first, "FixtureA"), (second, "FixtureB")):
+        root.mkdir()
+        (root / "metpo-properties.tsv").write_text(texts.replace("FixtureA", identifier))
+    guard = SourceAdmission()
+    capture = guard.capture
+
+    def change_selector_after_read(path, **kwargs):
+        value = capture(path, **kwargs)
+        monkeypatch.setenv("KG_MICROBE_METPO_TEMPLATE_DIR", str(second))
+        return value
+
+    monkeypatch.setattr(guard, "capture", change_selector_after_read)
+    monkeypatch.setenv("KG_MICROBE_METPO_TEMPLATE_DIR", str(first))
+    monkeypatch.setattr(probe, "ROUTING_SHA", content_sha256(texts.encode()))
+    assert probe.capture_routing(guard)["fixture"]["+"]["curie"] == "METPO:FixtureA"
+    guard.verify()
+    assert load_metpo_metabolite_utilization_mappings()["fixture"]["+"]["curie"] == "METPO:FixtureB"

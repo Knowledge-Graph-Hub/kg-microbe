@@ -27,6 +27,14 @@ from kg_microbe.utils.tsv_io import tsv_writer
 ROUTING_SHA = "8ef8929f3f8d3ed61ba41f062548a3d4d2e058932c522b7ddb3a01d1e06cef63"
 
 
+def capture_routing(guard):
+    """Load the native routing parser from the exact template bytes selected for this replay."""
+    path = Path(os.environ["KG_MICROBE_METPO_TEMPLATE_DIR"]) / "metpo-properties.tsv"
+    template = guard.capture(path, retain=True)
+    material.require(content_sha256(template) == ROUTING_SHA, "Different original routing template")
+    return load_metpo_metabolite_utilization_mappings(template_text=template.decode("utf-8"))
+
+
 def inspect(raw, input_receipt):
     """Validate the opaque selection and replay its complete parent blocks through the native writer."""
     guard = SourceAdmission()
@@ -43,15 +51,13 @@ def inspect(raw, input_receipt):
     selected = {row["coordinate_sha256"]: row for row in receipt["selected"]}
     material.require(selected and len(selected) == len(receipt["selected"]), "Missing or repeated source selection")
     parents = {row["record_sha256"] for row in selected.values()}
-    routing = Path(os.environ["KG_MICROBE_METPO_TEMPLATE_DIR"]) / "metpo-properties.tsv"
-    material.require(guard.capture(routing)["sha256"] == ROUTING_SHA, "Different original routing template")
     transform = BacDiveTransform.__new__(BacDiveTransform)
     transform.knowledge_source = "infores:bacdive"
     transform.node_header = CANONICAL_NODE_HEADER
     transform.edge_header = [*CANONICAL_EDGE_HEADER, "value", "unit", "publications", "original_object"]
     transform.chemical_loader = None
     transform.chebi_categories = {}
-    transform.metpo_metabolite_utilization_mappings = load_metpo_metabolite_utilization_mappings()
+    transform.metpo_metabolite_utilization_mappings = capture_routing(guard)
     observations, found, matched_source = [], set(), {}
     without_predicate = set()
     with io.BytesIO(original) as stream:

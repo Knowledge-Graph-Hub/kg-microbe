@@ -618,7 +618,7 @@ def load_metpo_mappings(synonym_column: str) -> Dict[str, Dict[str, str]]:
         raise requests.exceptions.HTTPError(f"Please ensure the remote URL is accessible: {e}") from e
 
 
-def load_metpo_metabolite_utilization_mappings() -> Dict[str, Dict[str, str]]:
+def load_metpo_metabolite_utilization_mappings(*, template_text: Optional[str] = None) -> Dict[str, Dict[str, str]]:
     """
     Load METPO metabolite utilization mappings from the METPO properties sheet.
 
@@ -643,19 +643,22 @@ def load_metpo_metabolite_utilization_mappings() -> Dict[str, Dict[str, str]]:
 
     The sign (+ or -) is now directly read from the "assay outcome" column.
 
+    :param template_text: If supplied, parse these selected template contents directly.
     :return: Dictionary mapping utilization type synonyms to sign-based predicate info
     :rtype: Dict[str, Dict[str, Dict[str, str]]]
     :raises requests.exceptions.HTTPError: If unable to fetch from remote URL
     :raises ValueError: If the response content is empty or invalid
     """
     try:
-        response = _metpo_template_response(METPO_PROPERTIES_ROBOT_TEMPLATE_URL, "metpo-properties.tsv")
-        response.raise_for_status()
+        if template_text is None:
+            response = _metpo_template_response(METPO_PROPERTIES_ROBOT_TEMPLATE_URL, "metpo-properties.tsv")
+            response.raise_for_status()
+            template_text = response.text
 
-        if not response.text.strip():
+        if not template_text.strip():
             raise ValueError("The contents of the METPO properties file are empty or invalid.")
 
-        lines = response.text.splitlines()
+        lines = template_text.splitlines()
         reader = csv.DictReader(lines[2:], fieldnames=lines[0].split("\t"), delimiter="\t")
 
         mappings = {}

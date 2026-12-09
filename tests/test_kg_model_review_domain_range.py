@@ -60,9 +60,34 @@ def test_endpoint_diagnostics_count_affected_input_rows(monkeypatch):
     findings = reviewer.check_domain_range(nodes, edges, verbose=True)
     allowance, violation = findings
     assert (allowance.severity, violation.severity) == ("INFO", "WARNING")
-    assert "house allowance counts (edge rows 3, endpoint checks 5, constraint groups 2)" in allowance.message
-    assert "violation counts (edge rows 2, endpoint checks 3, constraint groups 2)" in violation.message
+    assert "house allowance counts (edge rows 3, endpoint checks 5, diagnostic groups 2)" in allowance.message
+    assert "violation counts (edge rows 2, endpoint checks 3, diagnostic groups 2)" in violation.message
     assert len(allowance.examples) == len(violation.examples) == 2
+
+
+def test_diagnostic_groups_use_all_endpoint_categories_independent_of_order(monkeypatch):
+    """Only distinct endpoint profiles split groups within the same rule."""
+    reviewer = _load()
+    predicate = "biolink:subclass_of"
+    strict = "biolink:OntologyClass"
+    monkeypatch.setitem(reviewer.HAND_DOMAIN_RANGE, predicate, ({strict}, {strict}))
+    monkeypatch.setattr(reviewer, "_expand_allowed", set)
+    nodes = [
+        _node("A:1", "biolink:NamedThing|biolink:OrganismTaxon"),
+        _node("A:2", "biolink:OrganismTaxon|biolink:NamedThing"),
+        _node("A:3", "biolink:OrganismTaxon"),
+        _node("V:1", "biolink:NamedThing|biolink:Food"),
+        _node("V:2", "biolink:Food|biolink:NamedThing|biolink:Food"),
+        _node("O:1", strict),
+    ]
+    edges = [_edge(node["id"], predicate, "O:1") for node in nodes[:-1]]
+    allowance, violation = reviewer.check_domain_range(nodes, edges, verbose=True)
+    assert "edge rows 3, endpoint checks 3, diagnostic groups 2" in allowance.message
+    assert "edge rows 2, endpoint checks 2, diagnostic groups 1" in violation.message
+    assert any(
+        "subject=biolink:NamedThing|biolink:OrganismTaxon" in line and "2 edges" in line for line in allowance.examples
+    )
+    assert "subject=biolink:Food|biolink:NamedThing" in violation.examples[0]
 
 
 @unittest.skipUnless(PINNED_MODEL.is_file(), "pinned Biolink model not downloaded")

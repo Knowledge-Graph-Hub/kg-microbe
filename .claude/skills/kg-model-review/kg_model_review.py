@@ -606,7 +606,7 @@ def check_domain_range(node_rows: list, edge_rows: list, verbose: bool) -> list:
     for r in node_rows:
         nid = r.get("id", "")
         raw = r.get("category") or ""
-        cats = tuple(c.strip() for c in raw.split("|") if c.strip())
+        cats = tuple(sorted({c.strip() for c in raw.split("|") if c.strip()}))
         if nid and cats:
             id_to_cats[nid] = cats
 
@@ -620,17 +620,18 @@ def check_domain_range(node_rows: list, edge_rows: list, verbose: bool) -> list:
         """Record the endpoint diagnostic and return its disposition."""
         if any(c in allowed for c in cats):
             return "conformant"
+        category_profile = "|".join(cats)
         reason = _class_level_house_reason(edge, side, subject_cats, object_cats)
         if reason:
-            house_saved[(pred, side, cats[0], reason)] += 1
+            house_saved[(pred, side, category_profile, reason)] += 1
             return "allowance"
         extra = HOUSE_ALLOWANCES.get(pred)
         if extra is not None:
             extra_cats, why = (extra[0], extra[2]) if side == "subject" else (extra[1], extra[2])
             if extra_cats and any(c in _expand_allowed(extra_cats) for c in cats):
-                house_saved[(pred, side, cats[0], why)] += 1
+                house_saved[(pred, side, category_profile, why)] += 1
                 return "allowance"
-        violations[(pred, side, cats[0], source)].append(ex)
+        violations[(pred, side, category_profile, source)].append(ex)
         return "violation"
 
     for e in edge_rows:
@@ -665,7 +666,7 @@ def check_domain_range(node_rows: list, edge_rows: list, verbose: bool) -> list:
         findings.append(Finding(
             "INFO", "DomainRange",
             f"Domain/range house allowance counts (edge rows {edges_with_allowance:,}, "
-            f"endpoint checks {total:,}, constraint groups {len(house_saved):,})",
+            f"endpoint checks {total:,}, diagnostic groups {len(house_saved):,})",
             lines if verbose else [],
         ))
 
@@ -677,7 +678,7 @@ def check_domain_range(node_rows: list, edge_rows: list, verbose: bool) -> list:
         findings.append(Finding(
             "WARNING", "DomainRange",
             f"Domain/range violation counts (edge rows {edges_with_violation:,}, "
-            f"endpoint checks {total_bad:,}, constraint groups {len(violations):,})",
+            f"endpoint checks {total_bad:,}, diagnostic groups {len(violations):,})",
             examples if verbose else [],
         ))
     else:

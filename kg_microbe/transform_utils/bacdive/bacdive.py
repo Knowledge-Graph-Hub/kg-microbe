@@ -75,6 +75,7 @@ from kg_microbe.transform_utils.constants import (
     BACDIVE_DEPOSIT_CLAIMS_FILE,
     BACDIVE_ENVIRONMENT_CATEGORY,
     BACDIVE_GROWTH_MEDIUM_CLASS,
+    BACDIVE_ID,
     BACDIVE_ID_COLUMN,
     BACDIVE_MAPPING_CAS_RN_ID,
     BACDIVE_MAPPING_CHEBI_ID,
@@ -280,6 +281,9 @@ else:
 # Initialize logger
 logger = logging.getLogger(__name__)
 
+DESIGNATION_POLICY = "mappings/bacdive_strain_designations.json"
+DESIGNATION_ROLE = "bacdive_strain_designations"
+
 CHEMICAL_IDENTITY_CONFLICTS_FILE = "chemical_identity_conflicts.jsonl"
 POLYMYXIN_CONFLICT_DESCRIPTION = (
     "Source-local BacDive material: the supplied CHEBI:8309 identifier denotes polymyxin B1, "
@@ -306,6 +310,12 @@ BACDIVE_PREDICATE_TO_RELATION: Dict[str, str] = {
     SAME_AS_PREDICATE: EXACT_MATCH,
     SUBCLASS_PREDICATE: RDFS_SUBCLASS_OF,
 }
+
+
+def load_strain_designations(transform):
+    """Read the reviewed display-name corrections from the same snapshot recorded at finalization."""
+    with transform.consume_input(DESIGNATION_ROLE, Path(__file__).resolve().parents[3] / DESIGNATION_POLICY) as stream:
+        return json.load(stream)
 
 
 def relation_for_predicate(predicate: str) -> str:
@@ -336,6 +346,7 @@ class BacDiveTransform(Transform):
         clinical_categories.POLICY_RELATIVE,
         ncit_category_claims.POLICY_RELATIVE,
         supplied_taxid_policy.POLICY_RELATIVE,
+        DESIGNATION_POLICY,
     )
     REQUIRED_CONSUMED_INPUTS = (
         EC_SUBSTRATE_INPUTS
@@ -343,7 +354,7 @@ class BacDiveTransform(Transform):
         + clinical_categories.REQUIRED_INPUTS
         + ncit_category_claims.REQUIRED_INPUTS
         + (isolation_categories.RAW_INPUT,)
-        + (supplied_taxid_policy.ROLE,)
+        + (supplied_taxid_policy.ROLE, DESIGNATION_ROLE)
     )
     REQUIRED_AUDIT_FILES = (
         EC_SUBSTRATE_AUDIT_FILE,
@@ -2318,6 +2329,7 @@ class BacDiveTransform(Transform):
         # Prepare the complete node schema before materializing assay rows.
         isolation_category_policy = isolation_categories.prepare_policy(self)
         clinical_category_policy = clinical_categories.prepare_policy(self)
+        designation_corrections = load_strain_designations(self)
         self._prepare_assay_outputs()
         # The finite source policy owns the real immutable JSON read and seals
         # its eligible records before any graph/audit output is opened.
@@ -2733,6 +2745,17 @@ class BacDiveTransform(Transform):
                     if name_tax_classification:
                         if name_tax_classification.get(STRAIN_DESIGNATION):
                             strain_designation = name_tax_classification.get(STRAIN_DESIGNATION).strip()
+
+                    # Apply a reviewed spelling to the display label only (#2023).
+                    correction = designation_corrections.get(key) if BACDIVE_ID in general_info else None
+                    if (
+                        correction
+                        and strain_designation == correction["raw_designation"]
+                        and ncbitaxon_id == correction["parent"]
+                        and not inferred_ncbi_parent
+                        and set(culture_number_from_external_links or ()) == set(correction["deposits"])
+                    ):
+                        strain_designation = correction["display_designation"]
 
                     # Construct strain ID using BacDive ID
                     organism_id = self._strain_curie(key)

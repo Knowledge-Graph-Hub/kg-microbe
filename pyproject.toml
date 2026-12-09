@@ -5,6 +5,9 @@ description = "kg-microbe"
 authors = ["Harshad Hegde <hhegde@lbl.gov>"]
 license = "BSD-3-Clause"
 readme = "README.md"
+include = [
+    { path = "mappings/bacdive_strain_designations.json", format = ["sdist", "wheel"] },
+]
 
 [tool.poetry.dependencies]
 python = ">=3.10,<3.13"

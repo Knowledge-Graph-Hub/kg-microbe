@@ -39,6 +39,16 @@ def check_inputs(snapshots):
         require(snapshots[role]["path"] == str(path), "unexpected review path for " + role)
 
 
+def require_selection(profile, qualifications):
+    """Require the explicit candidate profile in an admitted participating source."""
+    selected = [
+        q.get("reviewed_ingredient_profile")
+        for q in qualifications
+        if q.get("source") == "mediadive" and q.get("participation") == "graph_input"
+    ]
+    require(profile == PROFILE and selected == [PROFILE], "required reviewed MediaDive source did not participate")
+
+
 def positions(data):
     """Read only the authenticated eleven-coordinate native review export."""
     require(content_sha256(data) == PINS[LEDGER_ROLE], "changed native review ledger")
@@ -118,31 +128,43 @@ def verify_directory(directory, ledger):
         )
 
 
+def _verify_package(manifest, base, open_member):
+    """Reopen the published bodies through the same contract for tar and loose TSV outputs."""
+    provenance = manifest["provenance"]
+    require(provenance["source_finalization"] == {"required": True, "diagnostic_opt_out": False}, "unfinalized archive")
+    reviews = [
+        item["reviewed_ingredient"]
+        for item in provenance["source_qualifications"]
+        if item.get("source") == "mediadive"
+        and item.get("participation") == "graph_input"
+        and "reviewed_ingredient" in item
+    ]
+    ledger_name = f"{base}_reviewed_mediadive_ingredients.tsv"
+    require(
+        reviews == [{"profile": PROFILE, "ledger": ledger_name, "input_sha256": PINS}],
+        "archive lost its selected review",
+    )
+    with open_member(ledger_name) as ledger_handle:
+        ledger = positions(ledger_handle.read())
+    with (
+        io.TextIOWrapper(open_member(f"{base}_nodes.tsv"), encoding="utf-8", newline="") as nodes,
+        io.TextIOWrapper(open_member(f"{base}_edges.tsv"), encoding="utf-8", newline="") as edges,
+    ):
+        verify_members(
+            csv.DictReader(nodes, delimiter="\t", quoting=csv.QUOTE_NONE),
+            csv.DictReader(edges, delimiter="\t", quoting=csv.QUOTE_NONE),
+            ledger,
+        )
+
+
 def verify_archive(path, base):
-    """Read the physical merged members and the selected review manifest before release."""
+    """Read the physical compressed destination before publication."""
     with tarfile.open(path, "r:gz") as archive:
-        manifest = read_json(archive.extractfile("manifest.json").read())
-        provenance = manifest["provenance"]
-        require(
-            provenance["source_finalization"] == {"required": True, "diagnostic_opt_out": False}, "unfinalized archive"
-        )
-        reviews = [
-            item["reviewed_ingredient"]
-            for item in provenance["source_qualifications"]
-            if item.get("participation") == "graph_input" and "reviewed_ingredient" in item
-        ]
-        ledger_name = f"{base}_reviewed_mediadive_ingredients.tsv"
-        require(
-            reviews == [{"profile": PROFILE, "ledger": ledger_name, "input_sha256": PINS}],
-            "archive lost its selected review",
-        )
-        ledger = positions(archive.extractfile(ledger_name).read())
-        with (
-            io.TextIOWrapper(archive.extractfile(f"{base}_nodes.tsv"), encoding="utf-8", newline="") as nodes,
-            io.TextIOWrapper(archive.extractfile(f"{base}_edges.tsv"), encoding="utf-8", newline="") as edges,
-        ):
-            verify_members(
-                csv.DictReader(nodes, delimiter="\t", quoting=csv.QUOTE_NONE),
-                csv.DictReader(edges, delimiter="\t", quoting=csv.QUOTE_NONE),
-                ledger,
-            )
+        with archive.extractfile("manifest.json") as stream:
+            manifest = read_json(stream.read())
+        _verify_package(manifest, base, archive.extractfile)
+
+
+def verify_loose(manifest_path, base):
+    """Read the physical loose graph destination before publication."""
+    _verify_package(read_json(manifest_path.read_bytes()), base, lambda name: (manifest_path.parent / name).open("rb"))

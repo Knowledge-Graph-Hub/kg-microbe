@@ -4,6 +4,7 @@ import copy
 
 import pytest
 
+from kg_microbe.merge_utils.artifact_manifest import write_graph_archive, write_loose_manifest
 from kg_microbe.transform_utils.mediadive import reviewed_ingredient as reviewed
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired
@@ -53,3 +54,58 @@ def test_actual_graph_members_and_original_record_are_required():
     ]:
         with pytest.raises(SourceFinalizationRequired):
             reviewed.verify_members(nodes, edges, ledger)
+
+
+def test_merge_requires_selected_participating_source():
+    """Reject old sources, a diagnostic merge, a dependency-only source and an unknown selection."""
+    selected = {"source": "mediadive", "participation": "graph_input", "reviewed_ingredient_profile": reviewed.PROFILE}
+    reviewed.require_selection(reviewed.PROFILE, [selected])
+    for values in (
+        [],
+        [{**selected, "participation": "admitted_dependency"}],
+        [{**selected, "reviewed_ingredient_profile": None}],
+    ):
+        with pytest.raises(SourceFinalizationRequired):
+            reviewed.require_selection(reviewed.PROFILE, values)
+    with pytest.raises(SourceFinalizationRequired):
+        reviewed.require_selection("other", [selected])
+
+
+@pytest.mark.parametrize("compressed", [False, True])
+def test_verify_actual_packaged_endpoint(tmp_path, monkeypatch, compressed):
+    """Check both package writers and reject a manifest-consistent graph with the wrong endpoint."""
+    raw = {"compound_id": 1855, "compound": "source pointer"}
+    locator = "mediadive.solution:1#recipe/1"
+    ledger = tmp_path / "kg_reviewed_mediadive_ingredients.tsv"
+    ledger.write_text(
+        "source_assertion_id\tcomplete_source_row_sha256\n"
+        + locator
+        + "\t"
+        + content_sha256(canonical_json(raw))
+        + "\n"
+    )
+    monkeypatch.setitem(reviewed.PINS, reviewed.LEDGER_ROLE, content_sha256(ledger.read_bytes()))
+    nodes, edges = tmp_path / "kg_nodes.tsv", tmp_path / "kg_edges.tsv"
+    nodes.write_text("id\tname\n" + reviewed.OWNER + "\t" + reviewed.NAME + "\n")
+    review = {"profile": reviewed.PROFILE, "ledger": ledger.name, "input_sha256": reviewed.PINS}
+    provenance = {
+        "source_finalization": {"required": True, "diagnostic_opt_out": False},
+        "source_qualifications": [
+            {"source": "mediadive", "participation": "graph_input", "reviewed_ingredient": review}
+        ],
+    }
+    output = tmp_path / ("kg.tar.gz" if compressed else "kg_manifest.json")
+    write = write_graph_archive if compressed else write_loose_manifest
+    verify = reviewed.verify_archive if compressed else reviewed.verify_loose
+    for owner in (reviewed.OWNER, reviewed.SOURCE):
+        edges.write_text(
+            "subject\tpredicate\tobject\tsource_assertion_id\tsource_record\n"
+            + "\t".join(("mediadive.solution:1", "biolink:has_part", owner, locator, canonical_json(raw).decode()))
+            + "\n"
+        )
+        write(output, [nodes, edges, ledger], provenance)
+        if owner == reviewed.OWNER:
+            verify(output, "kg")
+        else:
+            with pytest.raises(SourceFinalizationRequired):
+                verify(output, "kg")

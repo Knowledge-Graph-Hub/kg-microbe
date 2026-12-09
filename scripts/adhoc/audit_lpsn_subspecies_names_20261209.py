@@ -1,4 +1,5 @@
-"""Audit archived LPSN subspecies labels with the GSS node writer (#2096, 2026-12-09).
+"""
+Audit archived LPSN subspecies labels with the GSS node writer (#2096, 2026-12-09).
 
 Inputs are a GSS CSV and producer/release node TSVs. JSON goes to stdout.
 Use --record with an original GSS record number for a single-node readback.
@@ -7,21 +8,39 @@ Use --record with an original GSS record number for a single-node readback.
 import argparse
 import csv
 import hashlib
+import io
 import json
 import sys
 from collections import Counter
+from contextlib import contextmanager
 from pathlib import Path
 
 from kg_microbe.transform_utils.lpsn.lpsn import LPSN_SOURCE, LPSNTransform
 
 
-def digest(path):
-    """Hash an input in bounded reads."""
-    checksum = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            checksum.update(block)
-    return checksum.hexdigest()
+class _HashingFile(io.FileIO):
+    """Hash bytes as the CSV decoder consumes their original file handle."""
+
+    def __init__(self, path):
+        """Open the selected source once."""
+        super().__init__(path, "rb")
+        self.checksum = hashlib.sha256()
+
+    def readinto(self, buffer):
+        """Preserve the exact binary bytes, including original line endings and BOM."""
+        size = super().readinto(buffer)
+        self.checksum.update(memoryview(buffer)[:size])
+        return size
+
+
+@contextmanager
+def hashed_text(path, encoding):
+    """Expose decoded CSV text and the digest of its underlying source bytes."""
+    with (
+        _HashingFile(path) as raw,
+        io.TextIOWrapper(io.BufferedReader(raw), encoding=encoding, newline="") as text,
+    ):
+        yield text, raw.checksum
 
 
 def expected_names(gss, record, producer):
@@ -31,7 +50,7 @@ def expected_names(gss, record, producer):
         raise ValueError("Expected the existing LPSN producer node table under lpsn/")
     # Only the row formatter is called. The transform output directory already exists.
     writer = LPSNTransform(input_dir=gss.parent, output_dir=producer.parent.parent)
-    with gss.open(encoding="utf-8-sig", newline="") as source:
+    with hashed_text(gss, "utf-8-sig") as (source, checksum):
         for row in csv.DictReader(source, strict=True):
             number = row["record_no"].strip()
             epithet = row["subsp_epithet"].strip()
@@ -41,10 +60,14 @@ def expected_names(gss, record, producer):
             node = dict(zip(writer.node_header, writer._make_node_row(number, row), strict=True))
             if node["id"] in expected or not all(parts):
                 raise ValueError(f"Duplicate or incomplete GSS subspecies {number}")
+            genus, species, subspecies = parts
+            marked = f"{genus} {species} subsp. {subspecies}"
+            if node["name"] != marked:
+                raise ValueError(f"Candidate name for {number} differs from the native marked name: {marked!r}")
             expected[node["id"]] = (" ".join(parts), node["name"], node["category"])
     if not expected:
         raise ValueError("No matching GSS subspecies")
-    return expected
+    return expected, checksum.hexdigest()
 
 
 def compare(nodes, expected):
@@ -52,7 +75,7 @@ def compare(nodes, expected):
     seen = set()
     counts = Counter()
     details = {}
-    with nodes.open(encoding="utf-8", newline="") as stream:
+    with hashed_text(nodes, "utf-8") as (stream, checksum):
         for row in csv.DictReader(stream, delimiter="\t"):
             curie = row["id"]
             if curie not in expected:
@@ -73,7 +96,7 @@ def compare(nodes, expected):
                 details = {"id": curie, "archived": row["name"], "candidate": candidate, "category": row["category"]}
     return {
         "file": nodes.name,
-        "sha256": digest(nodes),
+        "sha256": checksum.hexdigest(),
         "matched_ids": len(seen),
         "missing_ids": len(expected) - len(seen),
         "counts": dict(counts),
@@ -90,9 +113,9 @@ def main():
     parser.add_argument("--record", help="numeric GSS record number")
     args = parser.parse_args()
     csv.field_size_limit(sys.maxsize)
-    expected = expected_names(args.gss, args.record, args.producer)
+    expected, gss_sha256 = expected_names(args.gss, args.record, args.producer)
     result = {
-        "gss_sha256": digest(args.gss),
+        "gss_sha256": gss_sha256,
         "selected_subspecies": len(expected),
         "node_tables": [compare(nodes, expected) for nodes in (args.producer, args.release)],
     }

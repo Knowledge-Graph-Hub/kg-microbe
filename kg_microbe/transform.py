@@ -323,10 +323,19 @@ def _missing_upstream_outputs(
     return missing
 
 
-def _run_one(source: str, input_dir: Optional[Path], output_dir: Optional[Path], show_status: bool) -> None:
+def _run_one(
+    source: str,
+    input_dir: Optional[Path],
+    output_dir: Optional[Path],
+    show_status: bool,
+    *,
+    reviewed_mediadive_ingredient: Optional[str] = None,
+) -> None:
     """Run one registered source, or one ontology by name, and report what it wrote."""
     if source in DATA_SOURCES:
         t = DATA_SOURCES[source](input_dir, output_dir)
+        if reviewed_mediadive_ingredient is not None:
+            t.reviewed_ingredient_profile = reviewed_mediadive_ingredient
         _invalidate_fingerprint(t)
         t.run(show_status=show_status)
         _finalize_output(t)
@@ -375,6 +384,7 @@ def transform(
     output_dir: Optional[Path],
     sources: List[str] = None,
     show_status: bool = True,
+    reviewed_mediadive_ingredient: Optional[str] = None,
 ) -> None:
     """
     Transform based on resource and class declared in DATA_SOURCES.
@@ -409,6 +419,11 @@ def transform(
     withdrawn too. (A Bakta dataset left over inside a later run is #1458.)
     """
     explicit = bool(sources)
+    if reviewed_mediadive_ingredient is not None:
+        from kg_microbe.transform_utils.mediadive.reviewed_ingredient import PROFILE
+
+        if reviewed_mediadive_ingredient != PROFILE or (sources and MEDIADIVE not in sources):
+            raise ValueError("Select the enrolled ingredient review with the MediaDive source")
     if not sources:
         # run all sources
         sources = [source for source in DATA_SOURCES if source not in EXPLICIT_ONLY_SOURCES]
@@ -504,7 +519,12 @@ def transform(
         # nothing looked identical to one that worked.
         print(f"[transform] {source}: starting", flush=True)
         try:
-            _run_one(source, input_dir, output_dir, show_status)
+            selection = (
+                {"reviewed_mediadive_ingredient": reviewed_mediadive_ingredient}
+                if source == MEDIADIVE and reviewed_mediadive_ingredient
+                else {}
+            )
+            _run_one(source, input_dir, output_dir, show_status, **selection)
             # Defence in depth with the add below: a failed single ontology marks
             # `ontologies` unavailable, and a later successful ontologies run in
             # the same batch restores it. The sort, the preflight and the marker

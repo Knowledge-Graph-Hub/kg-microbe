@@ -74,6 +74,11 @@ def download(*args, **kwargs) -> None:
 @click.option("input_dir", "-i", default="data/raw", type=click.Path(exists=True))
 @click.option("output_dir", "-o", default="data/transformed")
 @click.option("sources", "-s", default=None, multiple=True)
+@click.option(
+    "--reviewed-mediadive-ingredient",
+    type=click.Choice(["mediadive-1855-source-v2"]),
+    help="Use an enrolled MediaDive source review with its pinned successor mapping pair.",
+)
 @show_status_option
 def transform(*args, **kwargs) -> None:
     """
@@ -109,7 +114,12 @@ def transform(*args, **kwargs) -> None:
     multiple=True,
     help="Merge only these sources from the config (repeatable). Omit to merge all.",
 )
-def merge(yaml: str, processes: int, sources: tuple) -> None:
+@click.option(
+    "--require-reviewed-mediadive-ingredient",
+    type=click.Choice(["mediadive-1855-source-v2"]),
+    help="Require the selected MediaDive source qualification before merging.",
+)
+def merge(yaml: str, processes: int, sources: tuple, require_reviewed_mediadive_ingredient=None) -> None:
     """
     Use KGX to load subgraphs to create a merged graph.
 
@@ -125,7 +135,12 @@ def merge(yaml: str, processes: int, sources: tuple) -> None:
     """
     from kg_microbe.merge_utils.merge_kg import load_and_merge
 
-    load_and_merge(yaml, processes, list(sources) or None)
+    selected = (
+        {"required_mediadive_ingredient": require_reviewed_mediadive_ingredient}
+        if require_reviewed_mediadive_ingredient
+        else {}
+    )
+    load_and_merge(yaml, processes, list(sources) or None, **selected)
 
 
 @main.command(name="query-organism")

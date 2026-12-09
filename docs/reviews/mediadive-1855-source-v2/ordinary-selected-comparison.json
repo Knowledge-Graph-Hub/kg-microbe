@@ -1,0 +1,42 @@
+{
+  "changed_occurrences": 11,
+  "changed_source_ids": 1,
+  "complete_kg_microbe_archive": false,
+  "ingredient_occurrences": 35133,
+  "ingredient_source_ids": 1214,
+  "new_endpoint": "MIM.ingredient:0002625",
+  "previous": {
+    "members": {
+      "edges.tsv": {
+        "bytes": 22456637,
+        "sha256": "1f25f30e48eb47f1dc724f2ab90c8b79f89cbadd89bcd76bcf7f16db2a19cf58"
+      },
+      "nodes.tsv": {
+        "bytes": 3086591,
+        "sha256": "254bad33d01a81fda0127a2ee4eff1c2c0a57f3584138cba617998f6ed588a91"
+      }
+    },
+    "source_finalization_sha256": "5237dcdb14ed90b9f165149c18ac929b6c7f095f6e9760813192a3c743b08bbf"
+  },
+  "scope": "ordinary MediaDive source",
+  "selected": {
+    "members": {
+      "edges.tsv": {
+        "bytes": 22456604,
+        "sha256": "a9bf662050de1dcb59d74d909d2845bc2ce4468f72817f83e5f417001c57e035"
+      },
+      "nodes.tsv": {
+        "bytes": 3086573,
+        "sha256": "e9fc3f93957324574d599dc11a5baf9c1bfbabef9f596dc671d437dc4098918f"
+      }
+    },
+    "source_finalization_sha256": "6323bffe369c81bbc749d6799da710ea386c1bfd738622ae48839cde001b728a"
+  },
+  "selected_source_id_outcomes": {
+    "other_existing_endpoint": 790,
+    "provider_only": 423,
+    "reviewed_jcm_stock": 1
+  },
+  "source_id": "mediadive.ingredient:1855",
+  "unchanged_occurrences": 35122
+}

@@ -60,8 +60,34 @@ def package_qualifications(records, output_dir, base):
             raise ValueError("MediaDive endpoint audit changed while copying")
         members.append(destination)
         expected[destination.name] = identity
+        ingredient = {}
+        if record.get("reviewed_ingredient_profile") and record["participation"] == "graph_input":
+            from kg_microbe.transform_utils.mediadive import reviewed_ingredient
+
+            reviewed_ingredient.require(
+                record["reviewed_ingredient_profile"] == reviewed_ingredient.PROFILE, "unknown archive selection"
+            )
+            source_ledger = reviewed_ingredient.FILES[reviewed_ingredient.LEDGER_ROLE]
+            ledger = Path(output_dir) / f"{base}_reviewed_mediadive_ingredients.tsv"
+            reviewed_ingredient.require(not ledger.exists(), "archive ledger destination exists")
+            shutil.copyfile(source_ledger, ledger)
+            ledger_identity = file_identity(ledger)
+            reviewed_ingredient.require(
+                ledger_identity["sha256"] == reviewed_ingredient.PINS[reviewed_ingredient.LEDGER_ROLE],
+                "archived source ledger changed",
+            )
+            members.append(ledger)
+            expected[ledger.name] = ledger_identity
+            ingredient = {
+                "reviewed_ingredient": {
+                    "profile": reviewed_ingredient.PROFILE,
+                    "ledger": ledger.name,
+                    "input_sha256": dict(reviewed_ingredient.PINS),
+                }
+            }
         portable.append(
             {
+                **ingredient,
                 "source": record["source"],
                 "participation": record["participation"],
                 "generation": record["generation"],

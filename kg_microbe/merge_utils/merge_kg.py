@@ -171,6 +171,8 @@ def load_and_merge(
     yaml_file: str,
     processes: int = 1,
     sources: Optional[List[str]] = None,
+    *,
+    required_mediadive_ingredient: Optional[str] = None,
 ) -> nx.MultiDiGraph:
     """
     Load and merge sources defined in the config YAML.
@@ -227,6 +229,10 @@ def load_and_merge(
         )
     ]
     qualifications = selected_qualifications(admission, selected_paths)
+    if required_mediadive_ingredient is not None:
+        from kg_microbe.transform_utils.mediadive.reviewed_ingredient import require_selection
+
+        require_selection(required_mediadive_ingredient, qualifications)
     registry = getattr(admission, "mim_registry_build", None)
     selected_names = config["merged_graph"].get("source", {}) if not sources else sources
     if (
@@ -652,6 +658,10 @@ def _cleanup_merged_outputs(
                     provenance=provenance,
                     expected_members=expected_members,
                 )
+                if any(item.get("reviewed_ingredient") for item in provenance.get("source_qualifications", [])):
+                    from kg_microbe.transform_utils.mediadive.reviewed_ingredient import verify_archive
+
+                    verify_archive(archive, base)
                 progress.advance(3 + len(qualification_files))
             nodes_file.unlink(missing_ok=True)
             edges_file.unlink(missing_ok=True)
@@ -664,6 +674,10 @@ def _cleanup_merged_outputs(
                     provenance,
                     expected_members=expected_members,
                 )
+                if any(item.get("reviewed_ingredient") for item in provenance.get("source_qualifications", [])):
+                    from kg_microbe.transform_utils.mediadive.reviewed_ingredient import verify_loose
+
+                    verify_loose(manifest_file, base)
                 progress.advance(3 + len(qualification_files))
             written.add(manifest_file)
 

@@ -127,6 +127,7 @@ from kg_microbe.transform_utils.constants import (
     UNIT_COLUMN,
     XREF_COLUMN,
 )
+from kg_microbe.transform_utils.mediadive import reviewed_ingredient
 from kg_microbe.transform_utils.mediadive.bulk_inputs import (
     BULK_INPUTS,
     MEDIA_LIST_INPUT,
@@ -259,6 +260,8 @@ class MediaDiveTransform(Transform):
         """Instantiate part."""
         source_name = MEDIADIVE
         super().__init__(source_name, input_dir, output_dir)
+        self.reviewed_ingredient_profile = None
+        self._reviewed_ingredient_positions = None
         # Extend edge schema with `value`/`unit` so solution→ingredient edges
         # can carry the recipe's amount + unit (g/l, mmol/l, ml/l, ...).
         # Other edge sites in this transform leave both columns empty.
@@ -333,6 +336,11 @@ class MediaDiveTransform(Transform):
         guard = getattr(self, "_recipe_identity_guard", None)
         return {
             "version": 3,
+            **(
+                {"reviewed_ingredient_profile": reviewed_ingredient.PROFILE}
+                if getattr(self, "_reviewed_ingredient_positions", None) is not None
+                else {}
+            ),
             "inputs": {name: dict(state) for name, state in self._bulk_input_states.items()},
             "recipe_identity": guard.contract() if guard is not None else None,
             "endpoint_coverage": self._endpoint_consumer.contract(),
@@ -360,6 +368,8 @@ class MediaDiveTransform(Transform):
         if output_dir is not None and not recipe_guard.sealed:
             raise SourceFinalizationRequired("MediaDive recipe identity evidence was not completed by the producer")
         recipe_guard.verify(output_dir=output_dir, byte_verified=byte_verified)
+        if output_dir is not None and getattr(self, "_reviewed_ingredient_positions", None) is not None:
+            reviewed_ingredient.verify_directory(Path(output_dir), self._reviewed_ingredient_positions)
 
     @classmethod
     def verify_recorded_native_inputs(cls, report, report_path, *, admission=None):
@@ -368,6 +378,15 @@ class MediaDiveTransform(Transform):
         guard = verify_recorded_bulk_inputs(
             report, report_path, admission=endpoint.admission, native_paths=endpoint.native_paths
         )
+        snapshots = report["consumed_inputs"]
+        selected = report["producer_native_inputs"].get("reviewed_ingredient_profile")
+        if "reviewed_ingredient_profile" in report["producer_native_inputs"] or any(
+            role in snapshots for role in reviewed_ingredient.FILES
+        ):
+            reviewed_ingredient.require(selected == reviewed_ingredient.PROFILE, "missing or unknown selection")
+            reviewed_ingredient.check_inputs(snapshots)
+            ledger = guard.capture(reviewed_ingredient.FILES[reviewed_ingredient.LEDGER_ROLE], retain=True)
+            reviewed_ingredient.verify_directory(Path(report_path).parent, reviewed_ingredient.positions(ledger))
         verify_recorded_material_inputs(report, report_path)
         verify_recorded_recipe_identity(report, report_path, admission=guard)
         register_qualification(report_path, endpoint)
@@ -885,6 +904,12 @@ class MediaDiveTransform(Transform):
                     source_record=item,
                     source_assertion_id=f"{MEDIADIVE_SOLUTION_PREFIX}{id}#recipe/{position}",
                 )
+                if (
+                    item[COMPOUND_ID_KEY] == 1855
+                    and ingredient_id == reviewed_ingredient.OWNER
+                    and getattr(self, "_reviewed_ingredient_positions", None) is not None
+                ):
+                    display_name = reviewed_ingredient.NAME
             elif SOLUTION_ID_KEY in item and item[SOLUTION_ID_KEY] is not None:
                 # Resolve the original scope; normalize only the display key.
                 if isinstance(item[SOLUTION_KEY], str):
@@ -954,6 +979,10 @@ class MediaDiveTransform(Transform):
         # A whole supplier product is not a pure molecular species. The actual
         # occurrence wins over another recipe's cached embedded record (#1241).
         evidence = source_record if source_record is not None else getattr(self, "compounds_data", {}).get(id, {})
+        positions = getattr(self, "_reviewed_ingredient_positions", None)
+        if positions is not None and id == "1855":
+            reviewed_ingredient.verify_occurrence(positions, source_assertion_id, source_record or {})
+            return reviewed_ingredient.OWNER
         if str(id) in {"471", "672"}:
             guard = getattr(self, "_recipe_identity_guard", None)
             if guard is None:
@@ -1248,6 +1277,11 @@ class MediaDiveTransform(Transform):
         self._recipe_identity_guard = RecipeIdentityGuard(self, input_json)
         self._recipe_identity_prepared = True
         self._material_scope_audit = MaterialScopeAudit(self, input_json)
+        if getattr(self, "reviewed_ingredient_profile", None) is not None:
+            reviewed_ingredient.require(
+                self.reviewed_ingredient_profile == reviewed_ingredient.PROFILE, "unknown selection"
+            )
+            self._reviewed_ingredient_positions = reviewed_ingredient.load(self)
         self.verify_consumed_inputs()
 
         # Create dictionary lookup for O(1) access instead of O(n) DataFrame filtering
@@ -1497,7 +1531,10 @@ class MediaDiveTransform(Transform):
                         source_material = ingredient_id in {
                             MEDIADIVE_INGREDIENT_PREFIX + "471",
                             MEDIADIVE_INGREDIENT_PREFIX + "672",
-                        }
+                        } or (
+                            getattr(self, "_reviewed_ingredient_positions", None) is not None
+                            and ingredient_id == reviewed_ingredient.OWNER
+                        )
                         enrichment = (
                             {"xref": "", "synonym": ""}
                             if native_solution or source_material
@@ -1506,7 +1543,9 @@ class MediaDiveTransform(Transform):
                         ingredient_nodes.append(
                             self._create_node_row(
                                 ingredient_id,
-                                self._classify_ingredient_category(ingredient_id, k),
+                                "biolink:NamedThing"
+                                if source_material and ingredient_id == reviewed_ingredient.OWNER
+                                else self._classify_ingredient_category(ingredient_id, k),
                                 k,
                                 xref=enrichment["xref"] or None,
                                 synonym=enrichment["synonym"] or None,

@@ -21,6 +21,7 @@ from kg_microbe.merge_utils.source_qualifications import (
 )
 from kg_microbe.transform_utils.mediadive import input_manifest, nested_material, reviewed_ingredient
 from kg_microbe.transform_utils.mediadive.mediadive import MediaDiveTransform
+from kg_microbe.transform_utils.mim_registry.registry import load_registry_release
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.source_finalization import verify_finalized_source_files
 
@@ -92,6 +93,19 @@ def package(args):
     stock = nested_material.read_recorded(input_manifest.PROFILE, marker["consumed_inputs"], guard)
     newly_selected = stock.for_source(f"mediadive.solution:{args.stock}")
     input_manifest.require(newly_selected is not None, "new stock is missing from source")
+    download_pair = None
+    if args.stock == 4178:
+        from kg_microbe.ingredient_release_acceptance import verify_nested_registry
+
+        input_manifest.require(args.registry is not None, "stock 4178 requires the selected paired registry")
+        reviewed, owners, registry, bindings = load_registry_release(args.registry.resolve(strict=True))
+        for binding in bindings.values():
+            input_manifest.require(
+                guard.capture(Path(binding["path"]))["sha256"] == binding["sha256"],
+                "different registered download input",
+            )
+        verify_nested_registry(stock, reviewed, owners, registry)
+        download_pair = registry["download_pair"]
     old = read_json(old_marker)
     comparison = {}
     for path in paths:
@@ -127,6 +141,8 @@ def package(args):
             "original_source_finalization_sha256": content_sha256(raw),
             "reviewed_input_manifest_sha256": version,
         }
+        if download_pair is not None:
+            provenance["mim_download_pair"] = download_pair
         loose, archive = stage / "loose.json", stage / "candidate.tar.gz"
         write_loose_manifest(loose, members, provenance, expected_members=expected)
         reviewed_ingredient.verify_loose(loose, BASE, input_manifest.PROFILE, version)
@@ -156,6 +172,7 @@ def main():
     """Create an exclusive private source archive and emit its aggregate readback receipt."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stock", type=int, choices=tuple(REHEARSALS), default=5980)
+    parser.add_argument("--registry", type=Path, help="Selected native registry whose two downloads accompany stock 4178")
     for key in ("source", "previous", "output"):
         parser.add_argument("--" + key, type=Path, required=True)
     args = parser.parse_args()

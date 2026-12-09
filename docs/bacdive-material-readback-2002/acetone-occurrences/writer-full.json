@@ -1,0 +1,118 @@
+{
+  "accepted_source_bindings": 0,
+  "fields_without_native_predicate": [],
+  "fields_without_native_writer_event": 0,
+  "historical_graph_edges_verified_by_coordinate": 0,
+  "material_coordinates": [
+    {
+      "coordinate_sha256": "29478db1caaed8c0e9046f1ffa812a828090bbb1b13fc9ae0dccefdf71ec1d55",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        6
+      ],
+      "item_sha256": "19119cd1fbed8726d4d5a5655205b88ce49715858a815c960035bbf2ca1249a2",
+      "record_sha256": "4c523f290dd29dccc56b63f9fa8a9a3178b7fb476a0fedd5adc62bb383ae4fdc"
+    },
+    {
+      "coordinate_sha256": "3a4afff29ad365fda1fcfca927bf33fbf5b63a3f883e6a96466e0e199af5b3ff",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        1
+      ],
+      "item_sha256": "009c85d3cde28bbd3e2b63a34fdde7115a18c326afff3dceace1d59439765b02",
+      "record_sha256": "f55c588e0ec50af799c23cef47f23ea8a9fffb3f3cd17878ad67af5652d9e228"
+    },
+    {
+      "coordinate_sha256": "95b9499a4f15debdb154b01b0f1ca46c7950e21086d064348af644c9c602a205",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        1
+      ],
+      "item_sha256": "51a0e00f00d14200e2ebd0852a347c38b474a79a023160a34335bc1fb2391692",
+      "record_sha256": "f5ba1512ec6d66b82bc2901c8007dd594352af69370da23c59eb1be4da54dafd"
+    },
+    {
+      "coordinate_sha256": "aa75dfb7ca63dee5c3e0175bdca2c92a85ff95ced439ee848285ae789c9adbc6",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        1
+      ],
+      "item_sha256": "07c4ad28fd514b5efa821e592b767beac80f254887db13162d1078cbd5e07b39",
+      "record_sha256": "2aa6040e7334896e2741c1740ced326dfd370631998217ab23db3872b9d07ef8"
+    },
+    {
+      "coordinate_sha256": "af4ac9e8bbfd4dadc0970d0b4e4188fcd8341ac8e9e48fa05d064b555ae5fed0",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        1
+      ],
+      "item_sha256": "80c499b6958daeca47ab14266a2f99d5e8d11495209a73864f3813108862c1f0",
+      "record_sha256": "57ede39dcb686b4f060ef2f361878c29fd0d7477a6232d5969111fa71f583f79"
+    },
+    {
+      "coordinate_sha256": "b6c4def2493f530dd136cc73154f6d5c18ce667bbaed6e7a33eef97e4962c0ce",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        1
+      ],
+      "item_sha256": "2bc79d5e951627ab3856363c6302c1c4c1c3c1b30894a315e86bb414c98945db",
+      "record_sha256": "3219ab353ad84b9816f6c545ff54b06e07a0d3f871fdf31c9b2fde9acd14e0ed"
+    },
+    {
+      "coordinate_sha256": "b9c180c702748a2a31a26e476b5aba1c20a307922147817295ba0758e94e34e0",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "d5edeb793d72354d35b50110422215f7de162c0e0de7086eeb81572753a60a3a",
+      "record_sha256": "2baefe9e8487925c4bd9df37c2166482a449e06731c7f496769ece8abee7c238"
+    },
+    {
+      "coordinate_sha256": "bf5c9721816d5fb86beaba835e43d31bbbb1c62abbb9a6c2c7b58740fcebdf0e",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        64
+      ],
+      "item_sha256": "1be5626a440f058076fa866cd235b3cc86cc8a1b51aea04dd4b6035913645b66",
+      "record_sha256": "b99daf8ac2f6622b1e8de2b54824f5d1a9dddb088fd361524e810cd3b5f17a67"
+    },
+    {
+      "coordinate_sha256": "c80fc180381de0d275d2800a9085367226ef22f3ed22e11e5b714032984c5c8f",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        12
+      ],
+      "item_sha256": "7246b0a9e600c64a38b2106ae3be421e0a679f19ce75a3805563e2a657acec38",
+      "record_sha256": "c34bf5b54a9b999ebfb1fe65edefbdc2aeefbceefcda9e92e234a425e729c2f7"
+    },
+    {
+      "coordinate_sha256": "fd2b5da2306d21ff065cdbd8fa7d47453a01f2a699fb97255100ce4e4ea01303",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        4
+      ],
+      "item_sha256": "1b7ff1a9daec4e6bb9111db7189b32da6f0f3ba65a3c44c37f2f30f8e85c5050",
+      "record_sha256": "a35890a43596f04ddb3fc954baa880de824e409625f8cf94362bf1b98c81ca8b"
+    }
+  ],
+  "mim_material_evidence_sha256": "6dbb7ae582b52a651dd03c6dbf30508129eba4267b4975a4ebae24e5fdb26b3c",
+  "native_chemical_id": "CHEBI:15347",
+  "new_mim_bindings": 0,
+  "original_source_sha256": "57344e55e5683d168b735b6f186fd239d5637820d0c1559a210945bca883cea2",
+  "routing_template_sha256": "8ef8929f3f8d3ed61ba41f062548a3d4d2e058932c522b7ddb3a01d1e06cef63",
+  "scope": "focused_native_material_writer_replay",
+  "selected_source_fields": 10,
+  "source_fields_observed": 10,
+  "source_key": "bacdive.material-label:acetone",
+  "source_receipt_sha256": "6dbb7ae582b52a651dd03c6dbf30508129eba4267b4975a4ebae24e5fdb26b3c"
+}

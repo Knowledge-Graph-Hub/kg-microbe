@@ -35,21 +35,28 @@ def capture_routing(guard):
     return load_metpo_metabolite_utilization_mappings(template_text=template.decode("utf-8"))
 
 
-def inspect(raw, input_receipt):
+def inspect(raw, input_receipt, *, mim_evidence=False, first=False):
     """Validate the opaque selection and replay its complete parent blocks through the native writer."""
     guard = SourceAdmission()
     original = guard.capture(raw, retain=True)
     material.require(content_sha256(original) == material.RAW_SHA, "Different source input")
     receipt_bytes = guard.capture(input_receipt, retain=True)
-    receipt = read_json(receipt_bytes)
-    material.require(
-        receipt["original_source_sha256"] == material.RAW_SHA
-        and receipt["source_key"] == material.SOURCE_KEY
-        and receipt["native_chemical_id"] == material.TARGET,
-        "Different source control",
-    )
-    selected = {row["coordinate_sha256"]: row for row in receipt["selected"]}
-    material.require(selected and len(selected) == len(receipt["selected"]), "Missing or repeated source selection")
+    if mim_evidence:
+        identity, fields = material.mim_cohort(receipt_bytes)
+    else:
+        identity = material.QUINIC
+        receipt = read_json(receipt_bytes)
+        material.require(
+            receipt["original_source_sha256"] == material.RAW_SHA
+            and receipt["source_key"] == identity.source_key
+            and receipt["native_chemical_id"] == identity.target,
+            "Different source control",
+        )
+        fields = receipt["selected"]
+    if first:
+        fields = fields[:1]
+    selected = {row["coordinate_sha256"]: row for row in fields}
+    material.require(selected and len(selected) == len(fields), "Missing or repeated source selection")
     parents = {row["record_sha256"] for row in selected.values()}
     transform = BacDiveTransform.__new__(BacDiveTransform)
     transform.knowledge_source = "infores:bacdive"
@@ -63,7 +70,9 @@ def inspect(raw, input_receipt):
     with io.BytesIO(original) as stream:
         for index, (_, record) in enumerate(_native_records(stream)):
             block = record.get(material.SCOPE[0], {}).get(material.SCOPE[1])
-            if not any(material.match(item) == "exact_material" for _, item in material.material_items(block)):
+            if not any(
+                material.match(item, identity) == "exact_material" for _, item in material.material_items(block)
+            ):
                 continue
             record_sha = content_sha256(canonical_json(record))
             if record_sha not in parents:
@@ -71,7 +80,7 @@ def inspect(raw, input_receipt):
             material.require(record_sha not in found, "Repeated parent record")
             found.add(record_sha)
             for field, item in material.material_items(block):
-                if material.match(item) == "exact_material":
+                if material.match(item, identity) == "exact_material":
                     observed = material.coordinate(record_sha, field, item)
                     if observed["coordinate_sha256"] in selected:
                         matched_source[observed["coordinate_sha256"]] = observed
@@ -100,13 +109,18 @@ def inspect(raw, input_receipt):
                         "diagnostics": diagnostics,
                     },
                     material_context=(record, observations),
+                    material_identity=identity,
                 )
                 edges.seek(0)
-                written = sum(row[2] == material.TARGET for row in csv.reader(edges, delimiter="\t"))
+                written = sum(row[2] == identity.target for row in csv.reader(edges, delimiter="\t"))
                 material.require(written == len(observations) - before, "Serialized native material endpoint mismatch")
     material.require(found == parents and matched_source == selected, "Missing or changed selected source field")
     selected_output = [item for item in observations if item["coordinate_sha256"] in selected]
-    result = material.writer_report(selected_output)
+    result = (
+        material.verify_mim_writer_report(selected_output, receipt_bytes, first=first)
+        if mim_evidence
+        else material.writer_report(selected_output)
+    )
     missing = set(selected).difference(item["coordinate_sha256"] for item in selected_output)
     material.require(missing == without_predicate, "Unexpected material omission by native writer")
     material.require(
@@ -129,5 +143,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--raw", type=Path, required=True)
     parser.add_argument("--selection", type=Path, required=True)
+    parser.add_argument("--mim-evidence", action="store_true", help="Read the pinned MIM material cohort.")
+    parser.add_argument("--first", action="store_true", help="Replay only the first scoped source field.")
     args = parser.parse_args()
-    print(json.dumps(inspect(args.raw, args.selection), indent=2, sort_keys=True))
+    print(
+        json.dumps(
+            inspect(args.raw, args.selection, mim_evidence=args.mim_evidence, first=args.first),
+            indent=2,
+            sort_keys=True,
+        )
+    )

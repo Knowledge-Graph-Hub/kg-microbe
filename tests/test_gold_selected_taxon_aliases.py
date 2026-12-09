@@ -2,6 +2,7 @@
 
 import copy
 import json
+import stat
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -338,17 +339,30 @@ def test_private_snapshot_mutation_during_parse_rejected(tmp_path, monkeypatch):
     """Check the exact transient parse files again before trusting their cached evidence."""
     transform, _ = stage(tmp_path)
     original = aliases._cohort
+    source = transform.input_base_dir / "gold/GOLD_nodes.tsv"
+    original_bytes = source.read_bytes()
+    injected = False
 
     def changed(nodes, edges, policy):
         """Mutate the private native snapshot while the parser is using it."""
+        nonlocal injected
         result = original(nodes, edges, policy)
-        with Path(nodes).open("a") as stream:
-            stream.write("\n")
+        private = Path(nodes)
+        mode = stat.S_IMODE(private.stat().st_mode)
+        private.chmod(mode | stat.S_IWUSR)
+        try:
+            with private.open("a") as stream:
+                stream.write("\n")
+            injected = True
+        finally:
+            private.chmod(mode)
         return result
 
     monkeypatch.setattr(aliases, "_cohort", changed)
-    with ExitStack() as stack, pytest.raises(SourceFinalizationRequired):
+    with pytest.raises(SourceFinalizationRequired, match="changed"), ExitStack() as stack:
         prepare(transform, stack)
+    assert injected
+    assert source.read_bytes() == original_bytes
 
 
 @pytest.mark.parametrize("field", ["contract", "role"])

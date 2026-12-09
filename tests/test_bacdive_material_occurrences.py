@@ -36,6 +36,43 @@ def test_distinct_locations_for_equal_material_items():
         material.source_inventory(enumerate(records), selected="different")
 
 
+def test_selected_mim_material_retains_position_in_complete_parent_list(monkeypatch):
+    """Only the enrolled chemical's original item and position can enter the evidence comparison."""
+    identity = material.Material("acetone", "CHEBI:15347", "bacdive.material-label:acetone")
+    item = {"metabolite": "acetone", "Chebi-ID": 15347}
+    different = {"metabolite": "different", "Chebi-ID": 15347}
+    phase, block = material.SCOPE
+    parent = {phase: {block: [different, item]}}
+    observed = []
+    material.observe_written(parent, [phase, block, 0], different, identity.target, observed, identity)
+    material.observe_written(parent, [phase, block, 1], item, identity.target, observed, identity)
+    expected = material.coordinate(content_sha256(canonical_json(parent)), [phase, block, 1], item)
+    assert observed == [expected]
+    fixture = canonical_json(
+        {
+            "material": {
+                "literal_material": identity.label,
+                "native_chemical_id": identity.target,
+                "source_key": identity.source_key,
+            },
+            "selected": [{**expected, "serialized_native_chemical_ids": [identity.target]}],
+        }
+    )
+    with pytest.raises(ValueError, match="Different MIM"):
+        material.verify_mim_writer_report(observed, fixture)
+    monkeypatch.setattr(material, "ACETONE_COHORT_SHA", content_sha256(fixture))
+    report = material.verify_mim_writer_report(observed, fixture)
+    assert report["native_chemical_id"] == identity.target
+    assert report["mim_material_evidence_sha256"] == content_sha256(fixture)
+    assert report["accepted_source_bindings"] == report["new_mim_bindings"] == 0
+    with pytest.raises(ValueError, match="differ"):
+        material.verify_mim_writer_report([dict(expected, item_sha256="changed")], fixture)
+    with pytest.raises(ValueError, match="original|originate"):
+        material.observe_written(parent, [phase, block, 0], item, identity.target, observed, identity)
+    with pytest.raises(ValueError, match="Different MIM"):
+        material.mim_cohort(b"{}")
+
+
 def test_ambiguous_key_or_duplicate_coordinate_fails_closed():
     """An alternative chemical spelling or a duplicate entire source record cannot create an assignment."""
     phase, block = material.SCOPE
@@ -91,6 +128,7 @@ def test_source_emitter_observes_only_a_completed_material_write(monkeypatch):
         material.writer_report(seen * 2)
 
     def fail_write(*args, **kwargs):
+        """Simulate a failed edge write before the observation can be recorded."""
         raise OSError("test writer failed")
 
     monkeypatch.setattr(edges, "writerow", fail_write)
@@ -151,6 +189,7 @@ def test_probe_parses_exact_captured_routing_despite_selector_change(tmp_path, m
     capture = guard.capture
 
     def change_selector_after_read(path, **kwargs):
+        """Change the template directory after capturing the original routing bytes."""
         value = capture(path, **kwargs)
         monkeypatch.setenv("KG_MICROBE_METPO_TEMPLATE_DIR", str(second))
         return value

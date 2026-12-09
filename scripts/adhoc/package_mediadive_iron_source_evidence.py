@@ -10,8 +10,10 @@ import csv
 import io
 import json
 import os
+import sys
 import tarfile
 import tempfile
+from contextlib import redirect_stdout
 from pathlib import Path
 
 from kg_microbe import ingredient_release_acceptance as gate
@@ -37,15 +39,31 @@ SHA = {
 }
 
 
-def readback(path):
+def check_manifest(manifest, original_qualifications):
+    """Require the ordinary manifest envelope and the complete qualification reconstructed at the source."""
+    iron.require(
+        set(manifest) == {"manifest_version", "provenance", "members"}
+        and type(manifest["manifest_version"]) is int
+        and manifest["manifest_version"] == 1,
+        "different physical manifest envelope",
+    )
+    iron.require(
+        canonical_json(manifest["provenance"])
+        == canonical_json({"source_evidence_scope": SCOPE, "source_qualifications": original_qualifications}),
+        "different source scope or original portable qualification",
+    )
+
+
+def readback(path, original_qualifications):
     """Authenticate every package member and compare every archived occurrence to the original provider records."""
     guard = SourceAdmission()
-    physical = guard.capture(path)
-    with tarfile.open(path, "r:gz") as tar:
+    physical = guard.capture(path, retain=True)
+    with tarfile.open(fileobj=io.BytesIO(physical), mode="r:gz") as tar:
         names = tar.getnames()
         iron.require(len(names) == len(set(names)) and all(item.isfile() for item in tar), "unsafe archive population")
         manifest_raw = tar.extractfile("manifest.json").read()
         manifest = read_json(manifest_raw)
+        check_manifest(manifest, original_qualifications)
         provenance = manifest["provenance"]
         iron.require(
             set(provenance) == {"source_evidence_scope", "source_qualifications"}
@@ -131,7 +149,7 @@ def readback(path):
     guard.verify()
     return {
         "scope": SCOPE,
-        "archive_sha256": physical["sha256"],
+        "archive_sha256": content_sha256(physical),
         "manifest_sha256": content_sha256(manifest_raw),
         "members": members,
         "source_code": census["kgm_producer_checkout_revision"],
@@ -144,6 +162,28 @@ def readback(path):
     }
 
 
+def source_qualifications(source, guard):
+    """Reopen the exact original marker and native source inputs before deriving the portable claims."""
+    marker_path = source / "source_finalization.json"
+    raw = guard.capture(marker_path, retain=True)
+    iron.require(content_sha256(raw) == SHA[marker_path.name], "different original source marker")
+    MediaDiveTransform.verify_recorded_native_inputs(read_json(raw), marker_path, admission=guard)
+    claims = selected_qualifications(guard, [source / "nodes.tsv", source / "edges.tsv"])
+    reviewed.require_selection(iron.PROFILE, claims)
+    return claims
+
+
+def verify(path, source):
+    """Recompute the entire native qualification from authentic source files for a separate archive read."""
+    guard = SourceAdmission()
+    original = source_qualifications(source, guard)
+    with tempfile.TemporaryDirectory() as temporary:
+        _, _, portable = package_qualifications(original, Path(temporary), BASE)
+        receipt = readback(path, portable)
+    guard.verify()
+    return receipt
+
+
 def package(source, census, destination):
     """Write a fresh source-only evidence archive and verify it before it becomes visible at the requested path."""
     iron.require(census.name == "census.json", "expected the original release-gate census.json")
@@ -151,11 +191,8 @@ def package(source, census, destination):
     paths = [source / "source_finalization.json", source / "source_fingerprint.json", census]
     for path in paths:
         iron.require(guard.capture(path)["sha256"] == SHA[path.name], "different original " + path.name)
-    marker = read_json(guard.capture(paths[0], retain=True))
     graph = [source / "nodes.tsv", source / "edges.tsv"]
-    MediaDiveTransform.verify_recorded_native_inputs(marker, paths[0], admission=guard)
-    qualifications = selected_qualifications(guard, graph)
-    reviewed.require_selection(iron.PROFILE, qualifications)
+    qualifications = source_qualifications(source, guard)
     with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
         stage = Path(temp)
         inputs, expected, portable = package_qualifications(qualifications, stage, BASE)
@@ -168,7 +205,7 @@ def package(source, census, destination):
             {"source_evidence_scope": SCOPE, "source_qualifications": portable},
             expected_members=expected,
         )
-        receipt = readback(artifact)
+        receipt = readback(artifact, portable)
         guard.verify()
         os.link(artifact, destination)
     return receipt
@@ -183,6 +220,12 @@ if __name__ == "__main__":
     build.add_argument("destination", type=Path)
     check = modes.add_parser("verify")
     check.add_argument("archive", type=Path)
+    check.add_argument("source", type=Path)
     args = parser.parse_args()
-    result = package(args.source, args.census, args.destination) if args.mode == "package" else readback(args.archive)
+    with redirect_stdout(sys.stderr):
+        result = (
+            package(args.source, args.census, args.destination)
+            if args.mode == "package"
+            else verify(args.archive, args.source)
+        )
     print(json.dumps(result, indent=2, sort_keys=True))

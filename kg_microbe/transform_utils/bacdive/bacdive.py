@@ -1693,6 +1693,53 @@ class BacDiveTransform(Transform):
         # identically spelled value (e.g. motility.no -> non-spore forming).
         return None
 
+    @staticmethod
+    def _bo7_shape_projection(record: dict) -> dict:
+        """Exclude only the reviewed Bo7 observation that conflicts with its own paper (#2141)."""
+        general = record.get("General")
+        classification = record.get("Name and taxonomic classification")
+        links = record.get("External links")
+        if not all(isinstance(section, dict) for section in (general, classification, links)):
+            return record
+        if not (
+            str(general.get("BacDive-ID")) == "132413"
+            and classification.get("species") == "Acetobacter musti"
+            and classification.get("strain designation") == "Bo7"
+            and classification.get("type strain") == "yes"
+            and isinstance(links.get("culture collection no."), str)
+            and {"DSM 23824", "CECT 7722"} <= {s.strip() for s in links["culture collection no."].split(",")}
+        ):
+            return record
+        references = record.get("Reference")
+        if isinstance(references, dict):
+            references = [references]
+        if not isinstance(references, list):
+            return record
+        owners = [r for r in references if isinstance(r, dict) and str(r.get("@id")) == "43764"]
+        if len(owners) != 1 or reference_dois({"Reference": owners}).get("43764") != "doi:10.1099/ijsem.0.000818":
+            return record
+        morphology = record.get("Morphology")
+        if not isinstance(morphology, dict) or "cell morphology" not in morphology:
+            return record
+
+        def reviewed_owner(item):
+            if isinstance(item, list):
+                return [reviewed_owner(member) for member in item]
+            if isinstance(item, dict) and item.get("cell shape") == "coccus-shaped":
+                refs = item.get("@ref")
+                refs = refs if isinstance(refs, list) else [refs]
+                if [str(k) for k in refs] == ["43764"]:
+                    # The paper's formal description supports METPO:1000688.
+                    # This stream represents BacDive assertions, so it must not
+                    # emit the paper's different object as a direct observation.
+                    return {k: v for k, v in item.items() if k != "cell shape"}
+            return item
+
+        return {
+            **record,
+            "Morphology": {**morphology, "cell morphology": reviewed_owner(morphology["cell morphology"])},
+        }
+
     def _process_phenotype_by_metpo_parent(
         self, record: dict, parent_iri: str, organism_id: str, key: str, node_writer, edge_writer
     ):
@@ -1711,7 +1758,15 @@ class BacDiveTransform(Transform):
             return
 
         for json_path in parent_node.bacdive_json_paths:
-            extracted_values = self._extract_value_from_json_path(record, json_path)
+            source = record
+            if (
+                key == "132413"
+                and organism_id == "kgmicrobe.strain:bacdive_132413"
+                and parent_iri == "METPO:1000666"
+                and json_path == "Morphology.cell morphology.cell shape"
+            ):
+                source = self._bo7_shape_projection(record)
+            extracted_values = self._extract_value_from_json_path(source, json_path)
 
             for extracted_value in extracted_values:
                 if not extracted_value:

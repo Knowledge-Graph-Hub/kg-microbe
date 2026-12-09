@@ -15,6 +15,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from kg_microbe.transform_utils.constants import (
+    GO_DATABASE_MEMBER,
     GO_REFERENCE_CONTEXT_COLUMN,
     HAS_INPUT_PREDICATE,
     HAS_OUTPUT_PREDICATE,
@@ -366,7 +367,8 @@ def validate_history(row, original, style, go_identity):
         if _compact_native(previous_object) != obj or previous_object == obj:
             raise ValueError("Contradictory imported GO object-spelling history")
         expected.append(_history_event(OBJECT_COLUMN, previous_object, obj, [obj], go_identity))
-    if _compact_native(previous) != original or history != expected:
+    portable = [{**event, "authority": GO_DATABASE_MEMBER} for event in expected]
+    if _compact_native(previous) != original or history not in (expected, portable):
         raise ValueError("Missing or forged imported GO subject-replacement history")
 
 

@@ -1,0 +1,31 @@
+{
+  "previous_manifest_sha256": "18b5119f0f931cad20a355cab334a1a7c8f17cf272145ae091350607e5635305",
+  "manifest_sha256": "336cfed81544dc31795fbe56bb7fa0f03b40a341fb67322fab899312373a58a6",
+  "native_manifest_sha256": "dae9b70661d33fde1648972e180b5e2575e8463c1234efb6d0f9c2fb59995b40",
+  "native_consumer_readback_sha256": "df120045c9b7de58ae20633e57bf9cf9167d0d66bc4ff75f65b2a7ed5ca30205",
+  "coverage_sha256": "9df22d14eb4730095ebaeb6c3d54b85244872bb534a50d74cd3ddcad7db58d1e",
+  "native_reviews": {
+    "primary": {
+      "assessment_id": "disposition",
+      "markdown_sha256": "447505075e61c0fd1b1a544ece204d99f4b1fd83b15c4bb6f1de0a928525048f",
+      "path": "reviews/structured/20261209T202431Z-nacl-successor-primary/review.yaml",
+      "sha256": "a3caf2b40285b5bed1b482d56e55c14d34d997fa53eec5c8f9ada5c92a64f94c",
+      "target_id": "coordinate-cohort"
+    },
+    "skeptic": {
+      "assessment_id": "disposition",
+      "markdown_sha256": "9f97eaaa178e2e80ec87ddf0a9ce55b4fd4538884346fe63b9e038775113c8d6",
+      "path": "reviews/structured/20261209T205214Z-nacl-skeptic-native-vote/review.yaml",
+      "sha256": "cf968289674b43511eea4cde9d5b5c59a50814e068f9c07cbabcec5c859bbe5e",
+      "target_id": "coordinate-cohort"
+    }
+  },
+  "source_id": "mediadive.ingredient:43",
+  "owner_id": "MIM:0001837",
+  "selected": 1582,
+  "proposed_additions": 1581,
+  "retained_control": 1,
+  "remaining_open": 72,
+  "external_mapping_disposition": "WITHHOLD",
+  "production_authorized": false
+}

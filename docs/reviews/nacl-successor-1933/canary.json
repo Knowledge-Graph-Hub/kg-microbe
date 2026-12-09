@@ -1,0 +1,11 @@
+{
+  "coordinate": "mediadive.solution:1004#recipe/8",
+  "source_record_sha256": "850bd27ef99b57bbbf63de37a0513ab916da46f8b48270059570bf867ab9e700",
+  "manifest_sha256": "336cfed81544dc31795fbe56bb7fa0f03b40a341fb67322fab899312373a58a6",
+  "previous_source_finalization_sha256": "80163e4f644b9164a48fa4f9f1cf5ec18535c72bda1537737632dc08e31ab77d",
+  "native_artifacts": 9,
+  "material_owner": "MIM.ingredient:0001837",
+  "registry_owner_verified": true,
+  "external_mapping_disposition": "WITHHOLD",
+  "production_authorized": false
+}

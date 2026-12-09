@@ -1,0 +1,318 @@
+"""Check the December ordinary ingredient endpoints against original occurrences and enrolled identity reviews."""
+
+import csv
+import io
+import tarfile
+from collections import Counter, defaultdict
+from pathlib import Path
+
+import yaml
+
+from kg_microbe.merge_utils.source_admission import SourceAdmission
+from kg_microbe.transform_utils.mediadive import recipe_identity
+from kg_microbe.transform_utils.mediadive import reviewed_ingredient as jcm
+from kg_microbe.transform_utils.mim_registry.registry import load_registry_release, require
+from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
+from kg_microbe.utils.stable_ingredient_kgx import stable_graph_id
+from kg_microbe.utils.stable_source_candidate import _head
+
+PROFILE = "ordinary-ingredient-release-1985/v1"
+INVENTORY = {
+    "aggregate.json": "7360f1fed5daee50d0baae54d16ceceeda8ad5fb0f458a9b8713554e2be636cb",
+    "material-source-status.tsv": "762a3c63e0ae63340265da0c0736b14caf10ef8750a1f73c9b9bb2345ede30f4",
+}
+ORIGINAL = {
+    "mediadive_media_list": "454a3d3b5061bd2347f9520dafe2746a50e830611cb8753eb7e8ea4f9bde12f0",
+    "mediadive_media_detailed": "82a7d02a5a85378d6acaa535c5d4e07a2fe3ede5c5cb743bee0892eed738bb81",
+    "mediadive_solutions": jcm.PINS["mediadive_solutions"],
+    "mediadive_compounds": "5401db0bc697249c9b2b0ad0b950fd3c2b7629f0cdd10c7feaf1e40b0a3a4729",
+}
+OWNER_SHA256 = "a820f607100c9a3767065d463e60a647ceca3caf4f5a66455452459a188a3a8b"
+SOURCE_REVISION = "783620bbf7b891aca8e849891b40f255c98f6e98"
+ROOT = Path(__file__).resolve().parents[1]
+CANONICAL_CONFIG = "926c238e577931db06f6674ec96bdf0d85d185a7bcc5028ed6f5bde293d5d1d2"
+ACCEPTED = {"reviewed_permanent_mim", "reviewed_exact_same_material"}
+
+
+def captured(guard, path, expected):
+    """Use one immutable snapshot for digest validation and parsing."""
+    data = guard.capture(path, retain=True)
+    require(content_sha256(data) == expected, "Different enrolled input: " + str(path))
+    return data
+
+
+def typed_inventory(guard, directory):
+    """Read all typed producer/source keys; retain each original material scope separately."""
+    data = {name: captured(guard, directory / name, sha) for name, sha in INVENTORY.items()}
+    aggregate = read_json(data["aggregate.json"])
+    require(aggregate["source_table_sha256"] == INVENTORY["material-source-status.tsv"], "Different source table")
+    scopes = defaultdict(Counter)
+    media = set()
+    rows = csv.DictReader(io.StringIO(data["material-source-status.tsv"].decode()), delimiter="\t")
+    for row in rows:
+        scopes[row["producer"]][row["material_scope"]] += 1
+        if row["producer"] == "MediaDive" and row["material_scope"] == "medium_ingredient":
+            media.add(row["source_id"])
+    require(sum(sum(counts.values()) for counts in scopes.values()) == aggregate["source_keys"], "Incomplete inventory")
+    return scopes, media
+
+
+def original_occurrences(guard, marker):
+    """Rebuild the complete selected recipe denominator from the original bulk data."""
+    items = {}
+    for role in recipe_identity.RAW_ROLES:
+        snapshot = marker["consumed_inputs"][role]
+        require(snapshot["sha256"] == ORIGINAL[role], "Different native source role " + role)
+        items[role] = read_json(captured(guard, Path(snapshot["path"]), ORIGINAL[role]))
+    policy = read_json(captured(guard, recipe_identity.POLICY, recipe_identity.POLICY_SHA256))
+    index = recipe_identity._index(policy, *(items[role] for role in recipe_identity.RAW_ROLES))
+    return {
+        locator: item["raw"]
+        for locator, item in index["occurrences"].items()
+        if item["raw"].get("compound_id") is not None
+    }
+
+
+def endpoints(stream, original):
+    """Match every direct ingredient by original location, subject and complete source record."""
+    found = {}
+    for row in csv.DictReader(stream, delimiter="\t", quoting=csv.QUOTE_NONE):
+        locator = row.get("source_assertion_id", "")
+        ingredient = row["subject"].startswith("mediadive.solution:") and row["predicate"] == "biolink:has_part"
+        if locator not in original and not ingredient:
+            continue
+        require(row.get("source_record") and locator, "MediaDive recipe edge lost its original occurrence")
+        raw = read_json(row["source_record"].encode())
+        if locator not in original and raw.get("compound_id") is None:
+            continue
+        require(
+            ingredient
+            and locator in original
+            and locator not in found
+            and locator.split("#")[0] == row["subject"]
+            and canonical_json(raw) == canonical_json(original[locator]),
+            "Changed, extra or duplicate original occurrence",
+        )
+        found[locator] = row["object"]
+    require(found.keys() == original.keys(), "Missing original ingredient occurrence")
+    return found
+
+
+def endpoint_kind(target):
+    """Keep a provider ID, graph-local target and permanent owner distinct from external endpoints."""
+    if target.startswith("mediadive.ingredient:"):
+        return "provider"
+    if target.startswith(("kgmicrobe.compound:", "kgmicrobe.ingredient:")):
+        return "kg_local"
+    if target.startswith("MIM.ingredient:"):
+        return "permanent_mim"
+    return "external"
+
+
+def identity_status(source_review, target, exact):
+    """Accept only an occurrence-bound whole-material owner or its supported exact target."""
+    if source_review is None:
+        return "missing_current_source_identity_review"
+    if target == source_review:
+        return "reviewed_permanent_mim"
+    if (source_review, target) in exact and endpoint_kind(target) in {"external", "kg_local"}:
+        return "reviewed_exact_same_material"
+    return "endpoint_lacks_reviewed_identity"
+
+
+def unambiguous_exact(supported, withheld):
+    """Exclude every held or nonexact owner/target pair even if an exact row also exists."""
+    exact, ineligible = set(), set()
+    for row in supported:
+        pair = (stable_graph_id(row["subject_id"]), row["object_id"])
+        if row["predicate_id"] == "skos:exactMatch":
+            exact.add(pair)
+        else:
+            ineligible.add(pair)
+    for row in withheld:
+        ineligible.add((stable_graph_id(row["subject_id"]), row["object_id"]))
+    return exact - ineligible
+
+
+def summarize(original, actual, ledger, exact):
+    """Count every original ingredient position and preserve unresolved cases for curation."""
+    table = Counter()
+    for locator, target in actual.items():
+        raw = original[locator]
+        provider = "mediadive.ingredient:" + str(raw["compound_id"])
+        owner = None
+        if locator in ledger:
+            jcm.verify_occurrence(ledger, locator, raw)
+            owner = jcm.OWNER
+        table[(provider, target, endpoint_kind(target), identity_status(owner, target, exact))] += 1
+    rows = [
+        dict(source_id=key[0], endpoint=key[1], emitted_kind=key[2], identity_evidence=key[3], occurrences=n)
+        for key, n in sorted(table.items())
+    ]
+    by_kind, by_status = defaultdict(set), defaultdict(set)
+    counts = Counter(dict.fromkeys(sorted(ACCEPTED), 0))
+    kind_counts = Counter()
+    outstanding = set()
+    for row in rows:
+        by_kind[row["emitted_kind"]].add(row["source_id"])
+        by_status[row["identity_evidence"]].add(row["source_id"])
+        counts[row["identity_evidence"]] += row["occurrences"]
+        kind_counts[row["emitted_kind"]] += row["occurrences"]
+        if row["identity_evidence"] not in ACCEPTED:
+            outstanding.add(row["source_id"])
+    all_ids = {row["source_id"] for row in rows}
+    summary = {
+        "source_ids": len(all_ids),
+        "source_ids_fully_accepted": len(all_ids - outstanding),
+        "source_ids_with_outstanding_occurrences": len(outstanding),
+        "occurrences": len(original),
+        "source_ids_by_emitted_kind": {k: len(v) for k, v in by_kind.items()},
+        "occurrences_by_emitted_kind": dict(kind_counts),
+        "source_ids_by_identity_evidence": {k: len(by_status[k]) for k in counts},
+        "occurrences_by_identity_evidence": dict(counts),
+    }
+    return summary, rows
+
+
+def archive_result(path, original, actual):
+    """Check the physical archive's original-key/endpoint table without inferring other producers' coverage."""
+    if path is None:
+        return "unverified"
+    with tarfile.open(path, "r:gz") as archive:
+        manifest = read_json(archive.extractfile("manifest.json").read())
+        require(
+            manifest["provenance"]["source_finalization"] == {"required": True, "diagnostic_opt_out": False},
+            "Diagnostic archive cannot satisfy production acceptance",
+        )
+        require(len(archive.getnames()) == len(set(archive.getnames())), "Duplicate archive member")
+        names = [name for name in manifest["members"] if name.endswith("_edges.tsv")]
+        require(len(names) == 1, "Expected one physical destination edge table")
+        with io.TextIOWrapper(archive.extractfile(names[0]), encoding="utf-8", newline="") as stream:
+            require(endpoints(stream, original) == actual, "Archived ingredient endpoints differ from source")
+    jcm.verify_archive(path, names[0].removesuffix("_edges.tsv"))
+    return "mediadive_occurrences_match"
+
+
+def validate_selection(config, config_path, sources):
+    """Reject partial, diagnostic or unrelated source selections for a production ingredient check."""
+    from kg_microbe.merge_utils.merge_kg import _source_filename_at_original_location
+
+    require(
+        not sources and not config["configuration"].get("allow_unfinalized_sources"),
+        "A complete strict merge is required",
+    )
+    graph = config["merged_graph"]
+    canonical = (ROOT / "merge.yaml").read_bytes()
+    require(content_sha256(canonical) == CANONICAL_CONFIG, "Different enrolled ordinary merge roster")
+    roster = yaml.safe_load(canonical)["merged_graph"]["source"]
+    ordinary = [(key, value) for key, value in graph["source"].items() if key != "mim_registry"]
+    require(ordinary == list(roster.items()), "Incomplete or altered ordinary producer roster")
+    require(
+        "mediadive" in graph["source"]
+        and graph["destination"]
+        and all(d.get("compression") == "tar.gz" for d in graph["destination"].values()),
+        "Missing ordinary MediaDive or full archive destination",
+    )
+    names = graph["source"]["mediadive"]["input"]["filename"]
+    paths = [Path(_source_filename_at_original_location(name, config_path.resolve().parent)) for name in names]
+    require(
+        len(paths) == 2
+        and {p.name for p in paths} == {"nodes.tsv", "edges.tsv"}
+        and paths[0].parent == paths[1].parent,
+        "Select both actual MediaDive graph members",
+    )
+    return paths[0].parent
+
+
+def assess(selection_path, *, archive=None, expected_source=None):
+    """Authenticate this successor's inputs, census its emitted ingredients and disclose outstanding scope."""
+    guard = SourceAdmission()
+    selector = read_json(guard.capture(selection_path, retain=True))
+    require(
+        set(selector) == {"profile", "inventory", "mediadive", "registry"} and selector["profile"] == PROFILE,
+        "Wrong ingredient release selection",
+    )
+    source, inventory, registry = (
+        Path(selector[name]).resolve(strict=True) for name in ("mediadive", "inventory", "registry")
+    )
+    require(
+        expected_source is None or source == expected_source.resolve(strict=True),
+        "Selected graph differs from production source",
+    )
+    scopes, inventory_media = typed_inventory(guard, inventory)
+    marker = guard.capture(source / "source_finalization.json", retain=True)
+    report = read_json(marker)
+    require(
+        report["source"] == "mediadive"
+        and report["producer_native_inputs"].get("reviewed_ingredient_profile") == jcm.PROFILE,
+        "Missing selected native MediaDive profile",
+    )
+    for role, expected in jcm.PINS.items():
+        snap = report["consumed_inputs"][role]
+        require(
+            snap["sha256"] == expected and guard.capture(Path(snap["path"]))["sha256"] == expected,
+            "Wrong source or resolver input " + role,
+        )
+    ledger = jcm.positions(captured(guard, jcm.FILES[jcm.LEDGER_ROLE], jcm.PINS[jcm.LEDGER_ROLE]))
+    for name in ("nodes.tsv", "edges.tsv"):
+        require(
+            guard.capture(source / name)["sha256"] == report["members"][name]["sha256"], "Changed physical graph member"
+        )
+    jcm.verify_directory(source, ledger)
+    original = original_occurrences(guard, report)
+    with (source / "edges.tsv").open(encoding="utf-8", newline="") as handle:
+        actual = endpoints(handle, original)
+    require(
+        {"mediadive.ingredient:" + str(raw["compound_id"]) for raw in original.values()} == inventory_media,
+        "Typed source IDs differ from the original selected population",
+    )
+    reviewed, owners, registry_receipt, bindings = load_registry_release(registry)
+    require(
+        registry_receipt["source_commit"] == SOURCE_REVISION and owners["MIM:0002625"]["sha256"] == OWNER_SHA256,
+        "Changed MIM source review owner or registry",
+    )
+    for name, binding in bindings.items():
+        require(
+            guard.capture(Path(binding["path"]))["sha256"] == binding["sha256"], "Changed bound registry input " + name
+        )
+    exact = unambiguous_exact(reviewed.supported_rows, reviewed.withheld_rows)
+    summary, rows = summarize(original, actual, ledger, exact)
+    archive_sha = guard.capture(archive)["sha256"] if archive else None
+    archived = archive_result(archive, original, actual)
+    blockers = []
+    if summary["source_ids_with_outstanding_occurrences"]:
+        blockers.append("unverified_ingredient_occurrence_identities")
+    # This inventory supplies occurrence-level MediaDive evidence only. Its other roles
+    # cannot establish which graph producers actually emit media ingredients or mixtures.
+    if scopes.keys() - {"MediaDive"}:
+        blockers.append("complete_build_producer_ingredient_role_coverage_unverified")
+    if archived == "unverified":
+        blockers.append("final_archive_ingredient_occurrences_unverified")
+    source_root = Path(report["producer_code"]["directory"]).resolve().parents[2]
+    fingerprint = guard.capture(source / "source_fingerprint.json")
+    code_revision, producer_revision = _head(ROOT), _head(source_root)
+    guard.verify()
+    return {
+        "profile": PROFILE,
+        "production_ready": not blockers,
+        "blockers": blockers,
+        "inventory_sha256": INVENTORY,
+        "typed_source_keys": sum(sum(v.values()) for v in scopes.values()),
+        "typed_keys_by_producer_and_scope": scopes,
+        "mediadive": summary,
+        "archive": archived,
+        "archive_sha256": archive_sha,
+        "kgm_gate_revision": code_revision,
+        "kgm_producer_checkout_revision": producer_revision,
+        "kgm_producer_fingerprint": report["producer_code"]["fingerprint"],
+        "source_fingerprint_sha256": fingerprint["sha256"],
+        "source_finalization_sha256": content_sha256(marker),
+        "release_selection_sha256": registry_receipt["selection_sha256"],
+        "canonical_merge_config_sha256": CANONICAL_CONFIG,
+        "mim_revision": SOURCE_REVISION,
+        "registry_manifest_sha256": registry_receipt["release_sha256"],
+        "original_input_sha256": ORIGINAL,
+        "selected_mapping_and_review_sha256": jcm.PINS,
+        "source_members": report["members"],
+        "occurrence_endpoint_sha256": content_sha256(canonical_json(sorted(actual.items()))),
+    }, rows

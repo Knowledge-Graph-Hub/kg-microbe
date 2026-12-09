@@ -1,0 +1,123 @@
+{
+  "archive": "unverified",
+  "archive_sha256": null,
+  "blockers": [
+    "unverified_ingredient_occurrence_identities",
+    "complete_build_producer_ingredient_role_coverage_unverified",
+    "final_archive_ingredient_occurrences_unverified"
+  ],
+  "canonical_merge_config_sha256": "926c238e577931db06f6674ec96bdf0d85d185a7bcc5028ed6f5bde293d5d1d2",
+  "inventory_sha256": {
+    "aggregate.json": "7360f1fed5daee50d0baae54d16ceceeda8ad5fb0f458a9b8713554e2be636cb",
+    "material-source-status.tsv": "762a3c63e0ae63340265da0c0736b14caf10ef8750a1f73c9b9bb2345ede30f4"
+  },
+  "kgm_gate_revision": "5786abaab7602c78c1db181426b4a35a7de7f22e",
+  "kgm_producer_checkout_revision": "d21ac8155d52adbcaa11d0309e0a01b75ceb843f",
+  "kgm_producer_fingerprint": "ecae0b0cdad21d61c7ead04b4eb5856c080903d6db0824795aa3425456d15bbe",
+  "mediadive": {
+    "occurrences": 35133,
+    "occurrences_by_emitted_kind": {
+      "external": 25712,
+      "kg_local": 92,
+      "permanent_mim": 11,
+      "provider": 9318
+    },
+    "occurrences_by_identity_evidence": {
+      "missing_current_source_identity_review": 35122,
+      "reviewed_exact_same_material": 0,
+      "reviewed_permanent_mim": 11
+    },
+    "source_ids": 1214,
+    "source_ids_by_emitted_kind": {
+      "external": 749,
+      "kg_local": 41,
+      "permanent_mim": 1,
+      "provider": 423
+    },
+    "source_ids_by_identity_evidence": {
+      "missing_current_source_identity_review": 1213,
+      "reviewed_exact_same_material": 0,
+      "reviewed_permanent_mim": 1
+    },
+    "source_ids_fully_accepted": 1,
+    "source_ids_with_outstanding_occurrences": 1213
+  },
+  "mim_revision": "783620bbf7b891aca8e849891b40f255c98f6e98",
+  "occurrence_endpoint_sha256": "c1b975d5c4f84066e071a6d6a8fc2a95d9b1e99667953f634bd144ddcbb0ec4f",
+  "original_input_sha256": {
+    "mediadive_compounds": "5401db0bc697249c9b2b0ad0b950fd3c2b7629f0cdd10c7feaf1e40b0a3a4729",
+    "mediadive_media_detailed": "82a7d02a5a85378d6acaa535c5d4e07a2fe3ede5c5cb743bee0892eed738bb81",
+    "mediadive_media_list": "454a3d3b5061bd2347f9520dafe2746a50e830611cb8753eb7e8ea4f9bde12f0",
+    "mediadive_solutions": "5b136571fa52fb2a698069d6ce7117717bb6eb4c572fa3b9a6af167e7d054e63"
+  },
+  "production_ready": false,
+  "profile": "ordinary-ingredient-release-1985/v1",
+  "registry_manifest_sha256": "9948440dff7f71e883689d5521186b0cf021de36b53755fff745effbeb00c86a",
+  "release_selection_sha256": "2a69dab1caccccc9822b10cbc638ee49d82c0111765dec3026d186681e9b3d3d",
+  "selected_mapping_and_review_sha256": {
+    "material_scope_supported": "7700a8fca989c00997ee1de7923953a0ed6c795b2ac3e4dc13af29b89d0ff429",
+    "material_scope_unified": "da54d6dbc483f42594567f9d52e7a705ed8a87ca824e763bb03222709c24e8e7",
+    "mediadive_solutions": "5b136571fa52fb2a698069d6ce7117717bb6eb4c572fa3b9a6af167e7d054e63",
+    "reviewed_jcm_403_native_readback": "ba87b536fff82ef5afef5c79e94b2b0f114e92a2eef87803778a5e72f40809d0",
+    "reviewed_jcm_403_source_ledger": "f4f27b7cb36ccb73dee15ca10e999f8db82d05be1ae869ec70b251b21ff9da68"
+  },
+  "source_finalization_sha256": "6323bffe369c81bbc749d6799da710ea386c1bfd738622ae48839cde001b728a",
+  "source_fingerprint_sha256": "c5a88e0d83340609af9695f9e9e51f45205c0548e540b3b01084446af52bfed5",
+  "source_members": {
+    "edges.tsv": {
+      "bytes": 22456604,
+      "sha256": "a9bf662050de1dcb59d74d909d2845bc2ce4468f72817f83e5f417001c57e035"
+    },
+    "nodes.tsv": {
+      "bytes": 3086573,
+      "sha256": "e9fc3f93957324574d599dc11a5baf9c1bfbabef9f596dc671d437dc4098918f"
+    }
+  },
+  "typed_keys_by_producer_and_scope": {
+    "ChEBI ontology": {
+      "candidate_role_only": 82
+    },
+    "CultureMech": {
+      "medium_material_reference": 5007
+    },
+    "ENVO ontology": {
+      "candidate_role_only": 6
+    },
+    "Madin et al.": {
+      "original_source_spelling": 103,
+      "source_typed_substrate": 113
+    },
+    "MediaDive": {
+      "medium_ingredient": 1214
+    },
+    "MetaTraits": {
+      "candidate_role_only": 40,
+      "original_source_spelling": 24,
+      "source_typed_substrate": 515
+    },
+    "MetaTraits + GTDB": {
+      "candidate_role_only": 42,
+      "original_source_spelling": 20,
+      "source_typed_substrate": 474
+    },
+    "MicrobeDecoder": {
+      "candidate_role_only": 10,
+      "original_source_spelling": 613,
+      "source_typed_substrate": 135
+    },
+    "PATO ontology": {
+      "candidate_role_only": 41
+    },
+    "Rhea": {
+      "reaction_input": 15555
+    },
+    "UBERON ontology": {
+      "candidate_role_only": 159
+    },
+    "bacdive": {
+      "candidate_role_only": 167,
+      "source_typed_substrate": 951
+    }
+  },
+  "typed_source_keys": 25271
+}

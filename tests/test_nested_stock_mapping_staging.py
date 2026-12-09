@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from scripts.adhoc.stage_nested_stock_successor import hydrate_mappings
+from scripts.adhoc.stage_nested_stock_successor import hydrate_mappings, stage
 
 
 def test_preserves_selected_bytes_and_hydrates_missing_policies(tmp_path):
@@ -55,3 +55,17 @@ def test_preserves_selected_bytes_and_hydrates_missing_policies(tmp_path):
     product.write_bytes(b"different physical product")
     with pytest.raises(ValueError, match="staged mapping differs"):
         hydrate_mappings(target, marker)
+
+
+def test_nested_directory_refused_before_clone_or_hydration(tmp_path):
+    """A non-checkout below a real Git root must never inherit its ancestor's revision."""
+    git = shutil.which("git")
+    assert git
+    subprocess.run([git, "init", "-q", tmp_path], check=True)  # noqa: S603
+    nested = tmp_path / "child"
+    nested.mkdir()
+    with pytest.raises(ValueError, match="root of the candidate"):
+        hydrate_mappings(nested, {})
+    with pytest.raises(ValueError, match="root of the candidate"):
+        stage(tmp_path / "missing-predecessor", nested, stock=241)
+    assert list(nested.iterdir()) == []

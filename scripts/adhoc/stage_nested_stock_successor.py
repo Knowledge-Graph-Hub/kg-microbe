@@ -22,13 +22,23 @@ INPUTS = (
 )
 
 
-def hydrate_mappings(target, marker):
-    """Fill missing tracked mappings from the target Git revision and verify every original mapping receipt."""
+def candidate_git(target):
+    """Select the candidate checkout itself; Git also accepts ordinary nested directories."""
     git = shutil.which("git")
     if git is None:
         raise FileNotFoundError("git is required to hydrate the candidate checkout")
-    revision = subprocess.check_output([git, "-C", target, "rev-parse", "HEAD"], text=True).strip()  # noqa: S603
-    listing = subprocess.check_output([git, "-C", target, "ls-tree", "-rz", revision, "--", "mappings"])  # noqa: S603
+    command = [git, "--no-replace-objects", "-C", target]
+    root = subprocess.check_output([*command, "rev-parse", "--show-toplevel"], text=True).strip()  # noqa: S603
+    if Path(root) != target.resolve(strict=True):
+        raise ValueError("target must be the root of the candidate Git checkout")
+    return command
+
+
+def hydrate_mappings(target, marker):
+    """Fill missing tracked mappings from the target Git revision and verify every original mapping receipt."""
+    git = candidate_git(target)
+    revision = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()  # noqa: S603
+    listing = subprocess.check_output([*git, "ls-tree", "-rz", revision, "--", "mappings"])  # noqa: S603
     for member in listing.split(b"\0"):
         if not member:
             continue
@@ -43,7 +53,7 @@ def hydrate_mappings(target, marker):
             continue
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("xb") as stream:
-            subprocess.run([git, "-C", target, "cat-file", "blob", blob], stdout=stream, check=True)  # noqa: S603
+            subprocess.run([*git, "cat-file", "blob", blob], stdout=stream, check=True)  # noqa: S603
     inputs = marker["consumed_inputs"]
     root = Path(inputs["material_scope_supported"]["path"]).parent
     unified = Path(inputs["material_scope_unified"]["path"])
@@ -59,6 +69,7 @@ def hydrate_mappings(target, marker):
 
 def stage(source, target, stock=777):
     """Clone inputs into a fresh checkout, refusing byte copies or shared writable inodes."""
+    candidate_git(target)
     marker = source / "data/transformed/mediadive/source_finalization.json"
     marker_bytes = marker.read_bytes()
     if hashlib.sha256(marker_bytes).hexdigest() != PREDECESSORS[stock]:

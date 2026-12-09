@@ -127,7 +127,7 @@ from kg_microbe.transform_utils.constants import (
     UNIT_COLUMN,
     XREF_COLUMN,
 )
-from kg_microbe.transform_utils.mediadive import reviewed_ingredient, water_coordinates
+from kg_microbe.transform_utils.mediadive import iron_coordinates, reviewed_ingredient, water_coordinates
 from kg_microbe.transform_utils.mediadive.bulk_inputs import (
     BULK_INPUTS,
     MEDIA_LIST_INPUT,
@@ -265,6 +265,9 @@ class MediaDiveTransform(Transform):
         self.reviewed_coordinate_path = None
         self.reviewed_additional_coordinate_path = None
         self._reviewed_water_positions = None
+        self.reviewed_iron_coordinate_path = None
+        self.reviewed_iron_release_path = None
+        self._reviewed_iron_positions = None
         # Extend edge schema with `value`/`unit` so solution→ingredient edges
         # can carry the recipe's amount + unit (g/l, mmol/l, ml/l, ...).
         # Other edge sites in this transform leave both columns empty.
@@ -373,7 +376,10 @@ class MediaDiveTransform(Transform):
         recipe_guard.verify(output_dir=output_dir, byte_verified=byte_verified)
         if output_dir is not None and getattr(self, "_reviewed_ingredient_positions", None) is not None:
             reviewed_ingredient.verify_directory(
-                Path(output_dir), self._reviewed_ingredient_positions, self._reviewed_water_positions
+                Path(output_dir),
+                self._reviewed_ingredient_positions,
+                self._reviewed_water_positions,
+                self._reviewed_iron_positions,
             )
 
     @classmethod
@@ -387,14 +393,20 @@ class MediaDiveTransform(Transform):
         selected = report["producer_native_inputs"].get("reviewed_ingredient_profile")
         if "reviewed_ingredient_profile" in report["producer_native_inputs"] or any(
             role in snapshots
-            for role in (*reviewed_ingredient.FILES, water_coordinates.ROLE, water_coordinates.ADDITIONAL_ROLE)
+            for role in (
+                *reviewed_ingredient.FILES,
+                water_coordinates.ROLE,
+                water_coordinates.ADDITIONAL_ROLE,
+                *iron_coordinates.PATHS,
+            )
         ):
             reviewed_ingredient.require(selected in reviewed_ingredient.PROFILES, "missing or unknown selection")
             reviewed_ingredient.check_inputs(snapshots)
             ledger = guard.capture(reviewed_ingredient.FILES[reviewed_ingredient.LEDGER_ROLE], retain=True)
             coordinates = water_coordinates.read_recorded(selected, snapshots, guard)
+            iron = iron_coordinates.read_recorded(selected, snapshots, guard)
             reviewed_ingredient.verify_directory(
-                Path(report_path).parent, reviewed_ingredient.positions(ledger), coordinates
+                Path(report_path).parent, reviewed_ingredient.positions(ledger), coordinates, iron
             )
         verify_recorded_material_inputs(report, report_path)
         verify_recorded_recipe_identity(report, report_path, admission=guard)
@@ -1301,6 +1313,8 @@ class MediaDiveTransform(Transform):
             self._reviewed_ingredient_positions = reviewed_ingredient.load(self)
             if water_coordinates.coverage_roles(self.reviewed_ingredient_profile):
                 self._reviewed_water_positions = water_coordinates.load(self)
+            if self.reviewed_ingredient_profile == iron_coordinates.PROFILE:
+                self._reviewed_iron_positions = iron_coordinates.load(self)
         self.verify_consumed_inputs()
 
         # Create dictionary lookup for O(1) access instead of O(n) DataFrame filtering

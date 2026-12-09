@@ -501,6 +501,7 @@ class RecipeIdentityGuard:
 
 def restore_recipe_checkpoint(transform, report_path):
     """Restore a fresh instance only through public validation and actual immutable rereads."""
+    from kg_microbe.transform_utils.mediadive import iron_coordinates
     from kg_microbe.transform_utils.mediadive.bulk_inputs import (
         MEDIA_LIST_INPUT,
         load_bulk_payload,
@@ -538,6 +539,7 @@ def restore_recipe_checkpoint(transform, report_path):
     guard = RecipeIdentityGuard(transform, media_list)
     material = MaterialScopeAudit(transform, media_list)
     selected = inputs.get("reviewed_ingredient_profile")
+    iron_roles = iron_coordinates.selected_roles(selected, snapshots)
     requested = getattr(transform, "reviewed_ingredient_profile", None)
     if requested is not None and selected != requested:
         raise SourceFinalizationRequired("Saved MediaDive ingredient selection differs from requested selection")
@@ -567,6 +569,16 @@ def restore_recipe_checkpoint(transform, report_path):
                         )
                     setattr(transform, attr, saved_path)
             transform._reviewed_water_positions = water_coordinates.load(transform)
+        if iron_roles:
+            for role, attr in iron_coordinates.PATHS.items():
+                path = snapshots[role]["path"]
+                requested_path = getattr(transform, attr, None)
+                iron_coordinates.require(
+                    requested_path is None or Path(requested_path).absolute() == Path(path),
+                    "requested iron input differs from checkpoint",
+                )
+                setattr(transform, attr, path)
+            transform._reviewed_iron_positions = iron_coordinates.load(transform)
     # Category/source finalization may have consumed further authority witnesses.
     # Re-read them exactly; do not install a receipt copied from the checkpoint.
     for role, snapshot in snapshots.items():

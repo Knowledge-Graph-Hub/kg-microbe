@@ -9,6 +9,7 @@ from pathlib import Path
 import yaml
 
 from kg_microbe.merge_utils.source_admission import SourceAdmission
+from kg_microbe.transform_utils.mediadive import iron_coordinates as iron
 from kg_microbe.transform_utils.mediadive import recipe_identity
 from kg_microbe.transform_utils.mediadive import reviewed_ingredient as jcm
 from kg_microbe.transform_utils.mediadive import water_coordinates as water
@@ -20,10 +21,12 @@ from kg_microbe.utils.stable_source_candidate import _head
 PROFILE = "ordinary-ingredient-release-1985/v1"
 COORDINATE_PROFILE = "ordinary-ingredient-release-1985/water-coordinates-v1"
 COMBINED_COORDINATE_PROFILE = "ordinary-ingredient-release-1985/water-coordinates-v2"
+IRON_COORDINATE_PROFILE = "ordinary-ingredient-release-1985/water-and-ferrous-coordinates-v1"
 SOURCE_PROFILES = {
     PROFILE: jcm.PROFILE,
     COORDINATE_PROFILE: water.PROFILE,
     COMBINED_COORDINATE_PROFILE: water.COMBINED_PROFILE,
+    IRON_COORDINATE_PROFILE: iron.PROFILE,
 }
 INVENTORY = {
     "aggregate.json": "7360f1fed5daee50d0baae54d16ceceeda8ad5fb0f458a9b8713554e2be636cb",
@@ -142,7 +145,7 @@ def unambiguous_exact(supported, withheld):
     return exact - ineligible
 
 
-def summarize(original, actual, ledger, exact, coordinates=None):
+def summarize(original, actual, ledger, exact, coordinates=None, iron_positions=None):
     """Count every original ingredient position and preserve unresolved cases for curation."""
     table = Counter()
     for locator, target in actual.items():
@@ -156,6 +159,8 @@ def summarize(original, actual, ledger, exact, coordinates=None):
             expected = water.target(coordinates, locator, raw)
             water.require(expected == target, "ingredient census differs from native coordinate decision")
             owner = expected if expected == water.OWNER else None
+        if iron_positions is not None and raw["compound_id"] == 12:
+            owner = iron.owner_at(iron_positions, locator, raw, target)
         table[(provider, target, endpoint_kind(target), identity_status(owner, target, exact))] += 1
     rows = [
         dict(source_id=key[0], endpoint=key[1], emitted_kind=key[2], identity_evidence=key[3], occurrences=n)
@@ -272,7 +277,8 @@ def assess(selection_path, *, archive=None, expected_source=None):
             guard.capture(source / name)["sha256"] == report["members"][name]["sha256"], "Changed physical graph member"
         )
     coordinates = water.read_recorded(source_profile, report["consumed_inputs"], guard)
-    jcm.verify_directory(source, ledger, coordinates)
+    iron_positions = iron.read_recorded(source_profile, report["consumed_inputs"], guard)
+    jcm.verify_directory(source, ledger, coordinates, iron_positions)
     original = original_occurrences(guard, report)
     with (source / "edges.tsv").open(encoding="utf-8", newline="") as handle:
         actual = endpoints(handle, original)
@@ -302,7 +308,15 @@ def assess(selection_path, *, archive=None, expected_source=None):
             and (water.OWNER, water.HELD) not in exact,
             "Water owner or formal external hold differs",
         )
-    summary, rows = summarize(original, actual, ledger, exact, coordinates)
+    if iron_positions is not None:
+        iron.require(
+            registry_receipt["release_sha256"] == reviewed.manifest_sha256 == iron.MANIFEST_SHA
+            and owners[iron.NATIVE_OWNER]["sha256"] == iron.OWNER_SHA
+            and (iron.OWNER, iron.EXTERNAL) in exact,
+            "different selected registry, owner or unambiguous exact mapping",
+        )
+        iron.verify_exact(reviewed.supported_rows, reviewed.withheld_rows, reviewed.disposition_rows)
+    summary, rows = summarize(original, actual, ledger, exact, coordinates, iron_positions)
     archive_sha = guard.capture(archive)["sha256"] if archive else None
     archived = archive_result(archive, original, actual, source_profile)
     blockers = []
@@ -341,6 +355,10 @@ def assess(selection_path, *, archive=None, expected_source=None):
         "selected_mapping_and_review_sha256": {
             **jcm.PINS,
             **{role: report["consumed_inputs"][role]["sha256"] for role in water.coverage_roles(source_profile)},
+            **{
+                role: report["consumed_inputs"][role]["sha256"]
+                for role in iron.selected_roles(source_profile, report["consumed_inputs"])
+            },
         },
         "source_members": report["members"],
         "occurrence_endpoint_sha256": content_sha256(canonical_json(sorted(actual.items()))),

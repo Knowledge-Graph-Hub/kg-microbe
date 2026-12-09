@@ -9,6 +9,12 @@ from kg_microbe.merge_utils.artifact_manifest import file_identity
 
 QUALIFICATION_SUFFIX = "_mediadive_endpoint_outcomes.tsv"
 STATES = {"nonempty", "explicit_empty", "unknown_unavailable"}
+INGREDIENT_SNAPSHOTS = {
+    "water_coordinate_coverage",
+    "additional_water_coordinate_coverage",
+    "iron_coordinate_coverage",
+    "iron_mapping_release",
+}
 
 
 def selected_qualifications(admission, selected_paths):
@@ -32,32 +38,31 @@ def selected_qualifications(admission, selected_paths):
     return result
 
 
-def _selected_water_sources(record, output_dir, base):
+def _selected_ingredient_sources(record, output_dir, base):
     """Authenticate the complete profile before writing any qualification members."""
-    from kg_microbe.transform_utils.mediadive import reviewed_ingredient, water_coordinates
+    from kg_microbe.transform_utils.mediadive import reviewed_ingredient
 
     profile = record.get("reviewed_ingredient_profile")
-    declarations = reviewed_ingredient.water_artifacts(profile, base)
+    declarations = reviewed_ingredient.ingredient_artifacts(profile, base)
     expected_snapshots = {snapshot for snapshot, _, _ in declarations.values()}
-    received = {"water_coordinate_coverage", "additional_water_coordinate_coverage"}.intersection(record)
-    water_coordinates.require(received == expected_snapshots, "source water evidence differs from selected profile")
+    received = INGREDIENT_SNAPSHOTS.intersection(record)
+    reviewed_ingredient.require(
+        received == expected_snapshots, "source ingredient evidence differs from selected profile"
+    )
     bodies = {}
     for role, (snapshot, _, spec) in declarations.items():
         source_input = record[snapshot]
         path = Path(source_input["path"])
         destination = Path(output_dir) / spec["file"]
-        water_coordinates.require(
+        reviewed_ingredient.require(
             path.is_file() and not path.is_symlink() and source_input["sha256"] == spec["sha256"],
             "missing or different selected coordinate evidence",
         )
-        water_coordinates.require(
+        reviewed_ingredient.require(
             not destination.exists() and not destination.is_symlink(), "coordinate destination exists"
         )
         bodies[role] = path.read_bytes()
-    if declarations:
-        water_coordinates.positions(
-            bodies[water_coordinates.ROLE], additional_data=bodies.get(water_coordinates.ADDITIONAL_ROLE)
-        )
+    reviewed_ingredient.coordinate_evidence(bodies)
     return [(key, spec, bodies[role]) for role, (_, key, spec) in declarations.items()]
 
 
@@ -65,13 +70,11 @@ def package_qualifications(records, output_dir, base):
     """Copy the required endpoint audit and preserve its scientific limitations."""
     members, expected, portable = [], {}, []
     for record in records:
-        water_sources = []
+        ingredient_sources = []
         if record["participation"] == "graph_input" and (
-            record.get("reviewed_ingredient_profile")
-            or "water_coordinate_coverage" in record
-            or "additional_water_coordinate_coverage" in record
+            record.get("reviewed_ingredient_profile") or INGREDIENT_SNAPSHOTS.intersection(record)
         ):
-            water_sources = _selected_water_sources(record, output_dir, base)
+            ingredient_sources = _selected_ingredient_sources(record, output_dir, base)
         audit = record["audit"]
         source = Path(audit["path"])
         identity = file_identity(source)
@@ -98,7 +101,7 @@ def package_qualifications(records, output_dir, base):
         expected[destination.name] = identity
         ingredient = {}
         if record.get("reviewed_ingredient_profile") and record["participation"] == "graph_input":
-            from kg_microbe.transform_utils.mediadive import reviewed_ingredient, water_coordinates
+            from kg_microbe.transform_utils.mediadive import reviewed_ingredient
 
             profile = record["reviewed_ingredient_profile"]
             reviewed_ingredient.require(profile in reviewed_ingredient.PROFILES, "unknown archive selection")
@@ -120,12 +123,12 @@ def package_qualifications(records, output_dir, base):
                     "input_sha256": dict(reviewed_ingredient.PINS),
                 }
             }
-            for key, spec, body in water_sources:
+            for key, spec, body in ingredient_sources:
                 coverage = Path(output_dir) / spec["file"]
                 with coverage.open("xb") as stream:
                     stream.write(body)
                 coverage_identity = file_identity(coverage)
-                water_coordinates.require(
+                reviewed_ingredient.require(
                     coverage_identity["sha256"] == spec["sha256"],
                     "physical archive coverage differs",
                 )

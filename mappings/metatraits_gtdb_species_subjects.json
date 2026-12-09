@@ -1,0 +1,24 @@
+{
+  "source_issue": "https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/2132",
+  "species": {
+    "Mesorhizobium australicum": {
+      "member_taxid": "NCBITaxon:754035",
+      "member_rank": "strain",
+      "assembly_accession": "RS_GCF_000230995.2",
+      "ncbi_species_taxid": "536018",
+      "disposition": "retain_original_gtdb_species",
+      "evidence": {
+        "original_summary_file_sha256": "cb2fa59208200105a9473b792c94a45ae41abc24583a37eeaec4c5e4c3d84a63",
+        "original_summary_line": 32428,
+        "original_summary_line_sha256": "2579b74377469438894eee478112a2558b2b6236df5f7941bd93ad280c070539",
+        "bac120_metadata_sha256": "1650d3164666e5839c20ee15d82511909a5bbd5269035a7b564b9048dd777893",
+        "bac120_member_data_row": 269316,
+        "bac120_member_row_sha256": "a4856fcb679346a0a247d09e184eeaee09ba3ea7e17ad17bb887622a62895142",
+        "taxdump_sha256": "2e9675bdb2c353aae185316319c23c06955eec1bbf9efed4e39875661ee8d2d1",
+        "nodes_dmp": ["754035 | 536018 | strain", "536018 | 68287 | species"],
+        "strain_identity_doi": "10.4056/sigs.4568282",
+        "reason": "The summary names the GTDB species. Its observations do not identify a donor strain. A genome count tie selected the member WSM2073."
+      }
+    }
+  }
+}

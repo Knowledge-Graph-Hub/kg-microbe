@@ -212,6 +212,56 @@ def test_merge_does_not_report_success_when_required_publication_fails(tmp_path,
         merge_kg.load_and_merge(str(config))
 
 
+@pytest.mark.parametrize("changed_selection", [False, True])
+def test_paired_merge_binds_the_registry_selection_through_final_publication(tmp_path, monkeypatch, changed_selection):
+    """The actual staged archive must carry the original acquisition before it can replace the prior release."""
+    from kg_microbe import ingredient_release_acceptance as gate
+    from kg_microbe.merge_utils import merge_kg
+
+    config = tmp_path / "merge.yaml"
+    destination = {"tsv": {"format": "tsv", "filename": "merged-kg", "compression": "tar.gz"}}
+    config.write_text(
+        yaml.safe_dump(
+            {"configuration": {"output_directory": str(tmp_path)}, "merged_graph": {"destination": destination}}
+        )
+    )
+    pair = {
+        "sssom_sha256": "a" * 64,
+        "companion_sha256": "b" * 64,
+        "registry_selection_sha256": "c" * 64,
+        "source_archive_sha256": "d" * 64,
+    }
+    output = tmp_path / "merged-kg.tar.gz"
+    output.write_bytes(b"previous archive")
+
+    def assess(selection, *, archive=None, expected_source=None):
+        """Independently inspect the archived selection at the final gate."""
+        selected = dict(pair)
+        if archive is not None:
+            with tarfile.open(archive, "r:gz") as tar:
+                assert json.load(tar.extractfile(MANIFEST_MEMBER))["provenance"]["mim_download_pair"] == pair
+            if changed_selection:
+                selected["registry_selection_sha256"] = "e" * 64
+        return {"mim_download_pair": selected, "production_ready": True, "blockers": []}, []
+
+    def emit(config_file, **kwargs):
+        """Emit the small canonical graph in the real private staging area."""
+        _canonical_pair(Path(merge_kg.parse_load_config(config_file)["configuration"]["output_directory"]))
+
+    monkeypatch.setattr(gate, "assess", assess)
+    monkeypatch.setattr(gate, "validate_selection", lambda *args: tmp_path)
+    monkeypatch.setattr(merge_kg, "merge", emit)
+    monkeypatch.setattr(merge_kg, "_repo_root", lambda: tmp_path)
+    if changed_selection:
+        with pytest.raises(ValueError, match="MIM download pair changed"):
+            merge_kg.load_and_merge(str(config), ingredient_release_gate=str(config))
+        assert output.read_bytes() == b"previous archive"
+    else:
+        merge_kg.load_and_merge(str(config), ingredient_release_gate=str(config))
+        with tarfile.open(output, "r:gz") as tar:
+            assert json.load(tar.extractfile(MANIFEST_MEMBER))["provenance"]["mim_download_pair"] == pair
+
+
 @pytest.mark.parametrize("compression", [None, "tar.gz"])
 def test_source_reconciliation_precedes_merge_diagnostics_and_manifest(tmp_path, monkeypatch, compression):
     """Repairs happen in explicit source finalization, never implicitly inside merge."""

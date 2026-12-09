@@ -2,6 +2,7 @@
 
 import io
 import json
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -26,6 +27,38 @@ def test_approved_source_identity_required_for_each_endpoint():
     assert (
         gate.identity_status(owner, gate.jcm.SOURCE, {(owner, gate.jcm.SOURCE)}) == "endpoint_lacks_reviewed_identity"
     )
+
+
+def test_paired_identity_requires_a_projected_material():
+    """An exact source decision still requires the owner to be an ingredient in the selected edition."""
+    owner = gate.jcm.OWNER
+    pair = {(owner, "CHEBI:1234")}
+    for target in (owner, "CHEBI:1234"):
+        assert gate.identity_status(owner, target, pair, set()) == "reviewed_owner_outside_ingredient_roster"
+    assert gate.identity_status(owner, "CHEBI:1234", pair, {owner}) == "reviewed_exact_same_material"
+
+
+@pytest.mark.parametrize(
+    "changed_field", ["registry_selection_sha256", "source_archive_sha256", "registry_graph_edges"]
+)
+def test_archive_checks_the_original_acquisition_and_typed_counts(tmp_path, changed_field):
+    """Identical public downloads cannot conceal a changed native selection or JSON count type."""
+    expected = {
+        "sssom_sha256": "a" * 64,
+        "companion_sha256": "b" * 64,
+        "registry_selection_sha256": "c" * 64,
+        "source_archive_sha256": "d" * 64,
+        "registry_graph_edges": 0,
+    }
+    altered = {**expected, changed_field: False if changed_field == "registry_graph_edges" else "e" * 64}
+    raw = json.dumps({"provenance": {"mim_download_pair": altered}}).encode()
+    path = tmp_path / "kg.tar.gz"
+    with tarfile.open(path, "w:gz") as archive:
+        member = tarfile.TarInfo("manifest.json")
+        member.size = len(raw)
+        archive.addfile(member, io.BytesIO(raw))
+    with pytest.raises(ValueError, match="Archived MIM download pair differs"):
+        gate.archive_result(path, {}, {}, download_pair=expected)
 
 
 def test_graph_edges_cannot_hide_or_relabel_original_occurrences():

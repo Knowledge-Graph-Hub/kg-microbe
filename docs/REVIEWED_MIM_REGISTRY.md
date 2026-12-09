@@ -38,3 +38,22 @@ poetry run kg merge -y "$RUN/merge.yaml"
 ```
 
 The output is `$RUN/merged/mim-reviewed-registry.tar.gz`. The merge requires original selected bytes, a fresh finalized source, the isolated merge configuration and an exact readback of graph identities and original SSSOM payloads. Production adoption and source-to-ingredient associations have separate selection and review requirements.
+
+## Build with the December successor downloads
+
+Use the ordinary successor selector with `mappings/mim_reviewed_successor.json`, its SHA-256 `38e5cfaec6655f7a85a7b9c8a2b26e145bfd26ce4c4dc541982172af19febfa2`, the original source archive at `783620bbf` and its loose reviewed tables. Add this member to the same `selection.json`, using absolute paths to regular files.
+
+```json
+{
+  "download_pair": {
+    "sssom": "/absolute/path/to/mim-reviewed-sssom.tar.gz",
+    "companion": "/absolute/path/to/mim-registered-owner-kgx.tar.gz"
+  }
+}
+```
+
+The transform and merge commands above verify the two edition checksums, the embedded SSSOM bytes, both original ID ledgers, every registered identity and each material node. The companion declares 9,980 registered IDs and 9,896 ingredient nodes. The 84 registered records with native mapping status `REJECTED` remain available in the identity table. The paired registry graph uses the 9,896 declared materials. MIM's mapping and source identity reviews establish which of those materials may be used at a given KG source occurrence. [Candidate downloads](https://github.com/CultureBotAI/MediaIngredientMech/pull/1875)
+
+The isolated registry archive carries the download digests, exact registry selection, release-pin digest and original source-archive digest under `provenance.mim_registry.download_pair`. For a production ingredient build, select this registry file in the ordinary ingredient gate. The gate requires the MediaDive producer to have consumed the identical SSSOM download. If all original occurrences and source producers pass, the merger writes `provenance.mim_download_pair` into the final archive and reopens it before publication. A change to the registry selection between preflight and final readback invalidates that run.
+
+For a real single-occurrence check, add `--registry-selection "$RUN/raw/mim_registry/selection.json"` to `scripts/adhoc/check_ordinary_iron_coordinates.py canary`. The receipt identifies the original source position, its reviewed endpoint and owner, and both physical downloads. [Production coverage](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/1985)

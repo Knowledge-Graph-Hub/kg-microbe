@@ -142,7 +142,7 @@ class RecordLoader(getattr(yaml, "CSafeLoader", yaml.SafeLoader)):
 RecordLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, mim_reviewed_release._yaml_mapping)
 
 
-def registry_records(archive, commit):
+def registry_records(archive, commit, *, native_ledgers=None):
     """Read only current records and identity ledgers from the authenticated commit archive."""
     root = "MediaIngredientMech-" + commit + "/"
     required = {REGISTRY, LIFECYCLE, NATIVE_VALIDATOR}
@@ -206,6 +206,9 @@ def registry_records(archive, commit):
             "label": label,
             "mapping_status": record["mapping_status"],
         }
+        if native_ledgers is not None:
+            owners[record["mim_id"]]["source_ingredient_type"] = record.get("ingredient_type") or ""
+            owners[record["mim_id"]]["ingredient_node"] = record["mapping_status"] != "REJECTED"
         categories = reviewed_inventory_categories(record, category_validator)
         if categories:
             owners[record["mim_id"]]["inventory_categories"] = categories
@@ -216,6 +219,8 @@ def registry_records(archive, commit):
             )
             authority[NATIVE_SCHEMA] = digests[NATIVE_SCHEMA]
             owners[record["mim_id"]]["ingredient_type"] = "CHEMICAL_CLASS"
+    if native_ledgers is not None:
+        native_ledgers.update({name: captured[name] for name in (REGISTRY, LIFECYCLE)})
     return owners, authority
 
 
@@ -223,7 +228,11 @@ def selected_inputs(selector):
     """Resolve the closed, independently pinned ordinary release and its original source archive."""
     raw = selector.read_bytes()
     spec = read_json(raw)
-    require(set(spec) == {"release_pin", "release_pin_sha256", "archive", "release"}, "Invalid MIM registry selection")
+    required = {"release_pin", "release_pin_sha256", "archive", "release"}
+    require(
+        isinstance(spec, dict) and set(spec) in (required, required | {"download_pair"}),
+        "Invalid MIM registry selection",
+    )
     pin_path, archive, release = (Path(spec[key]) for key in ("release_pin", "archive", "release"))
     require(
         all(p.is_absolute() and p.resolve(strict=True) == p for p in (pin_path, archive, release)),
@@ -253,6 +262,20 @@ def selected_inputs(selector):
         "registry_manifest": release / "manifest.json",
     }
     paths.update({"registry_release/" + name: release / name for name in pin["files"]})
+    if "download_pair" in spec:
+        pair = spec["download_pair"]
+        require(
+            recipe == mim_successor_release.RECIPE and isinstance(pair, dict) and set(pair) == {"sssom", "companion"},
+            "Select both downloads for the reviewed successor edition",
+        )
+        for kind, raw_path in pair.items():
+            require(isinstance(raw_path, str) and raw_path, "Invalid MIM download path")
+            path = Path(raw_path)
+            require(
+                path.is_absolute() and path.resolve(strict=True) == path and path.is_file(),
+                "Unaliased MIM download file required",
+            )
+            paths[f"registry_{kind}_download"] = path
     return pin, archive, release, paths, sha(raw), spec["release_pin_sha256"]
 
 
@@ -309,7 +332,8 @@ def load_registry_release(selector):
     reviewed = mim_reviewed_release.validate_reviewed_bundle(
         directory, expected_manifest_sha256=pin["manifest_sha256"], owner_documents=broad_owners
     )
-    owners, authority = registry_records(archive, pin["source_commit"])
+    native_ledgers = {} if "registry_sssom_download" in paths else None
+    owners, authority = registry_records(archive, pin["source_commit"], native_ledgers=native_ledgers)
     hold = mim_conservative_refresh._downstream_hold_policy()
     verify_held_owner(owners["MIM:0001438"], reviewed, hold, pin["export_recipe"]["id"])
     for decision in reviewed.disposition_rows:
@@ -350,6 +374,27 @@ def load_registry_release(selector):
         "production_authorized": False,
         "source_identity_authorized": False,
     }
+    if native_ledgers is not None:
+        from kg_microbe.transform_utils.mim_registry.download_pair import verify_pair
+
+        pair = verify_pair(
+            paths["registry_sssom_download"],
+            paths["registry_companion_download"],
+            reviewed,
+            owners,
+            authority,
+            directory,
+            pin,
+            native_ledgers=native_ledgers,
+        )
+        receipt["download_pair"] = {
+            **pair,
+            "registry_selection_sha256": selected_sha,
+            "release_pin_sha256": pin_sha,
+            "source_archive_sha256": hashes["registry_archive"],
+        }
+        hashes["registry_sssom_download"] = pair["sssom_sha256"]
+        hashes["registry_companion_download"] = pair["companion_sha256"]
     bindings = {name: {"path": str(path), "sha256": hashes[name]} for name, path in paths.items()}
     micro = selector.parent.parent / "micro.owl"
     require(micro.resolve(strict=True) == micro, "Unaliased native MICRO source required")

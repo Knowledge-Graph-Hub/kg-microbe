@@ -15,7 +15,7 @@ from kg_microbe.transform_utils.mediadive import water_coordinates as water
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 
 
-def canary(previous, raw, coverage, release, key):
+def canary(previous, raw, coverage, release, key, registry_selection=None):
     """Verify one original position through the native parser and finalized graph edge reader."""
     first, second = coverage.read_bytes(), release.read_bytes()
     snapshots = {iron.ROLE: {"sha256": content_sha256(first)}, iron.RELEASE_ROLE: {"sha256": content_sha256(second)}}
@@ -41,7 +41,7 @@ def canary(previous, raw, coverage, release, key):
                 iron.observe_edge(row, positions, seen)
                 iron.require(iron.owner_at(positions, key, original, row["object"]) == iron.OWNER, "unselected canary")
     iron.require(seen == {key}, "original graph coordinate absent")
-    return {
+    result = {
         "coordinate": key,
         "source_id": iron.SOURCE,
         "owner": iron.OWNER,
@@ -51,6 +51,26 @@ def canary(previous, raw, coverage, release, key):
         "supported_release_row_sha256": iron.ROW_SHA,
         "verified_inputs": snapshots,
     }
+    if registry_selection is not None:
+        from kg_microbe.merge_utils.source_admission import SourceAdmission
+        from kg_microbe.transform_utils.mim_registry.registry import load_registry_release
+
+        reviewed, owners, receipt, inputs = load_registry_release(registry_selection)
+        pair = receipt.get("download_pair")
+        owner = owners[iron.NATIVE_OWNER]
+        iron.require(
+            pair and pair["sssom_sha256"] == snapshots[iron.RELEASE_ROLE]["sha256"]
+            and owner["ingredient_node"] and owner["sha256"] == iron.OWNER_SHA,
+            "coordinate and MIM download pair identify different source material",
+        )
+        iron.verify_exact(reviewed.supported_rows, reviewed.withheld_rows, reviewed.disposition_rows)
+        guard = SourceAdmission()
+        for binding in inputs.values():
+            iron.require(guard.capture(Path(binding["path"]))["sha256"] == binding["sha256"], "changed registry input")
+        guard.verify()
+        result["mim_download_pair"] = pair
+        result["registry_selection_sha256"] = receipt["selection_sha256"]
+    return result
 
 
 def compare(previous, selected, coverage, release):
@@ -103,9 +123,10 @@ if __name__ == "__main__":
         mode.add_argument("coverage", type=Path)
         mode.add_argument("release", type=Path)
     one.add_argument("--coordinate", default="mediadive.solution:1351#recipe/9")
+    one.add_argument("--registry-selection", type=Path, help="verify the owner against both MIM downloads")
     args = parser.parse_args()
     result = (
-        canary(args.previous, args.raw, args.coverage, args.release, args.coordinate)
+        canary(args.previous, args.raw, args.coverage, args.release, args.coordinate, args.registry_selection)
         if args.mode == "canary"
         else compare(args.previous, args.selected, args.coverage, args.release)
     )

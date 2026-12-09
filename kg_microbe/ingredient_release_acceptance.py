@@ -126,10 +126,12 @@ def endpoint_kind(target):
     return "external"
 
 
-def identity_status(source_review, target, exact):
+def identity_status(source_review, target, exact, eligible_owners=None):
     """Accept only an occurrence-bound whole-material owner or its supported exact target."""
     if source_review is None:
         return "missing_current_source_identity_review"
+    if eligible_owners is not None and source_review not in eligible_owners:
+        return "reviewed_owner_outside_ingredient_roster"
     if target == source_review:
         return "reviewed_permanent_mim"
     if (source_review, target) in exact and endpoint_kind(target) in {"external", "kg_local"}:
@@ -151,7 +153,17 @@ def unambiguous_exact(supported, withheld):
     return exact - ineligible
 
 
-def summarize(original, actual, ledger, exact, coordinates=None, iron_positions=None, material_positions=None):
+def summarize(
+    original,
+    actual,
+    ledger,
+    exact,
+    coordinates=None,
+    iron_positions=None,
+    material_positions=None,
+    *,
+    eligible_owners=None,
+):
     """Count every original ingredient position and preserve unresolved cases for curation."""
     table = Counter()
     for locator, target in actual.items():
@@ -171,7 +183,7 @@ def summarize(original, actual, ledger, exact, coordinates=None, iron_positions=
             selected_material = material_positions.for_source(provider)
             if selected_material is not None:
                 owner = selected_material.owner_at(locator, raw, target)
-        table[(provider, target, endpoint_kind(target), identity_status(owner, target, exact))] += 1
+        table[(provider, target, endpoint_kind(target), identity_status(owner, target, exact, eligible_owners))] += 1
     rows = [
         dict(source_id=key[0], endpoint=key[1], emitted_kind=key[2], identity_evidence=key[3], occurrences=n)
         for key, n in sorted(table.items())
@@ -201,12 +213,18 @@ def summarize(original, actual, ledger, exact, coordinates=None, iron_positions=
     return summary, rows
 
 
-def archive_result(path, original, actual, expected_profile=jcm.PROFILE, ingredient_manifest_sha=None):
+def archive_result(
+    path, original, actual, expected_profile=jcm.PROFILE, ingredient_manifest_sha=None, *, download_pair=None
+):
     """Check the physical archive's original-key/endpoint table without inferring other producers' coverage."""
     if path is None:
         return "unverified"
     with tarfile.open(path, "r:gz") as archive:
         manifest = read_json(archive.extractfile("manifest.json").read())
+        require(
+            canonical_json(manifest["provenance"].get("mim_download_pair")) == canonical_json(download_pair),
+            "Archived MIM download pair differs from the selected registry",
+        )
         require(
             manifest["provenance"]["source_finalization"] == {"required": True, "diagnostic_opt_out": False},
             "Diagnostic archive cannot satisfy production acceptance",
@@ -429,9 +447,31 @@ def assess(selection_path, *, archive=None, expected_source=None):
     material_roles = (material.ROLE,) if material_positions is not None else ()
     if input_evidence:
         material_roles = input_evidence["ingredient_input_manifest"]["artifacts"]
-    summary, rows = summarize(original, actual, ledger, exact, coordinates, iron_positions, material_positions)
+    download_pair = registry_receipt.get("download_pair")
+    eligible_owners = None
+    if download_pair is not None:
+        eligible_owners = {stable_graph_id(mid) for mid, owner in owners.items() if owner["ingredient_node"]}
+        consumed_sssom = report["consumed_inputs"].get(iron.RELEASE_ROLE)
+        require(
+            consumed_sssom
+            and consumed_sssom["sha256"] == download_pair["sssom_sha256"]
+            and guard.capture(Path(consumed_sssom["path"]))["sha256"] == download_pair["sssom_sha256"],
+            "MediaDive must consume the SSSOM download from the selected registry pair",
+        )
+    summary, rows = summarize(
+        original,
+        actual,
+        ledger,
+        exact,
+        coordinates,
+        iron_positions,
+        material_positions,
+        eligible_owners=eligible_owners,
+    )
     archive_sha = guard.capture(archive)["sha256"] if archive else None
-    archived = archive_result(archive, original, actual, source_profile, selected_manifest_sha)
+    archived = archive_result(
+        archive, original, actual, source_profile, selected_manifest_sha, download_pair=download_pair
+    )
     blockers = []
     if summary["source_ids_with_outstanding_occurrences"]:
         blockers.append("unverified_ingredient_occurrence_identities")
@@ -464,6 +504,7 @@ def assess(selection_path, *, archive=None, expected_source=None):
         "canonical_merge_config_sha256": CANONICAL_CONFIG,
         "mim_revision": SOURCE_REVISION,
         "registry_manifest_sha256": registry_receipt["release_sha256"],
+        **({"mim_download_pair": download_pair} if download_pair is not None else {}),
         **input_evidence,
         "original_input_sha256": ORIGINAL,
         "selected_mapping_and_review_sha256": {

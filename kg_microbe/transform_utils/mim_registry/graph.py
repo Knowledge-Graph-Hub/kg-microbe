@@ -134,7 +134,8 @@ class RegistryGraph:
         self.manifest = reviewed.manifest_sha256
         self.micro = micro or {}
         for owner, record in sorted(owners.items()):
-            self._node(registry_owner_node(owner, record, self.manifest))
+            if record.get("ingredient_node", True):
+                self._node(registry_owner_node(owner, record, self.manifest))
         decisions = defaultdict(deque)
         for decision in reviewed.disposition_rows:
             decisions[(decision["disposition"], decision["row_sha256"])].append(decision)

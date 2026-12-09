@@ -44,6 +44,7 @@ def graph_inputs(config, config_file, sources, admission, resolve):
         "protocol": PROTOCOL,
         "merge_config_sha256": admission.capture(config_file)["sha256"],
         "sources": selected,
+        "source_order": list(selected),
         "source_definitions_sha256": definitions,
     }
 
@@ -116,11 +117,15 @@ def archive_scope(provenance, archive_identity, expected, configured, mediadive=
         return "historical_participation_unverified"
     require(
         isinstance(inputs, dict)
-        and set(inputs) == {"protocol", "merge_config_sha256", "sources", "source_definitions_sha256"}
+        and set(inputs) == {"protocol", "merge_config_sha256", "sources", "source_order", "source_definitions_sha256"}
         and inputs["protocol"] == PROTOCOL
         and inputs["merge_config_sha256"] == provenance["merge_config"]["sha256"]
         and isinstance(inputs["sources"], dict)
         and bool(inputs["sources"])
+        and isinstance(inputs["source_order"], list)
+        and len(inputs["source_order"]) == len(inputs["sources"])
+        and all(isinstance(name, str) for name in inputs["source_order"])
+        and set(inputs["source_order"]) == inputs["sources"].keys()
         and isinstance(inputs["source_definitions_sha256"], dict)
         and inputs["source_definitions_sha256"].keys() == inputs["sources"].keys()
         and all(
@@ -187,6 +192,11 @@ def archive_scope(provenance, archive_identity, expected, configured, mediadive=
             )
     if expected is None:
         return "independent_build_manifest_missing"
+    require(
+        [name for name in inputs["source_order"] if name in ordinary]
+        == [name for name in ordinary if name in selected],
+        "different source order from intended build",
+    )
     if mediadive is not None:
         material_inputs = selected.get("mediadive", [])
         require(

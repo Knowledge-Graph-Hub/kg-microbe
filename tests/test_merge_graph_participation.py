@@ -37,6 +37,21 @@ def test_ordinary_registered_merge_emits_its_own_physical_input_manifest(tmp_pat
     _verify_input_bindings(subset_archive, subset_manifest, sources, configured, subset=True)
     merge_kg.load_and_merge(str(config_file))
     full = _verify_input_bindings(archive, sidecar, sources, configured, subset=False)
+    ordered_archive = tmp_path / "full.tar.gz"
+    ordered_manifest = tmp_path / "full.inputs.json"
+    shutil.copyfile(archive, ordered_archive)
+    shutil.copyfile(sidecar, ordered_manifest)
+    config["merged_graph"]["source"] = dict(reversed(configured.items()))
+    config_file.write_text(yaml.safe_dump(config, sort_keys=False))
+    merge_kg.load_and_merge(str(config_file))
+    with tarfile.open(archive) as reordered:
+        reordered_provenance = read_json(reordered.extractfile("manifest.json").read())["provenance"]
+    physical = SourceAdmission().capture(archive)
+    reordered_receipt = read_json(sidecar.read_bytes())
+    assert reordered_receipt["graph_inputs"]["source_order"] == list(reversed(configured))
+    assert reordered_receipt["archive"] == physical
+    with pytest.raises(ValueError, match="different source order"):
+        participation.archive_scope(reordered_provenance, physical, reordered_receipt, configured)
     forged = tmp_path / "source-only-spliced.tar.gz"
     with tarfile.open(subset_archive) as source_tar, tarfile.open(forged, "w:gz") as result:
         for header in source_tar:
@@ -64,6 +79,7 @@ def _verify_input_bindings(archive, sidecar, sources, configured, *, subset):
     assert pin == chosen["sha256"] and expected == read_json(sidecar.read_bytes())
     admitted = expected["graph_inputs"]["sources"]
     assert set(admitted) == ({"mediadive"} if subset else {"mediadive", "bacdive"})
+    assert expected["graph_inputs"]["source_order"] == (["mediadive"] if subset else list(configured))
     for name, members in admitted.items():
         directory = sources[name].output_dir
         for member in members:

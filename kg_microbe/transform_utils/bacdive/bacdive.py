@@ -2248,10 +2248,19 @@ class BacDiveTransform(Transform):
                     )
 
     def _emit_metabolite_utilization(
-        self, block, organism_id, node_writer, edge_writer, references, *, conflict_context=None, material_context=None
+        self,
+        block,
+        organism_id,
+        node_writer,
+        edge_writer,
+        references,
+        *,
+        conflict_context=None,
+        material_context=None,
+        material_identity=None,
     ):
         """Emit signed utilization with only each item's own publication references."""
-        from kg_microbe.transform_utils.bacdive.material_occurrences import material_items, observe_written
+        from kg_microbe.transform_utils.bacdive.material_occurrences import QUINIC, material_items, observe_written
 
         if not isinstance(block, (dict, list)):
             print(f"{block} data not recorded.")
@@ -2302,7 +2311,7 @@ class BacDiveTransform(Transform):
             )
             if material_context is not None:
                 parent, observations = material_context
-                observe_written(parent, source_path, item, row[2], observations)
+                observe_written(parent, source_path, item, row[2], observations, material_identity or QUINIC)
 
     def run(
         self,
@@ -2310,9 +2319,20 @@ class BacDiveTransform(Transform):
         show_status: bool = True,
         *,
         collect_material_occurrences=False,
+        mim_material_evidence=None,
     ):
         """Run the transformation and optionally return opaque constituent events observed by this writer."""
         self.begin_consumed_inputs()
+        material_identity = None
+        if mim_material_evidence is not None:
+            from kg_microbe.merge_utils.source_admission import SourceAdmission
+            from kg_microbe.transform_utils.bacdive.material_occurrences import mim_cohort
+
+            material_guard = SourceAdmission()
+            material_identity, material_fields = mim_cohort(
+                material_guard.capture(Path(mim_material_evidence), retain=True)
+            )
+            collect_material_occurrences = True
         # Resolve the ontology adapter before any output file is opened. The
         # adapters are lazy, so without this the first lookup happens deep inside
         # the write loop — and a fatal ontology error there leaves the previous,
@@ -3177,6 +3197,7 @@ class BacDiveTransform(Transform):
                             record_reference_dois,
                             conflict_context=chemical_conflict_context,
                             material_context=(record, material_observations) if collect_material_occurrences else None,
+                            material_identity=material_identity,
                         )
 
                     if phys_and_metabolism_metabolite_production:
@@ -3849,6 +3870,9 @@ class BacDiveTransform(Transform):
             f"{self._lpsn_stats['ambiguous']:,}",
         )
         if collect_material_occurrences:
-            from kg_microbe.transform_utils.bacdive.material_occurrences import writer_report
+            from kg_microbe.transform_utils.bacdive.material_occurrences import verify_mim_writer_report, writer_report
 
+            if mim_material_evidence is not None:
+                material_guard.verify()
+                return verify_mim_writer_report(material_observations, material_identity, material_fields)
             return writer_report(material_observations)

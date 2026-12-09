@@ -1,7 +1,8 @@
-"""Reopen original BacDive occurrence coordinates for the enrolled quinic-acid source material."""
+"""Reopen opaque original BacDive fields for selected chemical materials."""
 
 import io
 from collections import Counter
+from dataclasses import dataclass
 
 from kg_microbe.merge_utils.source_admission import SourceAdmission
 from kg_microbe.transform_utils.bacdive.ncit_category_claims import _native_records
@@ -21,6 +22,32 @@ CATALOGUE_SHA = "bcbbae81696b41691da740f78ec292204f6551675ba01e8d95217a62699e720
 CONTROL_SHA = "feb1bc6473fcf32a25121e2da7e4742e59c443c509e1c0301b0aad6015be40ae"
 SCOPE = (PHYSIOLOGY_AND_METABOLISM, METABOLITE_UTILIZATION)
 FIELDS = ("name", "chebi_id", "chebi_name", "pubchem_name", "pubchem_cid")
+ACETONE_COHORT_SHA = "6dbb7ae582b52a651dd03c6dbf30508129eba4267b4975a4ebae24e5fdb26b3c"
+
+
+@dataclass(frozen=True)
+class Material:
+    """Literal source label, native chemical identifier and inventory label for a material."""
+
+    label: str
+    target: str
+    source_key: str
+
+
+QUINIC = Material(LABEL, TARGET, SOURCE_KEY)
+
+
+def mim_cohort(raw):
+    """Read the versioned MIM observation evidence for the ten original acetone fields."""
+    require(content_sha256(raw) == ACETONE_COHORT_SHA, "Different MIM material evidence")
+    evidence = read_json(raw)
+    item = evidence["material"]
+    identity = Material(item["literal_material"], item["native_chemical_id"], item["source_key"])
+    selected = []
+    for field in evidence["selected"]:
+        require(field["serialized_native_chemical_ids"] == [identity.target], "Different MIM writer evidence")
+        selected.append({key: field[key] for key in ("coordinate_sha256", "record_sha256", "field", "item_sha256")})
+    return identity, selected
 
 
 def material_items(block):
@@ -39,11 +66,11 @@ def require(value, message):
         raise ValueError(message)
 
 
-def match(item):
+def match(item, identity=QUINIC):
     """Classify the native label and ID independently and retain their disagreements."""
-    label = item.get(METABOLITE_KEY) == LABEL
+    label = item.get(METABOLITE_KEY) == identity.label
     identifier = item.get(METABOLITE_CHEBI_KEY)
-    target = type(identifier) in (int, str) and str(identifier) == TARGET.removeprefix("CHEBI:")
+    target = type(identifier) in (int, str) and str(identifier) == identity.target.removeprefix("CHEBI:")
     if label and target:
         return "exact_material"
     if label:
@@ -103,11 +130,11 @@ def coordinate(record_sha, path, item):
     }
 
 
-def observe_written(parent, path, item, endpoint, observations):
+def observe_written(parent, path, item, endpoint, observations, identity=QUINIC):
     """Record the native emitter's ingredient endpoint only after its ordinary edge write succeeds."""
-    if match(item) != "exact_material":
+    if match(item, identity) != "exact_material":
         return
-    require(endpoint == TARGET, "Original material emitted an unexpected native identifier")
+    require(endpoint == identity.target, "Original material emitted an unexpected native identifier")
     reached = parent
     for key in path:
         reached = reached[key]
@@ -115,19 +142,29 @@ def observe_written(parent, path, item, endpoint, observations):
     observations.append(coordinate(content_sha256(canonical_json(parent)), path, item))
 
 
-def writer_report(observations):
+def writer_report(observations, identity=QUINIC):
     """Report emitted material fields before graph deduplication and final archive admission."""
     ordered = sorted(observations, key=lambda row: row["coordinate_sha256"])
     require(len({row["coordinate_sha256"] for row in ordered}) == len(ordered), "Duplicate emitted material field")
     return {
         "scope": "source_writer_before_graph_deduplication",
         "original_source_sha256": RAW_SHA,
-        "source_key": SOURCE_KEY,
-        "native_chemical_id": TARGET,
+        "source_key": identity.source_key,
+        "native_chemical_id": identity.target,
         "new_mim_bindings": 0,
         "source_fields_observed": len(ordered),
         "material_coordinates": ordered,
     }
+
+
+def verify_mim_writer_report(observations, identity, selected):
+    """Require exact agreement with the original coordinate and complete item for every selected field."""
+    result = writer_report(observations, identity)
+    require(
+        result["material_coordinates"] == sorted(selected, key=lambda row: row["coordinate_sha256"]),
+        "Observed source fields differ from the selected MIM evidence",
+    )
+    return {**result, "mim_material_evidence_sha256": ACETONE_COHORT_SHA, "accepted_source_bindings": 0}
 
 
 def inspect(raw, catalogue, control, *, selected=None):

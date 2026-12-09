@@ -36,6 +36,29 @@ def test_distinct_locations_for_equal_material_items():
         material.source_inventory(enumerate(records), selected="different")
 
 
+def test_selected_mim_material_retains_position_in_complete_parent_list():
+    """Only the enrolled chemical's original item and position can enter the evidence comparison."""
+    identity = material.Material("acetone", "CHEBI:15347", "bacdive.material-label:acetone")
+    item = {"metabolite": "acetone", "Chebi-ID": 15347}
+    different = {"metabolite": "different", "Chebi-ID": 15347}
+    phase, block = material.SCOPE
+    parent = {phase: {block: [different, item]}}
+    observed = []
+    material.observe_written(parent, [phase, block, 0], different, identity.target, observed, identity)
+    material.observe_written(parent, [phase, block, 1], item, identity.target, observed, identity)
+    expected = material.coordinate(content_sha256(canonical_json(parent)), [phase, block, 1], item)
+    assert observed == [expected]
+    report = material.verify_mim_writer_report(observed, identity, [expected])
+    assert report["native_chemical_id"] == identity.target
+    assert report["accepted_source_bindings"] == report["new_mim_bindings"] == 0
+    with pytest.raises(ValueError, match="differ"):
+        material.verify_mim_writer_report(observed, identity, [dict(expected, item_sha256="changed")])
+    with pytest.raises(ValueError, match="original|originate"):
+        material.observe_written(parent, [phase, block, 0], item, identity.target, observed, identity)
+    with pytest.raises(ValueError, match="Different MIM"):
+        material.mim_cohort(b"{}")
+
+
 def test_ambiguous_key_or_duplicate_coordinate_fails_closed():
     """An alternative chemical spelling or a duplicate entire source record cannot create an assignment."""
     phase, block = material.SCOPE

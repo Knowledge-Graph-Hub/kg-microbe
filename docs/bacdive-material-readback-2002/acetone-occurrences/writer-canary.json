@@ -1,0 +1,28 @@
+{
+  "accepted_source_bindings": 0,
+  "fields_without_native_predicate": [],
+  "fields_without_native_writer_event": 0,
+  "historical_graph_edges_verified_by_coordinate": 0,
+  "material_coordinates": [
+    {
+      "coordinate_sha256": "fd2b5da2306d21ff065cdbd8fa7d47453a01f2a699fb97255100ce4e4ea01303",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        4
+      ],
+      "item_sha256": "1b7ff1a9daec4e6bb9111db7189b32da6f0f3ba65a3c44c37f2f30f8e85c5050",
+      "record_sha256": "a35890a43596f04ddb3fc954baa880de824e409625f8cf94362bf1b98c81ca8b"
+    }
+  ],
+  "mim_material_evidence_sha256": "6dbb7ae582b52a651dd03c6dbf30508129eba4267b4975a4ebae24e5fdb26b3c",
+  "native_chemical_id": "CHEBI:15347",
+  "new_mim_bindings": 0,
+  "original_source_sha256": "57344e55e5683d168b735b6f186fd239d5637820d0c1559a210945bca883cea2",
+  "routing_template_sha256": "8ef8929f3f8d3ed61ba41f062548a3d4d2e058932c522b7ddb3a01d1e06cef63",
+  "scope": "focused_native_material_writer_replay",
+  "selected_source_fields": 1,
+  "source_fields_observed": 1,
+  "source_key": "bacdive.material-label:acetone",
+  "source_receipt_sha256": "6dbb7ae582b52a651dd03c6dbf30508129eba4267b4975a4ebae24e5fdb26b3c"
+}

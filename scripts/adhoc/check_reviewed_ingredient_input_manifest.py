@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from kg_microbe.transform_utils.mediadive import input_manifest, iron_coordinates, material_coordinates
+from kg_microbe.transform_utils.mediadive import input_manifest, material_coordinates
 from kg_microbe.transform_utils.mediadive.mediadive import MediaDiveTransform
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 
@@ -25,17 +25,18 @@ def canary(manifest, previous, coordinate):
     for role, path in input_manifest.artifact_paths(manifest).items():
         snapshots[role] = {"path": str(path), "sha256": content_sha256(bodies[role])}
     snapshots[input_manifest.ROLE] = {"path": str(manifest.absolute()), "sha256": content_sha256(manifest_bytes)}
-    input_manifest.validate_snapshots(input_manifest.document(manifest_bytes), snapshots)
-    positions = material_coordinates.positions(
-        bodies[material_coordinates.ROLE], bodies[iron_coordinates.RELEASE_ROLE], snapshots
-    )
+    spec = input_manifest.document(manifest_bytes)
+    input_manifest.validate_snapshots(spec, snapshots, content_sha256(manifest_bytes))
+    materials = material_coordinates.selected_positions(spec, bodies, snapshots)
     solution = snapshots["mediadive_solutions"]
     data = Path(solution["path"]).read_bytes()
     input_manifest.require(content_sha256(data) == solution["sha256"], "different original provider file")
     parent, index = coordinate.split("#recipe/")
     row = read_json(data)[parent.removeprefix("mediadive.solution:")]["recipe"][int(index) - 1]
     producer = MediaDiveTransform.__new__(MediaDiveTransform)
-    producer._reviewed_material_positions = positions
+    positions = materials.for_source("mediadive.ingredient:" + str(row["compound_id"]))
+    input_manifest.require(positions is not None, "source material is outside the selected roster")
+    producer._reviewed_material_positions = materials
     target = producer.standardize_compound_id(
         str(positions.enrollment.compound_id), row["compound"], source_record=row, source_assertion_id=coordinate
     )

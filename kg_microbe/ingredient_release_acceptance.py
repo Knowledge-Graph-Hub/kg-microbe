@@ -4,17 +4,18 @@ import csv
 import io
 import tarfile
 from collections import Counter, defaultdict
+from dataclasses import asdict
 from pathlib import Path
 
 import yaml
 
 from kg_microbe.merge_utils.source_admission import SourceAdmission
+from kg_microbe.transform_utils.mediadive import input_manifest, recipe_identity
 from kg_microbe.transform_utils.mediadive import iron_coordinates as iron
 from kg_microbe.transform_utils.mediadive import material_coordinates as material
-from kg_microbe.transform_utils.mediadive import recipe_identity
 from kg_microbe.transform_utils.mediadive import reviewed_ingredient as jcm
 from kg_microbe.transform_utils.mediadive import water_coordinates as water
-from kg_microbe.transform_utils.mim_registry.registry import load_registry_release, require
+from kg_microbe.transform_utils.mim_registry.registry import LIFECYCLE, REGISTRY, load_registry_release, require
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.stable_ingredient_kgx import stable_graph_id
 from kg_microbe.utils.stable_source_candidate import _head
@@ -24,12 +25,14 @@ COORDINATE_PROFILE = "ordinary-ingredient-release-1985/water-coordinates-v1"
 COMBINED_COORDINATE_PROFILE = "ordinary-ingredient-release-1985/water-coordinates-v2"
 IRON_COORDINATE_PROFILE = "ordinary-ingredient-release-1985/water-and-ferrous-coordinates-v1"
 MATERIAL_COORDINATE_PROFILE = "ordinary-ingredient-release-1985/water-ferrous-and-material-coordinates-v1"
+INPUT_MANIFEST_PROFILE = "ordinary-ingredient-release-1985/reviewed-ingredient-inputs-v1"
 SOURCE_PROFILES = {
     PROFILE: jcm.PROFILE,
     COORDINATE_PROFILE: water.PROFILE,
     COMBINED_COORDINATE_PROFILE: water.COMBINED_PROFILE,
     IRON_COORDINATE_PROFILE: iron.PROFILE,
     MATERIAL_COORDINATE_PROFILE: material.PROFILE,
+    INPUT_MANIFEST_PROFILE: input_manifest.PROFILE,
 }
 INVENTORY = {
     "aggregate.json": "7360f1fed5daee50d0baae54d16ceceeda8ad5fb0f458a9b8713554e2be636cb",
@@ -164,8 +167,10 @@ def summarize(original, actual, ledger, exact, coordinates=None, iron_positions=
             owner = expected if expected == water.OWNER else None
         if iron_positions is not None and raw["compound_id"] == 12:
             owner = iron.owner_at(iron_positions, locator, raw, target)
-        if material_positions is not None and provider == material.MATERIAL.source_id:
-            owner = material_positions.owner_at(locator, raw, target)
+        if material_positions is not None:
+            selected_material = material_positions.for_source(provider)
+            if selected_material is not None:
+                owner = selected_material.owner_at(locator, raw, target)
         table[(provider, target, endpoint_kind(target), identity_status(owner, target, exact))] += 1
     rows = [
         dict(source_id=key[0], endpoint=key[1], emitted_kind=key[2], identity_evidence=key[3], occurrences=n)
@@ -196,7 +201,7 @@ def summarize(original, actual, ledger, exact, coordinates=None, iron_positions=
     return summary, rows
 
 
-def archive_result(path, original, actual, expected_profile=jcm.PROFILE):
+def archive_result(path, original, actual, expected_profile=jcm.PROFILE, ingredient_manifest_sha=None):
     """Check the physical archive's original-key/endpoint table without inferring other producers' coverage."""
     if path is None:
         return "unverified"
@@ -209,15 +214,35 @@ def archive_result(path, original, actual, expected_profile=jcm.PROFILE):
         require(len(archive.getnames()) == len(set(archive.getnames())), "Duplicate archive member")
         names = [name for name in manifest["members"] if name.endswith("_edges.tsv")]
         require(len(names) == 1, "Expected one physical destination edge table")
+        if expected_profile == input_manifest.PROFILE:
+            reviews = [
+                q["reviewed_ingredient"]
+                for q in manifest["provenance"]["source_qualifications"]
+                if q.get("source") == "mediadive"
+                and q.get("participation") == "graph_input"
+                and "reviewed_ingredient" in q
+            ]
+            require(len(reviews) == 1, "Expected one archived MediaDive ingredient input selection")
+            descriptor = reviews[0].get("ingredient_input_manifest", {})
+            name = names[0].removesuffix("_edges.tsv") + "_mim_material_input_manifest.json"
+            require(
+                descriptor == {"file": name, "sha256": ingredient_manifest_sha},
+                "Archived ingredient input selection differs",
+            )
+            raw_manifest = archive.extractfile(name).read()
+            require(
+                content_sha256(raw_manifest) == ingredient_manifest_sha, "Changed physical ingredient input manifest"
+            )
+            input_manifest.document(raw_manifest)
         with io.TextIOWrapper(archive.extractfile(names[0]), encoding="utf-8", newline="") as stream:
             require(endpoints(stream, original) == actual, "Archived ingredient endpoints differ from source")
     jcm.verify_archive(path, names[0].removesuffix("_edges.tsv"), expected_profile)
     return "mediadive_occurrences_match"
 
 
-def verify_material_registry(reviewed, owners, registry_receipt, exact):
+def verify_material_registry(reviewed, owners, registry_receipt, exact, enrollment=None):
     """Authenticate the selected permanent owner and original held row in the census's own registry release."""
-    enrollment = material.MATERIAL
+    enrollment = enrollment or material.MATERIAL
     require(
         registry_receipt["release_sha256"] == reviewed.manifest_sha256 == iron.MANIFEST_SHA
         and owners.get(enrollment.native_owner, {}).get("sha256") == enrollment.owner_sha
@@ -225,7 +250,58 @@ def verify_material_registry(reviewed, owners, registry_receipt, exact):
         and (enrollment.graph_owner, enrollment.held["object"]) not in exact,
         "Different material registry, owner or formal external hold",
     )
-    material.verify_held(reviewed.supported_rows, reviewed.withheld_rows, reviewed.disposition_rows)
+    material.verify_held(reviewed.supported_rows, reviewed.withheld_rows, reviewed.disposition_rows, enrollment)
+
+
+def manifest_evidence(profile, snapshots, guard, reviewed, registry_receipt, positions):
+    """Match the selected build manifest to the provider, registry and actual consumed ingredient artifacts."""
+    doc = input_manifest.read_recorded(profile, snapshots, guard)
+    if doc is None:
+        return {}
+    enrollments = positions.enrollments() if positions is not None else ()
+    by_compound = {e.compound_id: asdict(e) for e in enrollments}
+    entries = doc["materials"]
+    require(
+        bool(entries)
+        and len(entries) == len(by_compound) == len(enrollments)
+        and all(
+            {key: value for key, value in entry.items() if key not in {"role", "release_role"}}
+            == by_compound.get(entry["compound_id"])
+            for entry in entries
+        ),
+        "Ingredient input manifest and authenticated material positions disagree",
+    )
+    native = registry_receipt["native_authority"]
+    actual_release = {
+        "mim_revision": registry_receipt["source_commit"],
+        "manifest_sha256": reviewed.manifest_sha256,
+        "archive_sha256": snapshots[iron.RELEASE_ROLE]["sha256"],
+        "source_archive_sha256": registry_receipt["archive_sha256"],
+        "registry_sha256": native[REGISTRY],
+        "lifecycle_sha256": native[LIFECYCLE],
+        "canonical_sha256": reviewed.source_sha256,
+        "mapping_review_sha256": reviewed.review_sha256,
+    }
+    require(
+        doc["release"] == actual_release and actual_release["manifest_sha256"] == registry_receipt["release_sha256"],
+        "Ingredient input manifest and reopened MIM release or registry disagree",
+    )
+    roles = set(water.coverage_roles(profile)) | set(iron.selected_roles(profile, snapshots))
+    for entry in entries:
+        roles.update((entry["role"], input_manifest.release_role(entry)))
+    require(doc["artifacts"].keys() == roles, "Ingredient input manifest and selected native artifact roster disagree")
+    bodies = {role: guard.capture(Path(snapshots[role]["path"]), retain=True) for role in {*roles, input_manifest.ROLE}}
+    input_manifest.verify_bodies(bodies)
+    return {
+        "ingredient_input_manifest": {
+            "sha256": snapshots[input_manifest.ROLE]["sha256"],
+            "source": doc["source"],
+            "release": actual_release,
+            "provider_inputs": doc["provider_inputs"],
+            "artifacts": doc["artifacts"],
+            "materials": entries,
+        }
+    }
 
 
 def validate_selection(config, config_path, sources):
@@ -263,8 +339,11 @@ def assess(selection_path, *, archive=None, expected_source=None):
     """Authenticate this successor's inputs, census its emitted ingredients and disclose outstanding scope."""
     guard = SourceAdmission()
     selector = read_json(guard.capture(selection_path, retain=True))
+    fields = {"profile", "inventory", "mediadive", "registry"}
+    if selector.get("profile") == INPUT_MANIFEST_PROFILE:
+        fields.add("ingredient_input_manifest_sha256")
     require(
-        set(selector) == {"profile", "inventory", "mediadive", "registry"} and selector["profile"] in SOURCE_PROFILES,
+        set(selector) == fields and selector["profile"] in SOURCE_PROFILES,
         "Wrong ingredient release selection",
     )
     source, inventory, registry = (
@@ -336,10 +415,23 @@ def assess(selection_path, *, archive=None, expected_source=None):
         )
         iron.verify_exact(reviewed.supported_rows, reviewed.withheld_rows, reviewed.disposition_rows)
     if material_positions is not None:
-        verify_material_registry(reviewed, owners, registry_receipt, exact)
+        for enrollment in material_positions.enrollments():
+            verify_material_registry(reviewed, owners, registry_receipt, exact, enrollment)
+    input_evidence = manifest_evidence(
+        source_profile, report["consumed_inputs"], guard, reviewed, registry_receipt, material_positions
+    )
+    selected_manifest_sha = selector.get("ingredient_input_manifest_sha256")
+    if input_evidence:
+        require(
+            selected_manifest_sha == input_evidence["ingredient_input_manifest"]["sha256"],
+            "Caller-selected ingredient input manifest differs from the native source",
+        )
+    material_roles = (material.ROLE,) if material_positions is not None else ()
+    if input_evidence:
+        material_roles = input_evidence["ingredient_input_manifest"]["artifacts"]
     summary, rows = summarize(original, actual, ledger, exact, coordinates, iron_positions, material_positions)
     archive_sha = guard.capture(archive)["sha256"] if archive else None
-    archived = archive_result(archive, original, actual, source_profile)
+    archived = archive_result(archive, original, actual, source_profile, selected_manifest_sha)
     blockers = []
     if summary["source_ids_with_outstanding_occurrences"]:
         blockers.append("unverified_ingredient_occurrence_identities")
@@ -372,6 +464,7 @@ def assess(selection_path, *, archive=None, expected_source=None):
         "canonical_merge_config_sha256": CANONICAL_CONFIG,
         "mim_revision": SOURCE_REVISION,
         "registry_manifest_sha256": registry_receipt["release_sha256"],
+        **input_evidence,
         "original_input_sha256": ORIGINAL,
         "selected_mapping_and_review_sha256": {
             **jcm.PINS,
@@ -380,11 +473,7 @@ def assess(selection_path, *, archive=None, expected_source=None):
                 role: report["consumed_inputs"][role]["sha256"]
                 for role in iron.selected_roles(source_profile, report["consumed_inputs"])
             },
-            **(
-                {material.ROLE: report["consumed_inputs"][material.ROLE]["sha256"]}
-                if material_positions is not None
-                else {}
-            ),
+            **{role: report["consumed_inputs"][role]["sha256"] for role in material_roles},
         },
         "source_members": report["members"],
         "occurrence_endpoint_sha256": content_sha256(canonical_json(sorted(actual.items()))),

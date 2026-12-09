@@ -1,0 +1,982 @@
+{
+  "catalogue_sha256": "bcbbae81696b41691da740f78ec292204f6551675ba01e8d95217a62699e7205",
+  "complete_coordinate_set_sha256": "288ff71da8f9829fa98ba4fa90cd05efd46410889db9f385d82ca8bba31c3ddb",
+  "coordinate_count": 96,
+  "historical_graph_edges_verified_by_coordinate": 0,
+  "matching_source_records": 95,
+  "native_chemical_id": "CHEBI:17521",
+  "new_mim_bindings": 0,
+  "node_control_sha256": "feb1bc6473fcf32a25121e2da7e4742e59c443c509e1c0301b0aad6015be40ae",
+  "original_source_sha256": "57344e55e5683d168b735b6f186fd239d5637820d0c1559a210945bca883cea2",
+  "proposed_mim_owner": "MIM:0000002",
+  "scope": "original_material_identity_at_listed_utilization_fields",
+  "selected": [
+    {
+      "coordinate_sha256": "06cefc3c5a33b45e6112415240cac995dfc4b91f7fe3cd7d30e363973e5464ea",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "5b499d8291406bee84d0cf0ee2b66c5f79770f96f436beac72bf5dd993d10309",
+      "record_sha256": "1c777ff8fd95cdfa33303bfb1150739c25e372f409f8ece11c308de2ae7accb1"
+    },
+    {
+      "coordinate_sha256": "0a114fccf4a45f767168ae50f4e5753b69b9369538672032822b45d1f627943a",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        56
+      ],
+      "item_sha256": "591b924fd6f7d388d6dc583341dc692f345225fc9e18cf22c55534c124597f07",
+      "record_sha256": "2500e5f8aeb948ef6daf1a4b12517dc87c3fc3e134dd2dbb4e4050ded5f9fb0c"
+    },
+    {
+      "coordinate_sha256": "0aed514191c3691484e32f60f8c6470f6bd732229aea184ab02c02f2c23e8c22",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "072c16f4e6778d5336e9e532ffe860075aee8bb6d6790f602d6cfed780a20236",
+      "record_sha256": "b842e5185a4af35e25318cf1d3ba2ec315bff34270bb6d89b27059158f1cc661"
+    },
+    {
+      "coordinate_sha256": "0cd09c79ddb1f8637e31b90f22234fa789698fd24b8b6c26640b89ca8690d8ad",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        36
+      ],
+      "item_sha256": "dfe571ef4564880d12dc6d8593b493a6d16809f1c67dff48616e8668800bead4",
+      "record_sha256": "9bffd02b45c08bddc0fcb1a87f42b73afc8948571c750d5eab821cb27ae2ffa6"
+    },
+    {
+      "coordinate_sha256": "10b988853e78b62dae4b78458e920765cf3301b5edfb673288d7c097ccc9e9c8",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "5a452b662882678dd2c64bdd7083e7af39eb1df99646ba9d8f4112deb0252c6e",
+      "record_sha256": "b71559de32ada5d5afe2811dcc6de342afd73949b787b028c2d45eccde4dff12"
+    },
+    {
+      "coordinate_sha256": "10ee5a7f07e96a6aa9d31f7ab6d6e1b6778635e7a768f4965b2af136ffe40e4f",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "63c82c153de4011d189a6de565943df45535a64eb5840b8a0fca22d531956eea",
+      "record_sha256": "595278c0b8c4dd8aee6e8f2a25dcd78f1f6dc4f94749c696c37040ea8a2ec276"
+    },
+    {
+      "coordinate_sha256": "147e06fd64a9640c6818ac02e0369ef9dfbad8435bf615027279067114c069dc",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        98
+      ],
+      "item_sha256": "2d4eda988ee2fc86a4f6fa437ddc2754f0690e69ead2e285fd9cafd86bde0ff5",
+      "record_sha256": "61571e4635022eef3c3e5f23d751574b90c85c8341a3394a98241c97b20100d3"
+    },
+    {
+      "coordinate_sha256": "164b7885558a239cf03b1b751ba4978b7d74c99b316ade54e63ed4995882d914",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        98
+      ],
+      "item_sha256": "bf8bd8a0e2289e2caeb54229140ced5637668cd92755b98449599c9d6f7e894a",
+      "record_sha256": "341173c7af7a941a10c921081f703f1d5e16a7d310ef1a4df57426dc4b38ea08"
+    },
+    {
+      "coordinate_sha256": "17e56a258d808bde362648d05beea4590ce6f84c779b20feb318e8205697d9f8",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        112
+      ],
+      "item_sha256": "8c46edf6f9263c60e05228f766943169a48ccc33ecd7af5b589a32f6df2bce96",
+      "record_sha256": "fec7865c7be6b3d9d6080e3ae3d6addf9006f9c110da614bba714b8bdea70f0a"
+    },
+    {
+      "coordinate_sha256": "184f6d7dbdffbf68b20e34e7e7a12402f2c8c4d071deb0dfb4addbcd9b730d36",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "a92e31b340bae964b7a18fe365e8dc7b54f09be3241ebd99bb9545f6b8c52294",
+      "record_sha256": "6948ae8a08bc55335c4c28f0294e6b1acfc75cb1c742f79ffb8ebb8cf9ea2c56"
+    },
+    {
+      "coordinate_sha256": "1c3c741dd6d08cf207fcdc437973efc042b30c63db8ea0abc96cb8acb69fa110",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        15
+      ],
+      "item_sha256": "cfa584297f4bcb000f9995750f25da02efee4604ae69dd8913529f317089e684",
+      "record_sha256": "2f928385c5d736bc3f0f023f8e0672baebc8a015455871abc057055e184e8fb2"
+    },
+    {
+      "coordinate_sha256": "1cfe310d788704d9e6cbf4756b7ce03313a048ef450e3e21f98504935e75e8d6",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "e6f8d9d6f20496c213075240c3ff52bcc6bf739e945cbabd40d7b1663ec4b797",
+      "record_sha256": "59a144178cf3b77103c6541b7b98bf87a219f600e09ea16dab10d60b44948ee8"
+    },
+    {
+      "coordinate_sha256": "1d7eaf78547562a49b235870c4fd440878e584154edf81fdd28b81a206e25a5a",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        57
+      ],
+      "item_sha256": "23cd10cfb0bef8f1f553dce515e2de1ba2009b57f635bb6cd8076cf637e8e4e2",
+      "record_sha256": "40971c638c70af0cdba8508c1fdccaee735d7594d7b7c34e137ce9b624357e58"
+    },
+    {
+      "coordinate_sha256": "1fa1f8bbe9929f985abb2602c06a7db339ccfc22d2bca8d2c75a837426a0e96b",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        31
+      ],
+      "item_sha256": "8709489523c3c1dde6596b22a73af7f40ca135c3a264fb10204534fd3483152e",
+      "record_sha256": "05ad62d5cf6ab3570428f026896eec0d5678b5a9d325af0608d55601ed4a0e6d"
+    },
+    {
+      "coordinate_sha256": "2238ca39f837f090ecee53f3b4e97a5c0d4482f85ab7aed912bd440743eb742c",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "0d6a066b65150684cc5d6a6805ccebfdc8e98e5d54b196092de1dd05ae6f8276",
+      "record_sha256": "511c302e72702a4bd571f888eccab7b5befa28aeccb75b58143a6844e04b37b7"
+    },
+    {
+      "coordinate_sha256": "28f9d875c395d1d7a36000e535ed9013152d8ac598a7cc72b4bf324b2298b5a9",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "f3b08c02aa2ccb44a85225c964429e894b209aa79273450bd33b3d80a7469b9f",
+      "record_sha256": "6e6b939d871b49af5f2ec44740585f57f2b8b70d7a0dd51a635f5becfe480836"
+    },
+    {
+      "coordinate_sha256": "2b571c1081d5f9b7829f8124adbaa1dfed5bc103755546e7be2207512d9d45ad",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "8494231e3e1007944d5f8d0a5b91909c259324d9bbf1c1466a796c32a9003c58",
+      "record_sha256": "3762b2979326129edd8ecbfab50e9448a2015854bbac05a4c6941a6e8603c4e2"
+    },
+    {
+      "coordinate_sha256": "2b812547d8433c23857200c0e73ab07038422818c7577a28f5dfd409bd8ae174",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        71
+      ],
+      "item_sha256": "0d91d72eab10fa0bd503afc9bed5cdde4f8ea757b02db02901e301354262ab63",
+      "record_sha256": "b4a7410bfb3f8f561906a38e6c329bbb0a0eabeaa5edbce888149c2157f9e267"
+    },
+    {
+      "coordinate_sha256": "2c0eca7881209ab1816b74ee67f773259d98cbec9436133fefd10e7b1652461d",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "396eca5c5a5bec8fdd312032acd5aec321e3b67cb7035e3fd742bc87d084c213",
+      "record_sha256": "47643870b784c62425256c87a6d392d54a724cbaaa791fb282f80e19dc70602d"
+    },
+    {
+      "coordinate_sha256": "32da49b3f6269700c7cf2635a56827f2ccb740b3079836561908861d8def599d",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        1
+      ],
+      "item_sha256": "fd9c2138a59125fc4823fe777693182bcf7c03607f6bf341fc42a995b23a75cb",
+      "record_sha256": "75895dccf7e4b5750d406d92392b1cd5165c1d7c1c09ce474be75ecd61e8ad83"
+    },
+    {
+      "coordinate_sha256": "33d35e1f664853dcc4678405ebf7105d71cf0fb2824f962298f3afa22a666032",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        112
+      ],
+      "item_sha256": "32dfdaf19865369f19d2db064e2c92b98ebd4ae426d26b79e8ce002f253f614d",
+      "record_sha256": "34523ff55c9b6f7a3a0ef1e0f919ebd9413d5c6301c9bf93911f87ff3aaa1bf5"
+    },
+    {
+      "coordinate_sha256": "34b1ff769fb04491b0b0da139bd1abaea1536086d82b95bf5b4df86d02efb8c0",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "410f004cd2e78704f0b2de4d6750c72a3e5be6bcfc4409eddb269e0eca4ca479",
+      "record_sha256": "871d20c6717d5cbefe913e9198bc6152a561fac6d48a0853eedcaeb4305facc8"
+    },
+    {
+      "coordinate_sha256": "3cdc26db1ceebcafc2e01ca5d14cd7f236f1b1bfa7f41ac918ef9590cf13a919",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        37
+      ],
+      "item_sha256": "9b6258b459bdf3d35bb4d679541471252de5ff5c91d5031939a3545628e88a84",
+      "record_sha256": "647f9b2ef8eddfaff81277c8ba02abaa16c7e1234677070aaf3a0e9c44fef7fa"
+    },
+    {
+      "coordinate_sha256": "3fe2644a9cdefd4d12df147706702aee3ee058c3d883b506e53c0af4e49a57fa",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        13
+      ],
+      "item_sha256": "7f6fecbee56445566e3e35c7429d360e9e05dc10a4f3172a1c5c675b6913775a",
+      "record_sha256": "c69e18afaac9415f2c2344e1965cd1ca03e3bc3044ea3657d12b5d64b8054447"
+    },
+    {
+      "coordinate_sha256": "42115599bc8e4feec7e59d91c54c9e02ace7cd92b3ea09ec5e7b34007af5e03d",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        28
+      ],
+      "item_sha256": "a18b3213129ae2f0402740c7294ff2e8027e6e713469141fdef1aeefdfde9955",
+      "record_sha256": "5498d45591a774f16ce001c6e0ec56528f1e7e7fb044371429db263022056b53"
+    },
+    {
+      "coordinate_sha256": "424b3b72e57a2af414b64c1bf855ef7b72dc0fa5b803d8fef8a487112c537a88",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        11
+      ],
+      "item_sha256": "02916a8bbab52d717da2c83727f2ed18564f9088be8c9c0b32dd53c409cdcd17",
+      "record_sha256": "e666e6c4b983230b657e75a1efb6b2f832e2a8db57887f6190e7e0d425d3190e"
+    },
+    {
+      "coordinate_sha256": "433497f9b81aa85cb3272a2b7e483f995ce0b7985803c98b88c00f2db83bd01b",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        72
+      ],
+      "item_sha256": "1cf2d52d866e0b5695c4490d72c6e0957966df00445ee4e51651249ac0e2516f",
+      "record_sha256": "6de65b65c30034b3c526d8a7b05af49c189d62eaf4c7221dbef18ee71b30809d"
+    },
+    {
+      "coordinate_sha256": "448159500dfe3cefc0b7de492fb88776d39421615ab56e75c34f388eef812926",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        22
+      ],
+      "item_sha256": "e529e4114d17f941997fa0c81a28c99bafa1df9c7b114d5aa4baea3781dadaa9",
+      "record_sha256": "c0bd0a91ffd33949293ad2cd637566fa1e774d423d0281e034c4bcde91c90b85"
+    },
+    {
+      "coordinate_sha256": "4800cfa18730977980e4e30d653e12c708253366aa8fdbe9030169e731572132",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        22
+      ],
+      "item_sha256": "a14fe96c1ab97a6c38339f5043fd99c8859464b9e352fadb8133c09c1fb7eb5c",
+      "record_sha256": "eac75b4e74e7483c35513689155b6adac90d505a4e8bace4e2da28d1c311710b"
+    },
+    {
+      "coordinate_sha256": "48af6bba80b2670125cb3ea70f5a43385d63d83ca900036a2c081a6b02e2eca5",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        31
+      ],
+      "item_sha256": "2a670e6bca9c70d356807d4c1f0cc292a592ac9a587c0081761430fee4edcf32",
+      "record_sha256": "d1f1581cbf6a6e8d6b3ca0bb26f4e07391b5beaebcc049a367583b9b029f7ecb"
+    },
+    {
+      "coordinate_sha256": "4bd7509f0c7ef2d6b67d706cb6e855e30ba2a7fd698b9cc22ed0c1d130318bc2",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        48
+      ],
+      "item_sha256": "c178adcec609db9a80ef4a3edfdad5833d55c40715cb0e454c9287942847217a",
+      "record_sha256": "ad9661397a28578ade17103891d178452479dc9e9e51b0ab662b5c3cb8ff91e8"
+    },
+    {
+      "coordinate_sha256": "510b474dd7e434ec8af12b30877c38c942fc45a07b7bf8b5c4f9ffcb4cf012dc",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        54
+      ],
+      "item_sha256": "41c881af773dc176171f915335e9d5cfbd1dfe0203ffcf48c0f577d50184a564",
+      "record_sha256": "da81213374d619f0eac59ea3fc0ade9bc3a937399cb6ab918b2311771dfc19da"
+    },
+    {
+      "coordinate_sha256": "52941fa7af34746c7026985057685b8ef3f3cd2de27ef5edb507aac94a848a91",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        20
+      ],
+      "item_sha256": "da261a165bc2b79858596e5af600917a4835e5a347bab0b7c12e74d8135b2dcb",
+      "record_sha256": "2bce708aba06ac82b7216663f53706ff506fac1846c0a0f922c64e4857fbf96f"
+    },
+    {
+      "coordinate_sha256": "5b5945235590c3249c22ed6406c57b0cad65434f8257eeff417a7fcc79752949",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        23
+      ],
+      "item_sha256": "560310fa4d3db2873f4eed4cc6db6f9afdaa76b28bacda5bef71973972292343",
+      "record_sha256": "fe093226122d99ea2e6fad199273cba89d49a573357334198e1ee2b60de3a4a1"
+    },
+    {
+      "coordinate_sha256": "6004d77fa2b0a8d5b33ff7f3674f81cdd438d52e087594f0acf79e7ea19c0825",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        37
+      ],
+      "item_sha256": "74d433a572024f6c75fceb011e4bf3ae48480e13fa441a15495a6ed08808317f",
+      "record_sha256": "c3d8d0ae2ad1ad8fc316cf8486368cef2ad0fe85309d74ed957a7a114e20cad1"
+    },
+    {
+      "coordinate_sha256": "633f46f22281d48d3f40c68baae3666753bdf0dfff741a35a7f9a2508380ccbf",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        3
+      ],
+      "item_sha256": "ef767e66f53acbbd12cb22dc1e2492e5bd4a4d49d2f7e773b7fb3016f752f3f4",
+      "record_sha256": "d372812f5f5d0f177f97f6dc7610476e7f5b89596bbbfd08173a9f674d6ea948"
+    },
+    {
+      "coordinate_sha256": "648d299bdfd88a194e95b1c174c62fe98429d10f4a86d32cab0269d269106bb8",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        14
+      ],
+      "item_sha256": "eaefba781673db11801d90831aed01c4a87aeb0f7c974142bc4dc7a24068cfe4",
+      "record_sha256": "e115e175496d47d4e5554dbf21cb4ba4ed3bc0f6cdd8b2de688713bd2d5a2d30"
+    },
+    {
+      "coordinate_sha256": "6acbce2f29c0da73de33673c6370f0572b09e56d2dfceeaed249d693a9e70416",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        20
+      ],
+      "item_sha256": "f81994f8f371e67c718da06b04c460321f27cf5b075fca229fb58ee4f07b87ad",
+      "record_sha256": "6d5074fea6f17a5f9625428e873bbafe7ba58e228f5c38350797ea60d618893e"
+    },
+    {
+      "coordinate_sha256": "6e09ae11153ae3c38208626b793299bb92a4bc29b0fb34aebdff5355e0281b48",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        33
+      ],
+      "item_sha256": "d5ea5517062b239739ab4c3ba922e2e5b35d2dfead153b9f1c356c89654abf1a",
+      "record_sha256": "33a9ba0505cdb8e4703002f85dc871af923c1e5254b9c109d7b0e02b1246a54c"
+    },
+    {
+      "coordinate_sha256": "708c22747c40b27d16139da867ca77b166c6d67097d7b63906c40289b6f1b244",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        19
+      ],
+      "item_sha256": "9548fc8a5a4fc43444abdedc42556e5b9f3f7dd9b0c0fd23e27c99e5ad65f92f",
+      "record_sha256": "95ab06a7b817672bae4b8c60003147ad4eee3467a7512b9ac7be4f6423b254e5"
+    },
+    {
+      "coordinate_sha256": "73a127673aadbfa82b2e9e906e73da2942548051f89326b84a63d1c1af384cea",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "913121124bf280ea5593d9f39211200beab0a3c63b3723c7010727b7963849e4",
+      "record_sha256": "7e067adf03fef332faf340e9db2c6f38b5074f3fdd40f3e7e7806a8ee9365bdc"
+    },
+    {
+      "coordinate_sha256": "76b154054c600cf420a2ecd8dd78aecf8db7db3f6dc0bd5aa8756263593df2f0",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        22
+      ],
+      "item_sha256": "97265131adfcf8858ef53ceb4d277f6025ecd7489e09deaf06514dd6dbddce3b",
+      "record_sha256": "566b87db5fd7356006fa414b634f29afbeb51c20981a75fb066f4f70a8912add"
+    },
+    {
+      "coordinate_sha256": "76cce3dd0b6a4dffd65cbaf2fc41ac95badb6ea748b35d1b30586f9a977a866e",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        34
+      ],
+      "item_sha256": "dfe571ef4564880d12dc6d8593b493a6d16809f1c67dff48616e8668800bead4",
+      "record_sha256": "1c3854ec96e7f68bdda1481a8a2efceb05865001ac61a5b63a627ad05f8ba68b"
+    },
+    {
+      "coordinate_sha256": "77006ae0f96d659215d66f9d68a3979824e653f746cc7d63df8df54ff539020c",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        6
+      ],
+      "item_sha256": "6d14af1c3077b7fef17c637ecb50e905ea82d7417c09cc2742b0b2a6289f9606",
+      "record_sha256": "f1a18d4ae88e488dbdb001c28319516199f1e6268ffce69f92a37b74edac309a"
+    },
+    {
+      "coordinate_sha256": "777fa4272b01e2e8a66fcf620c8dd7bddca6314640944d5448489228f8c2fc6c",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "17fa83f1786db0e60d7e7a74dd4ca20762ba93f65ad839156c08b880f3092331",
+      "record_sha256": "8a947e3d2ad38074a07cbc8765b5725eff635acd771394d9295888c4aa1e1b06"
+    },
+    {
+      "coordinate_sha256": "79a7b3e8f25fde18f8db017188e026e9c406d75d0ea0b202ebeeaa83253a807f",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        48
+      ],
+      "item_sha256": "c178adcec609db9a80ef4a3edfdad5833d55c40715cb0e454c9287942847217a",
+      "record_sha256": "d6eb95d352c04a245c9d7ce5936952a859d971b87133d1ce42becb3dda777275"
+    },
+    {
+      "coordinate_sha256": "7e8afeb7b1c1f44d0401e9cb538acd7650b5100c2e317e099d5662c5dc2d9619",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        57
+      ],
+      "item_sha256": "48562a5f50d28a66964d7f3d59bdf8d6cb3d28f20762ac5ea2a25715e2902c5f",
+      "record_sha256": "a8f3341ffa8e7c463e62ab4bc813b84e21505459836b6b2932103316d7c7c3e6"
+    },
+    {
+      "coordinate_sha256": "83b78468ce2876a2f725c0b61faf9e75b9f56401d4bd3342d4063e5407af2bc6",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "0f35b6ab78313ac3247eba8e5d3548e167883bd79bdd576740dc8be65d57073d",
+      "record_sha256": "881f4e832b982121ff56f298b526d314bb3843a24ad6b18c6d02bc37a98da172"
+    },
+    {
+      "coordinate_sha256": "85610645492eb4057c63fc23cc3ae2f151ab08e82621981b2fa50b793b59cc32",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        111
+      ],
+      "item_sha256": "609b4b386e3704cbbd50bfbb575e09652da2d4e08f3bdb063b15053b67403539",
+      "record_sha256": "a4e9b7afffa6d6b9a4017ccf547f4b2ae4fff3f787f945970cb3cf163b08860d"
+    },
+    {
+      "coordinate_sha256": "86bd2570a2dd891fce679c6e6254cf952207c1953cf6594f8cf297cb2b1ac373",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        18
+      ],
+      "item_sha256": "87ae6f28b86d88d4901553eaaa79d4c448989bf2f3d7461cfd0c6589bd0f7869",
+      "record_sha256": "f2f7bfc3b26fa0efbf588d7c7ffe2c26ece9f06e69dbef9cc2b82f70269c5bad"
+    },
+    {
+      "coordinate_sha256": "88d8c22459a10c59f87d2ee0380f3a439f32ff1344a38df3c5e99258d6c0ab68",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        78
+      ],
+      "item_sha256": "a23141ed50c3d86522a7628c4823259b8548780a8ae0f94c08f3cb0034a6c5d0",
+      "record_sha256": "f3095bbeb17913035d5447e9b114de4dfafefba13a24150f4b31d87ef2017fe9"
+    },
+    {
+      "coordinate_sha256": "8ad9fc751e0e6614c9ad47095d0a88d97fefb70a67d11b4b9e21450340a56269",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        39
+      ],
+      "item_sha256": "7e6868f8111bfd77e122055e371b2b2c8edbc4b4eeb7a065d1739daf883f93a8",
+      "record_sha256": "d087e008c2afa924552322cfab38eda6d292d034ed25255adfa821ac86c1b38f"
+    },
+    {
+      "coordinate_sha256": "8b5f1aa2f6825b57e261074900f8b780b82a008c0a646dabc12c1bc59009c3a6",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "73106f58d9f467aa34c1ddac273fc8b7daf8f15322d4a0ee3545a5503f4cd48d",
+      "record_sha256": "a5bca19057d055cbc565eeba20394ff1410cbfcff4d55be80a22160339440dcf"
+    },
+    {
+      "coordinate_sha256": "8c46f608ff14f7ed2e2168e8809ea79a481ac62e57bff92388aa0954aec5db8a",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        28
+      ],
+      "item_sha256": "f5cde04b712dc02a47e43f972b7c899e3b65c5b617317e25ecc7718e2d1dc29c",
+      "record_sha256": "c69f8a9298311a45ed453447fdcf08c4cb95799c16c0823d16309d2e098bf286"
+    },
+    {
+      "coordinate_sha256": "8d226472062a402e1d6c448b70f92c8bdc24503c7d3bf39d07063b12c3cc6af2",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        24
+      ],
+      "item_sha256": "dbdb0f339a17eca99434c64a079c657836af8e198642bd5deec7fdd2fb435580",
+      "record_sha256": "33cd89ca6ce3a6b3a4d8d7cd4f3cf740d9810ea0ce4b750a58c373c7b196693d"
+    },
+    {
+      "coordinate_sha256": "8eb8c678b97402a9d72b44bba3af88a1cfab5b2595337854b68397965fcf2f27",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        44
+      ],
+      "item_sha256": "351eceae60e930ef80d7ca7f31acf14f42c2600da718b2d447c36a7be9b9e53c",
+      "record_sha256": "ad165398d3c42c841dfed5531dcd36560d8a1da746c6bc4824b5f1b054ca0abd"
+    },
+    {
+      "coordinate_sha256": "9433c80ac7321e4d9a62803b7760aff82ed698cb1af65f8abaead2bf70c3aa2d",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        120
+      ],
+      "item_sha256": "365d542afa6cc9b7b36daa133cd540c9f998f35a87c6e308c1e686fe040b1d14",
+      "record_sha256": "368f7536e8a44b285ffca56a553e14ae1fdc25109ea878eeef3da709ec7aa745"
+    },
+    {
+      "coordinate_sha256": "95254050acb403ab31c26c61bf3d8fae696b01c1f0f32520a42a30a85d4180e1",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        75
+      ],
+      "item_sha256": "0d91d72eab10fa0bd503afc9bed5cdde4f8ea757b02db02901e301354262ab63",
+      "record_sha256": "446c823e75ead7523094d14abb2daeed42078c5356c8e4a801f754d53ab3d800"
+    },
+    {
+      "coordinate_sha256": "95fd685c42a48d4ea3e2ee40902708107d812dad9c4a2690db3cac921584cb7c",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "c9f71bd06a37d39ad5162156f9db97423cfb1151348c3f06870328ad57c51d19",
+      "record_sha256": "141b88c272e90996392b96fee20bcbdcbb522d54021c61fe21b04aee8277eaa8"
+    },
+    {
+      "coordinate_sha256": "96b192850d55b092eb4faa5dcfef3501aa0879383e0a030976909c52acf3f2bf",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "24acd6c88e45060f1e7757550335f6a6845f7f9e46f6a1f93b0cca5fd3f341ce",
+      "record_sha256": "24216220734a3bd10db8174601b263f727c1839900c222b29fca5f9a13b8ddde"
+    },
+    {
+      "coordinate_sha256": "99d53a06ba6e1e23427a2672850b2acde226cdefc4da8462808ef2407f0d41ec",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "5d59f2d5b08f55f2ceb19982518f7b5922f3fde84daa314fb06739593ae2c065",
+      "record_sha256": "9c5c05431ccd3bef83af8b72bcbde5a24ae4fef53bdd5ec6414ef1c74257b34f"
+    },
+    {
+      "coordinate_sha256": "9b5669e2814e0f841b429006d2558a49bc91173de1b3fcd0f2c8af425199f351",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        35
+      ],
+      "item_sha256": "44d21555fdcf01b7afec9d3a95faf121efe80220943d22f56bac190a2f98b946",
+      "record_sha256": "2f928385c5d736bc3f0f023f8e0672baebc8a015455871abc057055e184e8fb2"
+    },
+    {
+      "coordinate_sha256": "9b6f0a04453d7b5335d5a27a38621cce31a8ecc714add5ac9c64e144c1cba294",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        22
+      ],
+      "item_sha256": "50e6bc3eb63186d506271d9411a2a7de5492881aa73f5c21d7efd20e2cbf949a",
+      "record_sha256": "b8036d734617029c4609d7c91f5d4b0c1aa02a41385e56c956e607e2407b8649"
+    },
+    {
+      "coordinate_sha256": "a26f9e4d3881d920258a560eb35a05f4bd99d5f0c39e3303cb928b045d5b76a2",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        70
+      ],
+      "item_sha256": "0d91d72eab10fa0bd503afc9bed5cdde4f8ea757b02db02901e301354262ab63",
+      "record_sha256": "df2e716ee9fc37eef447ef412165a001461aae1357cdff8dc0961d11ab2487bf"
+    },
+    {
+      "coordinate_sha256": "a3f2766151d97959f9ab97485b043f87ff367b1f58e1a9235846c2ddefb54c1f",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "0d6a066b65150684cc5d6a6805ccebfdc8e98e5d54b196092de1dd05ae6f8276",
+      "record_sha256": "a3d2773534f2b2251fc21c2fb000b7a66c6554693a631132d6df3c81ad625b4c"
+    },
+    {
+      "coordinate_sha256": "a4460b7f60d7318f39188d671d8874071a12832e6c58c20b85549cc178e1e5aa",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        51
+      ],
+      "item_sha256": "38be763cfc494820124b943b845280b4b758f2d940bcb55066b4b974a8b4429f",
+      "record_sha256": "babb099d17160f4d9e7a1a43164a1b0997545933ec21cd2d60737e0d32996e72"
+    },
+    {
+      "coordinate_sha256": "a71a5de5d9a28bc5cd4789f52a2a383d2d43962f3c496da93528ed2b3cf43b13",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        67
+      ],
+      "item_sha256": "e496d9a985661be56c19d956a04615285a4a351ff3b57f4841d676f5baf5ecc3",
+      "record_sha256": "45f9e7b346ac89879d13a7deb1340eabd0c2824aeba1cd0cf8990c9466e2f136"
+    },
+    {
+      "coordinate_sha256": "a8056e121d8b6875411d56f27260243bfbf13e0edaf178caa8702453c3fbbfcc",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "6fdfbbfabbd96485a5c8a912f52e4161f4363e6a03cc268336e969e622174bc4",
+      "record_sha256": "be951679ab5341477ad9287e07d401097821de59600133e4ae3214a792dee7be"
+    },
+    {
+      "coordinate_sha256": "aead1a53a125847db42ac4b93b2064892e3bec204c22e907e967eec6d585dfc4",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "fb9b7e2978cb8cf4c00c70c6534961ecca6aff6f5b3e5abbad0085fcfd51c07f",
+      "record_sha256": "cb0fe64863bf3496dbb8053094d226ae00a799fe5262e06dd71e19023661963d"
+    },
+    {
+      "coordinate_sha256": "b218993218069dc5cf3b46bf0a675345d8c5c8a3095e8f176d7b8b6b77c20e7f",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "14e05b7cfb2673fc5ae0b22b074a489c369cd623b10250af3209e0f84e11a7e7",
+      "record_sha256": "807dc2f46489638f1d1eeb8976508e831fbcbde8c6bc01a40fbaad6eb3c6d9c0"
+    },
+    {
+      "coordinate_sha256": "b2daa66488d52e41f88c356e92b01de9f02594cc716408fac4547e7f6573e26a",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "63c82c153de4011d189a6de565943df45535a64eb5840b8a0fca22d531956eea",
+      "record_sha256": "ad174c0be3fc1d10994b9b9d9581d8ef46c57d540b2e10f0891110e7fbd54bc4"
+    },
+    {
+      "coordinate_sha256": "b3a83e24c8b84d70ca8c1c9896b1c4f0b168911456faae56199e08dd173ab68c",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "bf4a4f2d4f1cd2dcf595788e1c28d7a56013be49ba3ba94dd8a38b8907b17909",
+      "record_sha256": "bbf17f9fbdc9e3fc8b3d251ab81c69ccdefd165e330d2e8ad51d94e72feb401b"
+    },
+    {
+      "coordinate_sha256": "b4f382a24b92bb33852f3b9fcb6ae9f5b50d82787dc9e0552c568e7489df8ba9",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "9d995c54d2fab56894c8414b4c0d9ed1087ed1841f0f3d6a90e3f443f74fb4ed",
+      "record_sha256": "69da80e9597d569f858a0ad60329b5c6707f7c3372d13fecf44419c3d5307000"
+    },
+    {
+      "coordinate_sha256": "b731b4234a5287b610dbb77406d6bd898b86e561c88f210d2873ef498beffd69",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "cb4266ff9735c0605b2d27bd1deb32b222598c8158fb7b77d6b24aa064576beb",
+      "record_sha256": "4d9e7de7d696417455c6ebcbccaedaf84199019f658d8c2e96d659a0780cd727"
+    },
+    {
+      "coordinate_sha256": "b7ce36c6c8499eb3434e0dc3f265f78684c59e1f209b165abe4c161de7c723b9",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "19b5bbd48fd007cb5098dce6c43f34de3418b498295c1c7dcac2f80dd9821c12",
+      "record_sha256": "7f9eeed9dbb8c68c947b10f79bce478da41ac8d86aa96f4e111e0eb56d604fcf"
+    },
+    {
+      "coordinate_sha256": "bab0fb764399144591ad8961186df2b19ec62352275a6038ca9e308f16b99841",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        3
+      ],
+      "item_sha256": "6a248b0c89bafa41af08e79887704fc6bb5e976946a35277d597b4da1ff37011",
+      "record_sha256": "6d38892e1a2312c1f6117fcf2d300608dc8c6c190080cabc2d9b0fab269f8d54"
+    },
+    {
+      "coordinate_sha256": "be17eb1de3d5dc6f2cf44fc279ada6a68a695c31353dd86eb8ed06943952ea49",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        18
+      ],
+      "item_sha256": "5e60f4a9bc69f37e511772a000ec74dbc69d73892adaa2b7180effe83ed7eb63",
+      "record_sha256": "e6da40966c9ce184d2f4246469c37adfab9324f6c21e1d242c790931afcd58e6"
+    },
+    {
+      "coordinate_sha256": "c4bec792db126a3fa6414faa72c235ea36e59fb5ec71204f4e97a54b36c7e1e9",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        14
+      ],
+      "item_sha256": "5cbf0a85e5fa27f082eda57e7fcb099080fcdb6ac340e3625ebdc12f692db933",
+      "record_sha256": "12da0f4bbd1242e9a247ff29b94398bb2ea1fbaca1eb5095a99010d694662016"
+    },
+    {
+      "coordinate_sha256": "c511790dd1a7821017102dcd7a1fceef5cfe959ef2ef7d2c366a99ccd64238c4",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        34
+      ],
+      "item_sha256": "dfe571ef4564880d12dc6d8593b493a6d16809f1c67dff48616e8668800bead4",
+      "record_sha256": "584710f7ee532304b3752a2f644322eea0d1ef5c90ba29b3484af47819a2c9d5"
+    },
+    {
+      "coordinate_sha256": "c984de87d44f79bdaad699a750f15d558f05f5222cbb8463ec578697beb56a24",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "0fa68acd37888faa3e6d5876d696f7d15bd1ab5211625ef604d6a081ce3c8115",
+      "record_sha256": "41b3424c988d26870813b3d589b3ae01ba3e51d9df22fddf499f11147b0baf14"
+    },
+    {
+      "coordinate_sha256": "c9ddd9abf852e4d1891c4e676f21a51f3e144b0835e82f483c0f9d7e7d83a12d",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        29
+      ],
+      "item_sha256": "a35da5a13770dd12cfc943ce1c5bde39b7b5ef104f456a50a577c47bbca53c27",
+      "record_sha256": "39687089b3777acc33abeea55479b3fd7c0f4b0f86292446fe58ba35cdc7e35d"
+    },
+    {
+      "coordinate_sha256": "cd530c0d1b9a1e4e72f3f0d995e619ba3637e4a9f5319899c45cb7b5a40057a2",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        99
+      ],
+      "item_sha256": "4d227d6c5d8753b3d5be6ecbeaa895b1d48205b11185e5c54b05be94243b27ab",
+      "record_sha256": "d0730aba4cb390fb348ece9ca15e3277152dd80f68f4d0d55b0d96ec8b2a396d"
+    },
+    {
+      "coordinate_sha256": "ce8762b4fa9d602168014808f95e14b8ebb5093ba6f7078aa156907a24c3f03f",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "1e48e9827573abb2ca855ffc0e71e8606a7840ce2eeb514474e70e062ee25454",
+      "record_sha256": "496bd7940a53d78e3479f41fd93a9374ebd03d4d5dda27074adb84cc53dadc15"
+    },
+    {
+      "coordinate_sha256": "d35fb3a00861d70c29fbc733166b83409e585a03c78b6bfee2fb1d0cfe939a28",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        71
+      ],
+      "item_sha256": "1aa981f6e42bce46215944f49c911140bb986fa527c67f4a55ff32e9785ed543",
+      "record_sha256": "f9c9ebb93e410df95b7b91cc81395e5b4b2585c52e193ad8e35d05896fc91c21"
+    },
+    {
+      "coordinate_sha256": "d754c117eb83f2c299535afe3de9ddbbe4e6c82101b86c56f8330e64c3fffcd8",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "cf7fc36c61c271e70040d1b5182a11469b3c2aa42e610e4328f15241e529809b",
+      "record_sha256": "e430d4847ae37483c77cc13cae47bcfb4f55bbc1f3a4b720bf940f9504bca438"
+    },
+    {
+      "coordinate_sha256": "df68a8a6aa0b49ddf226f06a98879992f5ffd01b63f96aadd43a3a8afdaa2903",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        89
+      ],
+      "item_sha256": "4580796f73fd871e4dd5dd5cc98b5f46677c5335c749a10cafd399cd5a8ba4f6",
+      "record_sha256": "76c91c59029adbccc9eb0ea355c115d44ba38b199e9074210f7a9c83964c2a0e"
+    },
+    {
+      "coordinate_sha256": "e02476ee2a84b5518903834b63cdc48ac2ee7334b1e9638803a95e10b34874e3",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "63c82c153de4011d189a6de565943df45535a64eb5840b8a0fca22d531956eea",
+      "record_sha256": "91ce362cc7179e35d6501eefcf5de290af7cefb3593605837cc20cb5455d2d94"
+    },
+    {
+      "coordinate_sha256": "e10aac6fcc4f1730f6a213426926b529a5c233018685b538418dfd295f6c5a56",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        52
+      ],
+      "item_sha256": "e97ad320289d063da66c4240b45f83628726acb03cf4a274452aea238040d397",
+      "record_sha256": "7a1097ed00ee57dd02b4551955697cc657e7fe6120cba32fe8bb67675a029015"
+    },
+    {
+      "coordinate_sha256": "edd8c70496441c114b5133026cc05df68c7ed18eb1ad83bd97c11d099b9d3547",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "e3ccf3987bf07a5ca5031afdf8e68366d6108f4b36f3ce6b5680e91b03c6a07c",
+      "record_sha256": "1ed0633be0bdb5d3674c45b7c093c52bb7d2cdee4957026aa6fa12e60bc21445"
+    },
+    {
+      "coordinate_sha256": "ee73f3da5b89021d809377e798225b0038222d9abeeb975af5e4dd6e337d1cce",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "12d88ab3163a057dc3caa3d3e3ae36006b614ab42cddc3250b81c0e7bbfabeab",
+      "record_sha256": "91c966e2bc432c8ed78b2c73a752e457930b731e8f0a7d8be9ed655f6788878b"
+    },
+    {
+      "coordinate_sha256": "f553657885cc5149e8170732bc777032b5af80eaeba92575e7f49a2d3b09239d",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "491c3082d363c90fddb4a7cd78d46e46d06b142eb9e1557409a190e3750368e6",
+      "record_sha256": "bbd7ae55f1757ea8e9a01334022ad0c2552e4f0403c1feb064c4c50c6480c94c"
+    },
+    {
+      "coordinate_sha256": "f5d2133b7e842bf1412a1a74bc71d45900a654542651a640e9de3a718be8b528",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        29
+      ],
+      "item_sha256": "777cd018531daedc9bb8fdb54b970c97a0c75b21463c7bab572fe75070ffc575",
+      "record_sha256": "4ee19ab6540fa3a736e9b3b50625ba1e5ce6e565365197e6ad45e8815542c209"
+    },
+    {
+      "coordinate_sha256": "f6a5cdfc9bbeb31e57d1306ffcd4bc2ef9dce8a8737ca9909e699045146e2b02",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        7
+      ],
+      "item_sha256": "ca142fd087d50ee8b8be93f3b6e6270b5c56282c0c26a9554e72dc0bc0cee53a",
+      "record_sha256": "35adf02f5828ed906785286696942f9a447b8e91edc88fbb183456e00e351c68"
+    },
+    {
+      "coordinate_sha256": "f6ed1f15f3ab529d3ceaa9acd901b973daa2bccce97cfd130a5f2a398239e857",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "2aa78207316bdbf8a4d6e2611eb10a2f763f8ee3caf4aa85724f3748326ff4a1",
+      "record_sha256": "4ecd70267d4770f6eccf9627dbc7116878e76a96da072cd5cfc96cbae0e4bec3"
+    },
+    {
+      "coordinate_sha256": "f98b1bacca485f32fdfbc8b750c3016005fc48e8ff5edadd97d17b36546d7441",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        15
+      ],
+      "item_sha256": "df6e491c18191c63ad012a702a4ccc7f997c5133e4134a03f2349f395be1f4ed",
+      "record_sha256": "182db4c697d5cf48a29d004f4f7468af31f3d5e17f3f25f878e07cec153738c8"
+    },
+    {
+      "coordinate_sha256": "fc96f0b4c6e0e739e55f868f67ecc4395530488bd181c8da9cce02b4aba3760f",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        39
+      ],
+      "item_sha256": "c60bb301fe382d1fbe890487dbd4bce2429bed44f984cc243d5d4e0c24761393",
+      "record_sha256": "6f4e1c8320559ccd5b805f7a5a70efbfde830225dfc150c7d154dcbe6c5d8061"
+    }
+  ],
+  "source_key": "bacdive.material-label:%28-%29-quinic%20acid",
+  "source_records": 99392,
+  "typed_item_classes": {
+    "exact_material": 96,
+    "other_material": 881862
+  },
+  "typed_material_items": 881958
+}

@@ -1,0 +1,32 @@
+{
+  "catalogue_sha256": "bcbbae81696b41691da740f78ec292204f6551675ba01e8d95217a62699e7205",
+  "complete_coordinate_set_sha256": "288ff71da8f9829fa98ba4fa90cd05efd46410889db9f385d82ca8bba31c3ddb",
+  "coordinate_count": 96,
+  "historical_graph_edges_verified_by_coordinate": 0,
+  "matching_source_records": 95,
+  "native_chemical_id": "CHEBI:17521",
+  "new_mim_bindings": 0,
+  "node_control_sha256": "feb1bc6473fcf32a25121e2da7e4742e59c443c509e1c0301b0aad6015be40ae",
+  "original_source_sha256": "57344e55e5683d168b735b6f186fd239d5637820d0c1559a210945bca883cea2",
+  "proposed_mim_owner": "MIM:0000002",
+  "scope": "original_material_identity_at_listed_utilization_fields",
+  "selected": [
+    {
+      "coordinate_sha256": "06cefc3c5a33b45e6112415240cac995dfc4b91f7fe3cd7d30e363973e5464ea",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "5b499d8291406bee84d0cf0ee2b66c5f79770f96f436beac72bf5dd993d10309",
+      "record_sha256": "1c777ff8fd95cdfa33303bfb1150739c25e372f409f8ece11c308de2ae7accb1"
+    }
+  ],
+  "source_key": "bacdive.material-label:%28-%29-quinic%20acid",
+  "source_records": 99392,
+  "typed_item_classes": {
+    "exact_material": 96,
+    "other_material": 881862
+  },
+  "typed_material_items": 881958
+}

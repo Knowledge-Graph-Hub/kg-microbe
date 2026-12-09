@@ -169,6 +169,24 @@ def inspect_bacdive_materials(kg_input, inventory, mim_input, archive, source_ke
     click.echo(json.dumps(report, indent=2, sort_keys=True))
 
 
+@main.command(name="inspect-bacdive-material-occurrences")
+@click.option("--raw", required=True, type=click.Path(exists=True, dir_okay=False))
+@click.option("--catalogue", required=True, type=click.Path(exists=True, dir_okay=False))
+@click.option("--control", required=True, type=click.Path(exists=True, dir_okay=False))
+@click.option(
+    "--coordinate", default="first", show_default=True, help="One opaque source coordinate, 'first', or 'all'."
+)
+def inspect_bacdive_material_occurrences(raw, catalogue, control, coordinate):
+    """Read the enrolled BacDive material from the original source at ordinary utilization fields."""
+    import json
+    from pathlib import Path
+
+    from kg_microbe.transform_utils.bacdive.material_occurrences import inspect
+
+    result = inspect(Path(raw), Path(catalogue), Path(control), selected=None if coordinate == "all" else coordinate)
+    click.echo(json.dumps(result, indent=2, sort_keys=True))
+
+
 @main.command(name="check-ingredient-release")
 @click.argument("selection", type=click.Path(exists=True, dir_okay=False))
 @click.option("--archive", type=click.Path(exists=True, dir_okay=False))

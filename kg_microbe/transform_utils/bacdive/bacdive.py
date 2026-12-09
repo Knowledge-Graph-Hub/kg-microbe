@@ -312,6 +312,12 @@ BACDIVE_PREDICATE_TO_RELATION: Dict[str, str] = {
 }
 
 
+def load_strain_designations(transform):
+    """Read the reviewed display-name corrections from the same snapshot recorded at finalization."""
+    with transform.consume_input(DESIGNATION_ROLE, Path(__file__).resolve().parents[3] / DESIGNATION_POLICY) as stream:
+        return json.load(stream)
+
+
 def relation_for_predicate(predicate: str) -> str:
     """Return the deterministic edge relation for a BacDive predicate (#431)."""
     if not isinstance(predicate, str) or not predicate:
@@ -2323,8 +2329,7 @@ class BacDiveTransform(Transform):
         # Prepare the complete node schema before materializing assay rows.
         isolation_category_policy = isolation_categories.prepare_policy(self)
         clinical_category_policy = clinical_categories.prepare_policy(self)
-        with self.consume_input(DESIGNATION_ROLE, Path(__file__).resolve().parents[3] / DESIGNATION_POLICY) as stream:
-            designation_corrections = json.load(stream)
+        designation_corrections = load_strain_designations(self)
         self._prepare_assay_outputs()
         # The finite source policy owns the real immutable JSON read and seals
         # its eligible records before any graph/audit output is opened.

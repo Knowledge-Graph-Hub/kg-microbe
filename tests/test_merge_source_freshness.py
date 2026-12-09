@@ -23,6 +23,7 @@ from kg_microbe.transform_utils.bacdive import (
     supplied_taxid_policy,
     taxonomy_evidence,
 )
+from kg_microbe.transform_utils.bacdive.bacdive import DESIGNATION_ROLE, load_strain_designations
 from kg_microbe.transform_utils.constants import DATA_KEY
 from kg_microbe.transform_utils.madin_etal.madin_etal import (
     ENVIRONMENT_ID_CORRECTIONS_FILE,
@@ -123,6 +124,7 @@ def write_empty_mediadive_audit(transform):
 
 def prepare_bacdive_ec_correction_inputs(transform):
     """Bind a zero-cohort fixture through real policy/read/audit contracts, without claiming a producer run."""
+    load_strain_designations(transform)
     isolation_categories.prepare_policy(transform)
     native_mesh = transform.input_base_dir / "mesh2026.nt.gz"
     excerpt = FIXTURES.parent / "bacdive_clinical_mesh/mesh2026-clinical-excerpt.nt"
@@ -194,7 +196,7 @@ def prepare_bacdive_ec_correction_inputs(transform):
         ec_substrate_corrections.REQUIRED_INPUTS
         + isolation_categories.REQUIRED_INPUTS
         + clinical_categories.REQUIRED_INPUTS
-        + (supplied_taxid_policy.ROLE,)
+        + (supplied_taxid_policy.ROLE, DESIGNATION_ROLE)
         + ncit_category_claims.REQUIRED_INPUTS
         + (isolation_categories.RAW_INPUT,)
     )

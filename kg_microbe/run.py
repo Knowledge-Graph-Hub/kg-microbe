@@ -74,6 +74,11 @@ def download(*args, **kwargs) -> None:
 @click.option("input_dir", "-i", default="data/raw", type=click.Path(exists=True))
 @click.option("output_dir", "-o", default="data/transformed")
 @click.option("sources", "-s", default=None, multiple=True)
+@click.option(
+    "--reviewed-mediadive-ingredient",
+    type=click.Choice(["mediadive-1855-source-v2"]),
+    help="Use an enrolled MediaDive source review with its pinned successor mapping pair.",
+)
 @show_status_option
 def transform(*args, **kwargs) -> None:
     """

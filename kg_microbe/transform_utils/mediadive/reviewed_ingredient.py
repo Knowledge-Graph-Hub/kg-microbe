@@ -1,0 +1,148 @@
+"""Apply the separately enrolled JCM 403 stock review to its original MediaDive positions."""
+
+import csv
+import io
+import tarfile
+from pathlib import Path
+
+from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
+from kg_microbe.utils.source_finalization import SourceFinalizationRequired
+
+PROFILE = "mediadive-1855-source-v2"
+SOURCE = "mediadive.ingredient:1855"
+OWNER = "MIM.ingredient:0002625"
+NAME = "JCM 403 vitamin solution"
+EVIDENCE = Path(__file__).resolve().parents[3] / "docs/reviews" / PROFILE
+LEDGER_ROLE = "reviewed_jcm_403_source_ledger"
+NATIVE_ROLE = "reviewed_jcm_403_native_readback"
+PINS = {
+    "mediadive_solutions": "5b136571fa52fb2a698069d6ce7117717bb6eb4c572fa3b9a6af167e7d054e63",
+    "material_scope_supported": "7700a8fca989c00997ee1de7923953a0ed6c795b2ac3e4dc13af29b89d0ff429",
+    "material_scope_unified": "da54d6dbc483f42594567f9d52e7a705ed8a87ca824e763bb03222709c24e8e7",
+    LEDGER_ROLE: "f4f27b7cb36ccb73dee15ca10e999f8db82d05be1ae869ec70b251b21ff9da68",
+    NATIVE_ROLE: "ba87b536fff82ef5afef5c79e94b2b0f114e92a2eef87803778a5e72f40809d0",
+}
+FILES = {LEDGER_ROLE: EVIDENCE / "source-ledger.tsv", NATIVE_ROLE: EVIDENCE / "native-readback.json"}
+
+
+def require(condition, reason):
+    """Reject a different source, release or review before graph publication."""
+    if not condition:
+        raise SourceFinalizationRequired("Reviewed JCM 403 ingredient: " + reason)
+
+
+def check_inputs(snapshots):
+    """Bind the explicitly selected scope to the actual MediaDive and ordinary mapping reads."""
+    for role, expected in PINS.items():
+        require(snapshots.get(role, {}).get("sha256") == expected, "different or missing " + role)
+    for role, path in FILES.items():
+        require(snapshots[role]["path"] == str(path), "unexpected review path for " + role)
+
+
+def positions(data):
+    """Read only the authenticated eleven-coordinate native review export."""
+    require(content_sha256(data) == PINS[LEDGER_ROLE], "changed native review ledger")
+    rows = csv.DictReader(io.StringIO(data.decode("utf-8"), newline=""), delimiter="\t")
+    return {row["source_assertion_id"]: row["complete_source_row_sha256"] for row in rows}
+
+
+def load(transform):
+    """Read the selected documents through the ordinary producer's durable source admission."""
+    content = {}
+    for role, path in FILES.items():
+        with transform.consume_input(role, path) as stream:
+            content[role] = stream.buffer.read()
+    check_inputs(transform.consumed_input_snapshots)
+    return positions(content[LEDGER_ROLE])
+
+
+def verify_occurrence(ledger, locator, original):
+    """Bind the actual physical recipe position and complete original record before using the owner."""
+    require(
+        original.get("compound_id") == 1855 and ledger.get(locator) == content_sha256(canonical_json(original)),
+        "unreviewed provider record or recipe position " + str(locator),
+    )
+
+
+def verify_members(nodes, edges, ledger):
+    """Check the emitted owner and every original position in ordinary graph members."""
+    owner_rows = 0
+    for row in nodes:
+        if row["id"] == OWNER:
+            owner_rows += 1
+            require(
+                row["name"] == NAME and not any(row.get(key) for key in ("synonym", "xref", "same_as")),
+                "owner acquired an unreviewed name or alias",
+            )
+        if row["id"] == SOURCE:
+            require(
+                not any(row.get(key) for key in ("name", "synonym", "xref", "same_as")),
+                "provider pointer became a resolving node label",
+            )
+    require(owner_rows == 1, "missing or duplicate qualified owner")
+    seen = set()
+    for row in edges:
+        if OWNER in {row["subject"], row["object"]} and {row["subject"], row["object"]} & {
+            "MICRO:0000460",
+            "kgmicrobe.ingredient:vitamin_solution_see_medium_no_403",
+        }:
+            require(
+                row["predicate"]
+                not in {"skos:exactMatch", "skos:closeMatch", "skos:broadMatch", "skos:narrowMatch", "biolink:same_as"},
+                "withheld mapping became active",
+            )
+        locator = row.get("source_assertion_id", "")
+        recipe_ingredient = row["predicate"] == "biolink:has_part" and row["subject"].startswith("mediadive.solution:")
+        if locator not in ledger and not (recipe_ingredient and row["object"] in {SOURCE, OWNER}):
+            continue
+        require(
+            recipe_ingredient
+            and locator in ledger
+            and locator not in seen
+            and row["subject"] == locator.split("#")[0]
+            and row["object"] == OWNER,
+            "wrong endpoint, unexpected or duplicate occurrence " + locator,
+        )
+        verify_occurrence(ledger, locator, read_json(row["source_record"].encode()))
+        seen.add(locator)
+    require(seen == set(ledger), "missing a reviewed graph occurrence")
+
+
+def verify_directory(directory, ledger):
+    """Read the physical finalized TSV pair and check its ingredient declarations and occurrences."""
+    with (directory / "nodes.tsv").open(newline="") as nodes, (directory / "edges.tsv").open(newline="") as edges:
+        verify_members(
+            csv.DictReader(nodes, delimiter="\t", quoting=csv.QUOTE_NONE),
+            csv.DictReader(edges, delimiter="\t", quoting=csv.QUOTE_NONE),
+            ledger,
+        )
+
+
+def verify_archive(path, base):
+    """Read the physical merged members and the selected review manifest before release."""
+    with tarfile.open(path, "r:gz") as archive:
+        manifest = read_json(archive.extractfile("manifest.json").read())
+        provenance = manifest["provenance"]
+        require(
+            provenance["source_finalization"] == {"required": True, "diagnostic_opt_out": False}, "unfinalized archive"
+        )
+        reviews = [
+            item["reviewed_ingredient"]
+            for item in provenance["source_qualifications"]
+            if item.get("participation") == "graph_input" and "reviewed_ingredient" in item
+        ]
+        ledger_name = f"{base}_reviewed_mediadive_ingredients.tsv"
+        require(
+            reviews == [{"profile": PROFILE, "ledger": ledger_name, "input_sha256": PINS}],
+            "archive lost its selected review",
+        )
+        ledger = positions(archive.extractfile(ledger_name).read())
+        with (
+            io.TextIOWrapper(archive.extractfile(f"{base}_nodes.tsv"), encoding="utf-8", newline="") as nodes,
+            io.TextIOWrapper(archive.extractfile(f"{base}_edges.tsv"), encoding="utf-8", newline="") as edges,
+        ):
+            verify_members(
+                csv.DictReader(nodes, delimiter="\t", quoting=csv.QUOTE_NONE),
+                csv.DictReader(edges, delimiter="\t", quoting=csv.QUOTE_NONE),
+                ledger,
+            )

@@ -652,6 +652,10 @@ def _cleanup_merged_outputs(
                     provenance=provenance,
                     expected_members=expected_members,
                 )
+                if any(item.get("reviewed_ingredient") for item in provenance.get("source_qualifications", [])):
+                    from kg_microbe.transform_utils.mediadive.reviewed_ingredient import verify_archive
+
+                    verify_archive(archive, base)
                 progress.advance(3 + len(qualification_files))
             nodes_file.unlink(missing_ok=True)
             edges_file.unlink(missing_ok=True)

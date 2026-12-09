@@ -537,6 +537,16 @@ def restore_recipe_checkpoint(transform, report_path):
     transform._preflight_bulk_records(media_list)
     guard = RecipeIdentityGuard(transform, media_list)
     material = MaterialScopeAudit(transform, media_list)
+    selected = inputs.get("reviewed_ingredient_profile")
+    requested = getattr(transform, "reviewed_ingredient_profile", None)
+    if requested is not None and selected != requested:
+        raise SourceFinalizationRequired("Saved MediaDive ingredient selection differs from requested selection")
+    if selected is not None:
+        from kg_microbe.transform_utils.mediadive import reviewed_ingredient
+
+        reviewed_ingredient.require(selected == reviewed_ingredient.PROFILE, "unknown saved selection")
+        transform.reviewed_ingredient_profile = selected
+        transform._reviewed_ingredient_positions = reviewed_ingredient.load(transform)
     # Category/source finalization may have consumed further authority witnesses.
     # Re-read them exactly; do not install a receipt copied from the checkpoint.
     for role, snapshot in snapshots.items():

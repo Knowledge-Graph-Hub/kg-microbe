@@ -282,6 +282,8 @@ def register_qualification(report_path, view):
         "summary": json.loads(encoded(view.qualification)),
         "audit": {"name": AUDIT_FILENAME, "path": str(audit), **guard.capture(audit)},
     }
+    if "reviewed_ingredient_profile" in report.get("producer_native_inputs", {}):
+        value["reviewed_ingredient_profile"] = report["producer_native_inputs"]["reviewed_ingredient_profile"]
     if not hasattr(guard, "source_qualifications"):
         guard.source_qualifications = {}
     previous = guard.source_qualifications.setdefault(str(path), value)

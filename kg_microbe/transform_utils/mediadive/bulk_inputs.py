@@ -183,7 +183,8 @@ def _validate_contract(contract, snapshots, raw, guard, native_paths):
     """Require complete role membership and agreement with the original immutable reads."""
     if (
         not isinstance(contract, dict)
-        or set(contract) != {"version", "inputs", "recipe_identity", "endpoint_coverage"}
+        or set(contract) - {"reviewed_ingredient_profile"}
+        != {"version", "inputs", "recipe_identity", "endpoint_coverage"}
         or type(contract["version"]) is not int
         or contract["version"] != 3
         or not isinstance(contract["inputs"], dict)

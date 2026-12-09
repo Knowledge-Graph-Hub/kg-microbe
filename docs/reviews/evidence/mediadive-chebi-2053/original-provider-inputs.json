@@ -1,0 +1,35 @@
+{
+  "original_physical_input_outside_raw_receipt": {
+    "assay_kits_simple.json": "bcbbae81696b41691da740f78ec292204f6551675ba01e8d95217a62699e7205"
+  },
+  "original_receipts": {
+    "bacdive": "1d8e79a61ec89992a2a4602147e49a6f20f15276fb4631c7e04883f14fb784af",
+    "mediadive": "a78dc864361ac3df5aa93321f1eee3512eab24d7c592462fed2a63807d04cb08"
+  },
+  "raw_sha256": {
+    "assay_kits_simple.json": "bcbbae81696b41691da740f78ec292204f6551675ba01e8d95217a62699e7205",
+    "bacdive_strains.json": "57344e55e5683d168b735b6f186fd239d5637820d0c1559a210945bca883cea2",
+    "biolink-model.yaml": "5837907e1eb579812856579feea5a099665252f2454bd6f950d63fbb00f4c9f0",
+    "compound_mappings_strict.tsv": "7e100314f1a62f675154aef7537be5b72ed2db9fbb8e8b1785198103aff31c71",
+    "compound_mappings_strict_hydrate.tsv": "d2bc349ae31990cf54ef308a14826c756be0e0ee874d35a0a6068d75ef04b3a3",
+    "envo.json": "c3c288b9d95cf1e62b0146bcb2a365bdbd294b0072bbf2efab8819e5db8fff2b",
+    "foodon.json": "55fc1392b6852559295eab62a9ae01948ed3989ab4fc1d98550ca3f35565a9ab",
+    "foodon.owl": "1e11fc50283c6498697a7aca9606c9d914f1cda71cc5510e006d949c32df7db0",
+    "go.db": "88ee695a8ff04781d1f39648dfd4e62f3a1c6d91574f291f7235a2ee37c38935",
+    "go.owl": "6200169cab2fe30be09aac3cf9c96a84e3193b6a3c6d6e0e53dd05bce74e395c",
+    "lpsn_gss.csv": "31cb2ac2d4eaf965a92a02ad28a39cfece141f703b17815b4223ac091ea603f3",
+    "mediadive/current.json": "8f92fa326a469e98e958724570c99c6c63419dbdbac9475dc6a73cacca456f51",
+    "mediadive/generations/resolution-admitted-r2/catalogue.json": "454a3d3b5061bd2347f9520dafe2746a50e830611cb8753eb7e8ea4f9bde12f0",
+    "mediadive/generations/resolution-admitted-r2/compounds.json": "5401db0bc697249c9b2b0ad0b950fd3c2b7629f0cdd10c7feaf1e40b0a3a4729",
+    "mediadive/generations/resolution-admitted-r2/endpoint-outcomes.json": "562e09a148f7c9a155708b15dc579e181a1383cfbcd664ba0f28f25e72aebcfd",
+    "mediadive/generations/resolution-admitted-r2/manifest.json": "fa3c9e47bad5ff298b35e32382de7bd642e6be6ed95540db128d7d674058924f",
+    "mediadive/generations/resolution-admitted-r2/media_detailed.json": "82a7d02a5a85378d6acaa535c5d4e07a2fe3ede5c5cb743bee0892eed738bb81",
+    "mediadive/generations/resolution-admitted-r2/media_strains.json": "cc216f49a6a4499b593664b7265ed6c7f4d801dbb4c327bef5bac7adba69cb15",
+    "mediadive/generations/resolution-admitted-r2/solutions.json": "5b136571fa52fb2a698069d6ce7117717bb6eb4c572fa3b9a6af167e7d054e63",
+    "mediadive/generations/resolution-admitted-r2/unknown-policy.json": "2e1915efda265be4cbaea8921f126a7a1ea04e7c8110194ead915cfc1cecbd08",
+    "mesh2026.nt.gz": "6997c24530cfbc698690e3d85ba5436e5ee56708f7f77073cbf8f502f3de7c5e",
+    "micro.owl": "ef21dbfab755143a9c390ad274d4e1405f344f6a8dbfbd749de09af0b4b54910",
+    "ncit.db": "7d1245d10a80ab29ba02e7eab03b37dd9940cdd18f92855d44c95578584f6eb5",
+    "taxdump.tar.gz": "8f784a79de31b8b134e5bd34b0432e33a3b776da88e7209dd5307cd1caf3a9d5"
+  }
+}

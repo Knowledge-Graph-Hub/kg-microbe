@@ -1,0 +1,19 @@
+{
+  "added_owner_nodes": [
+    "MIM.ingredient:0001837"
+  ],
+  "additional_source_open": 1653,
+  "additional_source_positions": 1654,
+  "changed_endpoints": {
+    "MIM.ingredient:0001837": 1
+  },
+  "graph_edges": 114163,
+  "graph_file_hashes": {
+    "edges.tsv": "8b1f8bebbb8c8a3c76b05efa3895faee64abd5a7e78b366ac875ffd76bd9725b",
+    "nodes.tsv": "527f5b114c417cab2795c39efa87cb316408cd92c3617960a462addc0e47ee7f"
+  },
+  "new_graph_nodes": 32072,
+  "new_input_manifest_sha256": "7794f6dbe6db8a5442f04b02b1a365f78cd05ff2bfbdbff1eb11a6e7ed3e4ac6",
+  "old_input_manifest_sha256": "c7cbd0604d3ec2194cb3691e345882b302c1fbfef1f9caa689669363b6e365a2",
+  "previous_graph_nodes": 32071
+}

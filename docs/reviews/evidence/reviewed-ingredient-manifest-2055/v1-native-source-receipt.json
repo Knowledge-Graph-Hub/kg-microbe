@@ -1,0 +1,77 @@
+{
+  "ingredient_input_manifest": {
+    "artifacts": {
+      "reviewed_distilled_water_additional_coordinate_coverage": {
+        "claims_sha256": "e6ac2e0f135994c7d908dc1d72f6912bef8ae5d9b3e3f8929b74600021c436a6",
+        "filename": "water-5.json",
+        "sha256": "c15ac0bf55948cf3d0fab8ccbfbc0668aec7516fc111624039ad7426de85355c",
+        "source_archive_sha256": "4094cbd487e9bf4eb286430e9524063e5b26eddafd45aedf632a9b49d823bb1d"
+      },
+      "reviewed_distilled_water_coordinate_coverage": {
+        "claims_sha256": "adc5c99ce54814e707569934b66b9e5d51fa47664ed705c0ba04604db031a51b",
+        "filename": "water-118.json",
+        "sha256": "4f34c75a1c8fa92aba53da9778d2d44ba8b16f5c5765d9d3cd8aae7eaebf1f7c",
+        "source_archive_sha256": "4094cbd487e9bf4eb286430e9524063e5b26eddafd45aedf632a9b49d823bb1d"
+      },
+      "reviewed_ferrous_coordinate_coverage": {
+        "claims_sha256": "186a5a058de32bb8eefed46180cc35972741141a4cf6fce0d5e8591f1669af02",
+        "filename": "iron.json",
+        "sha256": "7a0de1a316c4fd7d5280281444b438e6169c090b901e5df28e9e2cc9a6861313",
+        "source_archive_sha256": "1e5357160774064ae652e6494dbc20cc3906a70117019b8be526053847c16ea9"
+      },
+      "reviewed_ferrous_mapping_release": {
+        "filename": "mim-reviewed-sssom.tar.gz",
+        "sha256": "1e5357160774064ae652e6494dbc20cc3906a70117019b8be526053847c16ea9"
+      },
+      "reviewed_permanent_material_coordinate_coverage": {
+        "claims_sha256": "2aa0c8d8de0ee924ffa59a18b441558740e5c9966834d65131ac1575fa796e92",
+        "filename": "material.json",
+        "sha256": "05b327d2106fffc6548dd2ad8d7a93a13a45373e46a4f9ce2027606151a7b359",
+        "source_archive_sha256": "1e5357160774064ae652e6494dbc20cc3906a70117019b8be526053847c16ea9"
+      }
+    },
+    "materials": [
+      {
+        "baseline_endpoint": "FOODON:03315426",
+        "compound_id": 16,
+        "held": {
+          "disposition": "WITHHOLD",
+          "object": "FOODON:03315426",
+          "position": 2976,
+          "predicate": "skos:exactMatch",
+          "sha256": "9fa0511125ace9b949bbad3529b7333a6337ced4008ccc6e5dcdf46354e40694"
+        },
+        "name": "Yeast extract",
+        "native_owner": "MIM:0002661",
+        "owner_sha": "4d4ebb3d838185ca291e1a592d5b7aaed05dbf7017320eef060f8466cecf79c2",
+        "role": "reviewed_permanent_material_coordinate_coverage",
+        "selected": 27,
+        "target_sha": "ce251729d76f69f00991237769e7f0121c9dc160ba8541c1ed155185d5e4d0ac",
+        "total": 1876
+      }
+    ],
+    "provider_inputs": {
+      "compounds": "5401db0bc697249c9b2b0ad0b950fd3c2b7629f0cdd10c7feaf1e40b0a3a4729",
+      "media_detailed": "82a7d02a5a85378d6acaa535c5d4e07a2fe3ede5c5cb743bee0892eed738bb81",
+      "solutions": "5b136571fa52fb2a698069d6ce7117717bb6eb4c572fa3b9a6af167e7d054e63"
+    },
+    "release": {
+      "archive_sha256": "1e5357160774064ae652e6494dbc20cc3906a70117019b8be526053847c16ea9",
+      "canonical_sha256": "915cc2362ccbcc698bba5b69d819d4b19ccb3c5823b28250a5e266d24a2a775e",
+      "lifecycle_sha256": "58a6eea78d16f130cb66a8340970a314bfacee2ab7d2c7e05da38e41398aadb2",
+      "manifest_sha256": "9948440dff7f71e883689d5521186b0cf021de36b53755fff745effbeb00c86a",
+      "mapping_review_sha256": "6374af91fe7d9243923b0b46e6b4c6d3328682826766b07d22b27bdbeb6adea2",
+      "mim_revision": "783620bbf7b891aca8e849891b40f255c98f6e98",
+      "registry_sha256": "94e49af49d351825ac47cf2f42cf3104138a1bbcd9d21791b77dd3b1b359dee7",
+      "source_archive_sha256": "6d2bd025582b894e0db3bfcadc6ac7a6f8b6c83403daa0ae7a41e46978f04260"
+    },
+    "sha256": "c7cbd0604d3ec2194cb3691e345882b302c1fbfef1f9caa689669363b6e365a2",
+    "source": "mediadive"
+  },
+  "original_material_coordinates": 1876,
+  "registered_mim_owners": 9980,
+  "scope": "finalized_source_manifest_and_registry_inputs",
+  "source_finalization_sha256": "0b45d994303b47e0e83795a4c8b2627bef09640d8f06c910b0084e37ea51751f",
+  "supported_sssom_rows": 8312,
+  "withheld_sssom_rows": 1308
+}

@@ -1,0 +1,8 @@
+{
+  "external_mapping_disposition": "WITHHOLD",
+  "manifest_sha256": "7794f6dbe6db8a5442f04b02b1a365f78cd05ff2bfbdbff1eb11a6e7ed3e4ac6",
+  "material_owner": "MIM.ingredient:0001837",
+  "native_artifacts": 6,
+  "profile": "mediadive-reviewed-ingredient-inputs-v1",
+  "source_row_sha256": "ea4a15e8ef9c7804a1df88c507524af219713616c0e74c57ea2172a147843575"
+}

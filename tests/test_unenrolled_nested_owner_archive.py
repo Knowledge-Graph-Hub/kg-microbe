@@ -6,6 +6,7 @@ from kg_microbe.merge_utils.artifact_manifest import write_graph_archive, write_
 from kg_microbe.merge_utils.source_qualifications import admitted_ingredient_selection, package_qualifications
 from kg_microbe.transform_utils.mediadive import nested_material, reviewed_ingredient
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired
+from kg_microbe.utils.stable_ingredient_kgx import stable_identifier_uri
 from tests.test_material_coordinate_archive import (  # noqa: F401
     iron_archive,
     select_registered_versions,
@@ -58,3 +59,23 @@ def test_unenrolled_stock_cannot_acquire_a_second_untagged_ingredient_edge(
     write(archive, members, provenance)
     with pytest.raises(SourceFinalizationRequired, match="changed unenrolled nested child endpoint"):
         verify(archive, "kg", profile, digest)
+
+    # The genuine native edge is still present. Each extra material assertion must have its own reviewed position.
+    extra = {**original, "object": stock.owner}
+    for changes, reason in (
+        ({"source_record": ""}, "lacks its original position evidence"),
+        ({"source_record": "{}"}, "has no enrolled coordinate and owner"),
+        ({"source_record": "{}", "source_assertion_id": "", "object": stock.native_owner}, "has no enrolled"),
+        (
+            {
+                "source_record": "{}",
+                "subject": "https://mediadive.dsmz.de/rest/solution/1",
+                "object": stable_identifier_uri(stock.native_owner),
+            },
+            "has no enrolled",
+        ),
+    ):
+        write_rows(edge_file, [*edges, {**extra, **changes}], columns)
+        write(archive, members, provenance)
+        with pytest.raises(SourceFinalizationRequired, match=reason):
+            verify(archive, "kg", profile, digest)

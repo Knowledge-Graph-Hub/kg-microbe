@@ -504,7 +504,7 @@ def test_existing_prefix_expansions_are_preserved_and_differences_reported(input
 
 
 @pytest.mark.parametrize(
-    "defect", [None, "partition", "recipe", "subject", "surviving_object", "undeclared", "legacy_release"]
+    "defect", [None, "partition", "recipe", "successor", "subject", "surviving_object", "undeclared", "legacy_release"]
 )
 def test_permanent_mim_iri_and_historical_quarantine(inputs, defect):
     """A permanent pair and each historical quarantine retain their own identifier expansions."""
@@ -516,13 +516,14 @@ def test_permanent_mim_iri_and_historical_quarantine(inputs, defect):
     headers = {group: {"curie_map": dict(release_fixtures.PREFIXES, MIM=iri)} for group in ("supported", "withhold")}
     if defect == "partition":
         headers["withhold"]["curie_map"]["MIM"] = "https://example.org/legacy/"
-    if defect in {"recipe", "legacy_release"}:
+    if defect in {"recipe", "successor", "legacy_release"}:
         for header in headers.values():
             header["curie_map"]["MIM"] = _metadata()["curie_map"]["MIM"]
-    if defect == "recipe":
+    if defect in {"recipe", "successor"}:
         baseline = inputs["baseline"]
         inputs["provenance_inputs"] = {baseline: hashlib.sha256(baseline.read_bytes()).hexdigest()}
-        inputs["upstream_provenance"] = {"pin": {"export_recipe": {"id": refresh.STABLE_RECIPE}}}
+        recipe = refresh.SUCCESSOR_RECIPE if defect == "successor" else refresh.STABLE_RECIPE
+        inputs["upstream_provenance"] = {"pin": {"export_recipe": {"id": recipe}}}
     if defect == "legacy_release":
         original = inputs["baseline"]
         metadata = _metadata()
@@ -545,6 +546,7 @@ def test_permanent_mim_iri_and_historical_quarantine(inputs, defect):
         errors = {
             "partition": "same published ingredient IRI",
             "recipe": "same published ingredient IRI",
+            "successor": "same published ingredient IRI",
             "subject": "non-permanent subject",
             "surviving_object": "requires explicit namespace migration",
             "undeclared": "lack their original prefix declaration",

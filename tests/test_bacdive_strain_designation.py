@@ -30,6 +30,21 @@ def test_reviewed_label_preserves_raw_identity_and_parent(tmp_path, monkeypatch)
     assert bacdive.DESIGNATION_ROLE in transform.consumed_input_snapshots
 
 
+def test_corrected_native_record_has_byte_identical_graph(tmp_path, monkeypatch):
+    """Reopen the full node and edge TSVs for the erroneous and corrected native designations."""
+    record = json.loads(FIXTURE.read_bytes())
+    graphs = []
+    for designation in ("5GH218-14", "5GH18-14"):
+        case_dir = tmp_path / designation
+        case_dir.mkdir()
+        record["Name and taxonomic classification"]["strain designation"] = designation
+        with monkeypatch.context() as context:
+            transform, edges, nodes, _ = produce(case_dir, context, [record], gss=False)
+        assert len(nodes) == 4 and len(edges) == 5
+        graphs.append((transform.output_node_file.read_bytes(), transform.output_edge_file.read_bytes()))
+    assert graphs[0] == graphs[1]
+
+
 @pytest.mark.parametrize(
     ("section", "field", "value", "expected"),
     [

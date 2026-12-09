@@ -1,0 +1,17 @@
+{
+  "epoch": 1796835719,
+  "member_count": 12,
+  "original_gzip_mtimes_and_staging_names_differ": true,
+  "original_tar_members_with_different_mtimes": 12,
+  "scope": "complete_finalized_mediadive_source_only",
+  "source_gzip_sha256": [
+    "9c92c71087ec9739813f12e0fc68c22c4e043f63b5b874cd4f337fcdc3b1557b",
+    "b9105b83bfb2e8c27d8ef4a2a20188db6ba97bce56fc542023548376fc78f148"
+  ],
+  "source_manifest_sha256": "c8f112b7e8659f8a5370658d43810d2e8d5c89bf13d347621a2913ab1e10f875",
+  "verified_archive_sha256": [
+    "8259b570c97f4f3ae775d7480f79813d2d49d6846331c55e15999fcbfea0d32e",
+    "8259b570c97f4f3ae775d7480f79813d2d49d6846331c55e15999fcbfea0d32e"
+  ],
+  "verified_manifest_sha256": "c8f112b7e8659f8a5370658d43810d2e8d5c89bf13d347621a2913ab1e10f875"
+}

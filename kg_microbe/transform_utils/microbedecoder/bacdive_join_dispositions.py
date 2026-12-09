@@ -1,5 +1,5 @@
 """
-Refuse six reviewed joins and retain their snapshots on unresolved source records.
+Refuse reviewed joins and retain their snapshots on unresolved source records.
 
 Only the approved finite snapshot subjects move; literals, attribute objects,
 source context and independent metabolism/FAPROTAX observations remain intact.
@@ -64,9 +64,9 @@ from kg_microbe.utils.source_finalization import SourceFinalizationRequired
 DEFAULT_POLICY = (
     Path(__file__).resolve().parents[3] / "mappings/canonical/microbedecoder_bacdive_join_dispositions.json"
 )
-POLICY_SHA256 = "51c802a0650833d92d43707fd3705f1bba8d7b90f1e2a9a34b68b9562acab044"
-EVIDENCE_SHA256 = "919a2c85ace14d93e630b264c37638920fec9a3c80e9e0d64f866601a4324516"
-DECISIONS_SHA256 = "70a4563e13d1c456423cd4abdbce29d9f57c9916ebd0ebcf11e00ddf3140e42b"
+POLICY_SHA256 = "a47349b48000e59832f2912fa6f9b027043d5c0fcea6a3c8bbc37eb86fe1cecd"
+EVIDENCE_SHA256 = "4e78e2db0ee829492e5489cfec03790ce0b3fd9a28735bb516b6304339e138d3"
+DECISIONS_SHA256 = "a847e0b35352af987be05cd2a64d729cccb065cf55da7ca66d26944764187a37"
 CONTRACT_KEY = "bacdive_join_dispositions"
 AUDIT_FILE = "bacdive_join_dispositions.tsv"
 ROLE_POLICY = "bacdive_join_policy"
@@ -244,8 +244,68 @@ def _snapshot_node(source_record, rows):
     }
 
 
+def _verify_taxonomic_witness(row, rule, witness, accepted, gss, accepted_ids):
+    """Require the retained record and its distinct strain/deposit authority."""
+    family = rule["witness_family"]
+    if family != witness["primary_witness"]["witness_family"]:
+        _fail("finite witness family changed")
+    if family == "distinct_type_strains":
+        identity = witness["strain_identity"]
+        selected, neighbor = identity["native"]
+        # Each source row's deposit and designation must jointly pick one BacDive record.
+        matches = []
+        for native in (selected, neighbor):
+            matches.append(
+                [
+                    str(record["bacdive_id"])
+                    for record in identity["records"]
+                    if native["strain"] in {s.strip() for s in record["strain_designation"].split(",")}
+                    and native["deposit"] in {s.strip() for s in record["collection_numbers"].split(",")}
+                ]
+            )
+        if (
+            selected["source_record"] != rule["ordinal"]
+            or selected["lpsn"] != rule["raw_lpsn_id"]
+            or selected["reported_bacdive"] != neighbor["reported_bacdive"]
+            or selected["reported_bacdive"] != rule["bacdive_id"]
+            or selected["native_record_sha256"] != rule["raw_record_sha256"]
+            or selected["assembly"] != row["GTDB_ID"]
+            or not {selected["strain"], selected["deposit"]} <= {s.strip() for s in row["Strain"].split(";")}
+            or neighbor["lpsn"] == selected["lpsn"]
+            or neighbor["strain"] == selected["strain"]
+            or neighbor["deposit"] == selected["deposit"]
+            or len(matches[0]) != 1
+            or matches[0] == matches[1]
+            or matches[1] != [rule["bacdive_id"]]
+            or accepted_ids.get(neighbor["lpsn"], neighbor["lpsn"]) == accepted
+            or not all(
+                k in gss and _hash(_json(gss[k]).encode()) == witness["gss_row_sha256"].get(k)
+                for k in (accepted, neighbor["lpsn"])
+            )
+        ):
+            _fail("distinct type-strain/collection witness drift")
+        return
+    bd_gss = (witness.get("bacdive_accepted_gss_row") or {}).get("full_row")
+    bd_lpsn = bd_gss.get("record_no") if isinstance(bd_gss, dict) else None
+    if (
+        row != witness["native_md_row"]
+        or gss.get(accepted) != witness["md_accepted_gss_row"]["full_row"]
+        or not bd_lpsn
+        or gss.get(bd_lpsn) != bd_gss
+        or accepted_ids.get(bd_lpsn, bd_lpsn) == accepted
+        or family not in {"incorrect_deposit_number", "documented_non_equivalent_historical_deposits"}
+    ):
+        _fail("complete finite native record/accepted-name witness drift")
+    bd = witness["bacdive_complete_decoded_record"]
+    if (
+        _hash(_json(bd["record"]).encode()) != bd["canonical_record_sha256"]
+        or str(bd["bacdive_id"]) != rule["bacdive_id"]
+    ):
+        _fail("complete frozen BacDive native evidence differs")
+
+
 class BacDiveJoinGuard:
-    """Bind actual source reads, six refusals, and the complete retained BacDive-link family."""
+    """Bind actual source reads, reviewed refusals, and the complete retained BacDive-link family."""
 
     def __init__(
         self,
@@ -277,7 +337,7 @@ class BacDiveJoinGuard:
             or _hash(_json(self.policy.get("decisions")).encode()) != DECISIONS_SHA256
         ):
             _fail("finite witness set changed")
-        # Policy version 2 binds the GSS by the rows the six decisions use, not by its
+        # Policy version 2 binds the GSS by the rows the decisions use, not by its
         # bytes (#1420): LPSN publishes a new account-gated GSS every month. Each decision
         # below requires both of its accepted records, the MicrobeDecoder side and the
         # distinct BacDive side, and each record's complete reviewed row, so any snapshot
@@ -323,31 +383,16 @@ class BacDiveJoinGuard:
             rule = self.rules.get(observed)
             if rule is not None:
                 witness = self.witnesses[observed]
-                bacdive_side = (witness.get("bacdive_accepted_gss_row") or {}).get("full_row")
-                bacdive_id = bacdive_side.get("record_no") if isinstance(bacdive_side, dict) else None
                 if (
-                    row != witness["native_md_row"]
-                    or _hash(_json(row).encode()) != rule["raw_record_sha256"]
+                    _hash(_json(row).encode()) != rule["raw_record_sha256"]
                     or original_id != rule["raw_lpsn_id"]
                     or accepted != rule["accepted_lpsn_id"]
                     or row[BACDIVE_CROSSWALK_COLUMN] != rule["source_cell"]
                     or tokens != [rule["source_token"]]
                     or rule["disposition"] != _DISPOSITION
-                    or gss.get(accepted) != witness["md_accepted_gss_row"]["full_row"]
-                    or not bacdive_id
-                    or gss.get(bacdive_id) != bacdive_side
-                    or self.accepted.get(bacdive_id, bacdive_id) == accepted
-                    or rule["witness_family"] != witness["primary_witness"]["witness_family"]
-                    or rule["witness_family"]
-                    not in {"incorrect_deposit_number", "documented_non_equivalent_historical_deposits"}
                 ):
                     _fail("complete finite native record/accepted-name witness drift")
-                bd = witness["bacdive_complete_decoded_record"]
-                if (
-                    _hash(_json(bd["record"]).encode()) != bd["canonical_record_sha256"]
-                    or str(bd["bacdive_id"]) != rule["bacdive_id"]
-                ):
-                    _fail("complete frozen BacDive native evidence differs")
+                _verify_taxonomic_witness(row, rule, witness, accepted, gss, self.accepted)
                 claim = _expected_claim(self.fields, record, _STRAIN + rule["bacdive_id"], LPSN_PREFIX + accepted)
                 original = _snapshot_projection(self.fields, record, LPSN_PREFIX + accepted, row)
                 projection = witness.get("snapshot_projection", {})
@@ -355,14 +400,23 @@ class BacDiveJoinGuard:
                 if (
                     self.policy.get("snapshot_observation_disposition") != SNAPSHOT_DISPOSITION
                     or self.evidence.get("snapshot_observation_disposition") != SNAPSHOT_DISPOSITION
-                    or Counter(map(tuple, keys)) != Counter(map(tuple, projection.get("source_values", [])))
-                    or not isinstance(projection.get("phenotype_audits"), list)
                 ):
                     _fail("approved snapshot disposition or complete occurrence witness changed")
+                if rule["witness_family"] == "distinct_type_strains":
+                    if _hash(_json(sorted(keys)).encode()) != projection["source_values_sha256"]:
+                        _fail("complete native snapshot projection drift")
+                    audit_hashes = projection["emitted_audit_row_sha256"]
+                    historical_audits = []
+                else:
+                    if Counter(map(tuple, keys)) != Counter(
+                        map(tuple, projection.get("source_values", []))
+                    ) or not isinstance(projection.get("phenotype_audits"), list):
+                        _fail("approved snapshot disposition or complete occurrence witness changed")
+                    audit_hashes = []
+                    historical_audits = projection["phenotype_audits"]
                 node = _snapshot_node(record, original)
                 emitted = [{**item, SUBJECT_COLUMN: node[ID_COLUMN]} for item in original] if node else []
-                audits = []
-                for item in projection["phenotype_audits"]:
+                for item in historical_audits:
                     if item[SUBJECT_COLUMN] != LPSN_PREFIX + accepted:
                         _fail("phenotype witness does not retain the original accepted subject")
                     audit = {**item, SOURCE_RECORD_COLUMN: record}
@@ -372,7 +426,7 @@ class BacDiveJoinGuard:
                         audit[SUBJECT_COLUMN] = node[ID_COLUMN]
                     elif item[SOURCE_COLUMN] != "FAPROTAX_Type_of_metabolism":
                         _fail("unexpected phenotype witness outside reviewed snapshot/FAPROTAX scope")
-                    audits.append(audit)
+                    audit_hashes.append(_hash(_json(audit).encode()))
                 self.selected[record] = {
                     "rule": rule,
                     "native": row,
@@ -381,7 +435,7 @@ class BacDiveJoinGuard:
                     "snapshot_node": node,
                     "snapshot_original": original,
                     "snapshot_emitted": emitted,
-                    "phenotype_audits": audits,
+                    "phenotype_audit_hashes": audit_hashes,
                 }
             if is_empty_cell(original_id):
                 continue
@@ -468,7 +522,7 @@ class BacDiveJoinGuard:
             selected = self.selected.get(source_record)
             if selected is None:
                 return None
-            # Only six selected calls need a full parsed-witness recheck. The
+            # Only selected calls need a full parsed-witness recheck. The
             # complete state is checked again before file handles publish;
             # never hash the whole retained-link set for every native record.
             if self._state() != self._evidence_anchor:
@@ -598,7 +652,7 @@ class BacDiveJoinGuard:
                         _fail("unreviewed snapshot extension")
                     actual_snapshots[_json({field: row.get(field, "") for field in self.fields})] += 1
         if actual_links != Counter(dict.fromkeys(self.retained_links, 1)):
-            _fail("retained native BacDive links differ from exact reviewed six removals")
+            _fail("retained native BacDive links differ from reviewed removals")
         expected_snapshots = (
             {_json(row) for item in self.selected.values() for row in item["snapshot_emitted"]}
             if self.include_snapshot
@@ -632,7 +686,7 @@ class BacDiveJoinGuard:
                 _fail(str(error))
 
     def _verify_snapshot_nodes_and_audits(self, directory, *, protected_attributes):
-        """Verify five record declarations and dependent-only phenotype audit projection."""
+        """Verify record declarations and dependent-only phenotype audit projection."""
         nodes, audits = Counter(), Counter()
         for name in ("nodes.tsv", "phenotype_normalizations.tsv"):
             path = directory / name
@@ -653,13 +707,13 @@ class BacDiveJoinGuard:
                         row.get(SOURCE_RECORD_COLUMN) in self.selected
                         or row.get(SUBJECT_COLUMN, "").startswith(_RECORD_PREFIX)
                     ):
-                        audits[_json(row)] += 1
+                        audits[_hash(_json(row).encode())] += 1
         expected_nodes = Counter(
             _json(item["snapshot_node"])
             for item in self.selected.values()
             if item["snapshot_node"] and self.include_snapshot
         )
-        expected_audits = Counter(_json(row) for item in self.selected.values() for row in item["phenotype_audits"])
+        expected_audits = Counter(sha for item in self.selected.values() for sha in item["phenotype_audit_hashes"])
         if nodes != expected_nodes or audits != expected_audits:
             _fail("record declarations or dependent/independent phenotype audit conservation failed")
 

@@ -1,6 +1,70 @@
 {
   "cases": [
     {
+      "gss_row_sha256": {
+        "8392": "ccdd211bde6dc4c0c1ed323a9a18799e8fa35125a872e8ae2cf7db2cebd93b4e",
+        "8810": "1facb79c87e7c2d3c7aae37d2283691a3d6d06fa05dfcfaeac2b409c83e119c8"
+      },
+      "ordinal": 1084,
+      "primary_witness": {
+        "doi": "10.1099/ijsem.0.006067",
+        "pmid": "37787393",
+        "witness_family": "distinct_type_strains"
+      },
+      "snapshot_projection": {
+        "emitted_audit_row_sha256": [
+          "03b89d418df91d59d916bb8a6a40b59a207143c5fd74a86c7ed9064e324b79af",
+          "1bbeee753a250a1574ace1b054305de6f60b4f2270344e2d31baabdc230536ad",
+          "3697a77d4ebf857087a779d88ddf168fc6b449c4fcdb8be6898ef4d6bf971865",
+          "61673b07a7caf5655e6238b97c43ed4a5e4247f5db9ebdc5be848a2d5fa60518",
+          "f273517a44cd8f564320f06d4f1ee6c677c7d21fca09e9105cca44e29084e930"
+        ],
+        "normalization_audit_sha256": "a8ac1d47fe2d9454a6b01e3726704292f40e6d8f7448714f723f0687b89d8ae4",
+        "source_values_sha256": "4133562e491e3ccc838da12876ea168145c5a24f4c7a938f6ea3e946effba787"
+      },
+      "strain_identity": {
+        "article_metadata_sha256": "57776f64f131b52da6e6dbeb828139cd6ad0d0f01e5c50e01955cc8eeba94fcd",
+        "bacdive_download_sha256": "57344e55e5683d168b735b6f186fd239d5637820d0c1559a210945bca883cea2",
+        "doi": "10.1099/ijsem.0.006067",
+        "native": [
+          {
+            "assembly": "RS_GCF_027923525.1",
+            "deposit": "DSM 11985",
+            "lpsn": "8392",
+            "native_record_sha256": "557e4f930eda5a504204b32f97c4fbd4eb0fcf1d8e18290ff4b29075a3382ed0",
+            "reported_bacdive": "411",
+            "source_record": 1084,
+            "strain": "FR-12"
+          },
+          {
+            "assembly": "RS_GCF_900107035.1",
+            "deposit": "DSM 12489",
+            "lpsn": "8810",
+            "native_record_sha256": "2ae15598d821f0974924b9b684409b75e6b62713a6cb8579f960c120c50fb107",
+            "reported_bacdive": "411",
+            "source_record": 1085,
+            "strain": "FR-11"
+          }
+        ],
+        "pmid": "37787393",
+        "records": [
+          {
+            "array_index": 488,
+            "bacdive_id": 408,
+            "collection_numbers": "DSM 11985, NBRC 113041",
+            "strain_designation": "FR-12"
+          },
+          {
+            "array_index": 497,
+            "bacdive_id": 411,
+            "collection_numbers": "DSM 12489, CIP 107290",
+            "strain_designation": "FR-11"
+          }
+        ],
+        "source_csv_sha256": "0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95"
+      }
+    },
+    {
       "bacdive_accepted_gss_row": {
         "full_row": {
           "address": "https://lpsn.dsmz.de/species/chiayiivirga-flava",

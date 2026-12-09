@@ -15,7 +15,38 @@ INGREDIENT_SNAPSHOTS = {
     "iron_coordinate_coverage",
     "iron_mapping_release",
     "material_coordinate_coverage",
+    "ingredient_input_manifest",
 }
+
+
+def _ingredient_snapshots(record):
+    """Identify fixed and independently enrolled permanent material snapshot roles."""
+    return INGREDIENT_SNAPSHOTS.intersection(record) | {key for key in record if key.startswith("material_member_")}
+
+
+def admitted_ingredient_selection(records):
+    """Retain the source-selected identity independently of every generated loose or compressed archive."""
+    sources = [
+        record
+        for record in records
+        if record.get("source") == "mediadive"
+        and record.get("participation") == "graph_input"
+        and record.get("reviewed_ingredient_profile")
+    ]
+    if not sources:
+        return None, None
+    from kg_microbe.transform_utils.mediadive import input_manifest
+
+    input_manifest.require(len(sources) == 1, "multiple ingredient selections admit the same graph")
+    selected = sources[0]
+    profile = selected["reviewed_ingredient_profile"]
+    if profile != input_manifest.PROFILE:
+        input_manifest.require("ingredient_input_manifest" not in selected, "unexpected manifest on earlier source")
+        return profile, None
+    digest = selected.get("ingredient_input_manifest", {}).get("sha256")
+    input_manifest.require(isinstance(digest, str) and len(digest) == 64, "missing admitted input manifest")
+    input_manifest.registered(digest)
+    return profile, digest
 
 
 def selected_qualifications(admission, selected_paths):
@@ -44,9 +75,18 @@ def _selected_ingredient_sources(record, output_dir, base):
     from kg_microbe.transform_utils.mediadive import reviewed_ingredient
 
     profile = record.get("reviewed_ingredient_profile")
-    declarations = reviewed_ingredient.ingredient_artifacts(profile, base)
+    from kg_microbe.transform_utils.mediadive import input_manifest
+
+    manifest_sha = None
+    if profile == input_manifest.PROFILE:
+        evidence = record.get("ingredient_input_manifest", {})
+        manifest_sha = evidence.get("sha256")
+        reviewed_ingredient.require(
+            isinstance(manifest_sha, str) and len(manifest_sha) == 64, "missing source manifest fingerprint"
+        )
+    declarations = reviewed_ingredient.ingredient_artifacts(profile, base, manifest_sha)
     expected_snapshots = {snapshot for snapshot, _, _ in declarations.values()}
-    received = INGREDIENT_SNAPSHOTS.intersection(record)
+    received = _ingredient_snapshots(record)
     reviewed_ingredient.require(
         received == expected_snapshots, "source ingredient evidence differs from selected profile"
     )
@@ -74,7 +114,7 @@ def package_qualifications(records, output_dir, base):
     for record in records:
         ingredient_sources = []
         if record["participation"] == "graph_input" and (
-            record.get("reviewed_ingredient_profile") or INGREDIENT_SNAPSHOTS.intersection(record)
+            record.get("reviewed_ingredient_profile") or _ingredient_snapshots(record)
         ):
             ingredient_sources = _selected_ingredient_sources(record, output_dir, base)
         audit = record["audit"]

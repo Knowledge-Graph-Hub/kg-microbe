@@ -6,8 +6,9 @@ import tarfile
 from contextlib import contextmanager
 from pathlib import Path
 
+from kg_microbe.ingredient_review_profiles import IRON_PROFILES, PROFILES
 from kg_microbe.ingredient_review_profiles import JCM as PROFILE
-from kg_microbe.ingredient_review_profiles import PROFILES
+from kg_microbe.transform_utils.mediadive import input_manifest
 from kg_microbe.transform_utils.mediadive import iron_coordinates as iron
 from kg_microbe.transform_utils.mediadive import material_coordinates as material
 from kg_microbe.transform_utils.mediadive import water_coordinates as water
@@ -85,13 +86,21 @@ def verify_members(nodes, edges, ledger, coordinates=None, iron_positions=None, 
     water_owners = 0
     water_seen = set()
     iron_seen = set()
-    material_owners = 0
+    material_owners = set()
+    if material_positions is not None:
+        material_keys = set(material_positions.keys())
+        require(
+            all(material_keys.isdisjoint(other or ()) for other in (ledger, coordinates, iron_positions)),
+            "material coordinate overlaps another reviewed input",
+        )
     material_seen = set()
     for row in nodes:
         if coordinates is not None:
             water_owners += water.observe_node(row)
         if material_positions is not None:
-            material_owners += material_positions.observe_node(row)
+            if material_positions.observe_node(row):
+                require(row["id"] not in material_owners, "duplicate native material owner node")
+                material_owners.add(row["id"])
         if row["id"] == OWNER:
             owner_rows += 1
             require(
@@ -144,7 +153,8 @@ def verify_members(nodes, edges, ledger, coordinates=None, iron_positions=None, 
         require(iron_seen == iron_positions.keys(), "incomplete ferrous sulfate coordinate coverage")
     if material_positions is not None:
         require(
-            material_owners == 1 and material_seen == material_positions.keys(),
+            material_owners == {entry.graph_owner for entry in material_positions.enrollments()}
+            and material_seen == material_positions.keys(),
             "incomplete native material owner or coordinate coverage",
         )
 
@@ -186,10 +196,10 @@ def water_artifacts(profile, base):
     return declarations
 
 
-def ingredient_artifacts(profile, base):
+def ingredient_artifacts(profile, base, manifest_sha=None):
     """Describe the native evidence packaged for the selected ordinary source profile."""
     declarations = water_artifacts(profile, base)
-    if profile in {iron.PROFILE, material.PROFILE}:
+    if profile in IRON_PROFILES:
         declarations[iron.ROLE] = (
             "iron_coordinate_coverage",
             "iron_coordinates",
@@ -217,6 +227,31 @@ def ingredient_artifacts(profile, base):
                 "sha256": material.COVERAGE_SHA,
                 "consumer_claims_sha256": material.CLAIMS_SHA,
             },
+        )
+    if profile == input_manifest.PROFILE:
+        digest = manifest_sha or input_manifest.SHA256
+        roster = input_manifest.registered(digest)
+        for role, artifact in roster["artifacts"].items():
+            if not (input_manifest.material_role(role) or role.startswith(input_manifest.MATERIAL_RELEASE)):
+                continue
+            if role == material.ROLE:
+                snapshot, key, filename = (
+                    "material_coordinate_coverage",
+                    "material_coordinates",
+                    f"{base}_mim_material_coordinate_coverage.json",
+                )
+            else:
+                snapshot = key = "material_member_" + role
+                extension = ".json" if input_manifest.material_role(role) else ".tar.gz"
+                filename = f"{base}_mim_material_{role}{extension}"
+            descriptor = {"file": filename, "sha256": artifact["sha256"]}
+            if input_manifest.material_role(role):
+                descriptor["consumer_claims_sha256"] = artifact["claims_sha256"]
+            declarations[role] = snapshot, key, descriptor
+        declarations[input_manifest.ROLE] = (
+            "ingredient_input_manifest",
+            "ingredient_input_manifest",
+            {"file": f"{base}_mim_material_input_manifest.json", "sha256": digest},
         )
     return declarations
 
@@ -249,6 +284,9 @@ def coordinate_evidence(bodies):
 
 def material_evidence(bodies):
     """Read the permanent material coverage against the same archived release and source as the iron selection."""
+    if input_manifest.ROLE in bodies:
+        input_manifest.verify_bodies(bodies)
+        return material.selected_positions(input_manifest.document(bodies[input_manifest.ROLE]), bodies)
     if material.ROLE not in bodies:
         return None
     require(iron.ROLE in bodies and iron.RELEASE_ROLE in bodies, "missing shared mapping release or iron coverage")
@@ -288,7 +326,7 @@ def _graph_member(open_member, members, name):
             require(members.get(name) == binary.counted.summary(), "physical member identity differs: " + name)
 
 
-def _verify_package(manifest, base, open_member, physical_names, expected_profile=None):
+def _verify_package(manifest, base, open_member, physical_names, expected_profile=None, expected_manifest_sha=None):
     """Reopen the published bodies through the same contract for tar and loose TSV outputs."""
     from kg_microbe.merge_utils.artifact_manifest import stream_identity
 
@@ -310,7 +348,17 @@ def _verify_package(manifest, base, open_member, physical_names, expected_profil
         "different archived selection",
     )
     expected = {"profile": profile, "ledger": ledger_name, "input_sha256": PINS}
-    declarations = ingredient_artifacts(profile, base)
+    manifest_sha = None
+    if profile == input_manifest.PROFILE:
+        with open_member(f"{base}_mim_material_input_manifest.json") as stream:
+            manifest_bytes = stream.read()
+        input_manifest.document(manifest_bytes)
+        manifest_sha = input_manifest.content_sha256(manifest_bytes)
+    if expected_manifest_sha is not None:
+        require(
+            manifest_sha == expected_manifest_sha, "physical input manifest differs from the admitted source version"
+        )
+    declarations = ingredient_artifacts(profile, base, manifest_sha)
     coordinate_names = {spec["file"] for _, _, spec in declarations.values()}
     for names in (physical_names, manifest["members"]):
         found = {
@@ -365,7 +413,7 @@ def _verify_package(manifest, base, open_member, physical_names, expected_profil
         verify_members(nodes, edges, ledger, coordinates, iron_positions, material_positions)
 
 
-def verify_archive(path, base, expected_profile=None):
+def verify_archive(path, base, expected_profile=None, expected_manifest_sha=None):
     """Read the physical compressed destination before publication."""
     with tarfile.open(path, "r:gz") as archive:
         members = archive.getmembers()
@@ -377,10 +425,10 @@ def verify_archive(path, base, expected_profile=None):
         with archive.extractfile("manifest.json") as stream:
             manifest = read_json(stream.read())
         require(names - {"manifest.json"} == set(manifest["members"]), "physical archive inventory differs")
-        _verify_package(manifest, base, archive.extractfile, names, expected_profile)
+        _verify_package(manifest, base, archive.extractfile, names, expected_profile, expected_manifest_sha)
 
 
-def verify_loose(manifest_path, base, expected_profile=None):
+def verify_loose(manifest_path, base, expected_profile=None, expected_manifest_sha=None):
     """Read the physical loose graph destination before publication."""
 
     def open_member(name):
@@ -396,4 +444,5 @@ def verify_loose(manifest_path, base, expected_profile=None):
         open_member,
         {path.name for path in manifest_path.parent.iterdir()},
         expected_profile,
+        expected_manifest_sha,
     )

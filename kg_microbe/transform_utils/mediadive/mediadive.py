@@ -128,6 +128,7 @@ from kg_microbe.transform_utils.constants import (
     XREF_COLUMN,
 )
 from kg_microbe.transform_utils.mediadive import (
+    input_manifest,
     iron_coordinates,
     material_coordinates,
     reviewed_ingredient,
@@ -274,6 +275,7 @@ class MediaDiveTransform(Transform):
         self.reviewed_iron_release_path = None
         self._reviewed_iron_positions = None
         self.reviewed_material_coordinate_path = None
+        self.reviewed_ingredient_manifest_path = None
         self._reviewed_material_positions = None
         # Extend edge schema with `value`/`unit` so solution→ingredient edges
         # can carry the recipe's amount + unit (g/l, mmol/l, ml/l, ...).
@@ -399,14 +401,22 @@ class MediaDiveTransform(Transform):
         )
         snapshots = report["consumed_inputs"]
         selected = report["producer_native_inputs"].get("reviewed_ingredient_profile")
-        if "reviewed_ingredient_profile" in report["producer_native_inputs"] or any(
-            role in snapshots
-            for role in (
-                *reviewed_ingredient.FILES,
-                water_coordinates.ROLE,
-                water_coordinates.ADDITIONAL_ROLE,
-                *iron_coordinates.PATHS,
-                material_coordinates.ROLE,
+        if (
+            "reviewed_ingredient_profile" in report["producer_native_inputs"]
+            or any(
+                input_manifest.material_role(role) or role.startswith(input_manifest.MATERIAL_RELEASE)
+                for role in snapshots
+            )
+            or any(
+                role in snapshots
+                for role in (
+                    *reviewed_ingredient.FILES,
+                    water_coordinates.ROLE,
+                    water_coordinates.ADDITIONAL_ROLE,
+                    *iron_coordinates.PATHS,
+                    material_coordinates.ROLE,
+                    input_manifest.ROLE,
+                )
             )
         ):
             reviewed_ingredient.require(selected in reviewed_ingredient.PROFILES, "missing or unknown selection")
@@ -415,6 +425,7 @@ class MediaDiveTransform(Transform):
             coordinates = water_coordinates.read_recorded(selected, snapshots, guard)
             iron = iron_coordinates.read_recorded(selected, snapshots, guard)
             material = material_coordinates.read_recorded(selected, snapshots, guard)
+            input_manifest.read_recorded(selected, snapshots, guard)
             reviewed_ingredient.verify_directory(
                 Path(report_path).parent, reviewed_ingredient.positions(ledger), coordinates, iron, material
             )
@@ -947,8 +958,9 @@ class MediaDiveTransform(Transform):
                 ):
                     display_name = water_coordinates.NAME
                 material = getattr(self, "_reviewed_material_positions", None)
-                if material is not None and ingredient_id == material.enrollment.graph_owner:
-                    display_name = material.enrollment.name
+                enrolled = material.for_owner(ingredient_id) if material is not None else None
+                if enrolled is not None:
+                    display_name = enrolled.enrollment.name
             elif SOLUTION_ID_KEY in item and item[SOLUTION_ID_KEY] is not None:
                 # Resolve the original scope; normalize only the display key.
                 if isinstance(item[SOLUTION_KEY], str):
@@ -1024,8 +1036,9 @@ class MediaDiveTransform(Transform):
             return reviewed_ingredient.OWNER
         coordinates = getattr(self, "_reviewed_water_positions", None)
         material = getattr(self, "_reviewed_material_positions", None)
-        if material is not None and str(id) == str(material.enrollment.compound_id):
-            return material.target(source_assertion_id, source_record or {})
+        enrolled = material.for_source(f"mediadive.ingredient:{id}") if material is not None else None
+        if enrolled is not None:
+            return enrolled.target(source_assertion_id, source_record or {})
         if coordinates is not None and str(id) == "4":
             return water_coordinates.target(coordinates, source_assertion_id, source_record or {})
         if str(id) in {"471", "672"}:
@@ -1329,10 +1342,12 @@ class MediaDiveTransform(Transform):
             self._reviewed_ingredient_positions = reviewed_ingredient.load(self)
             if water_coordinates.coverage_roles(self.reviewed_ingredient_profile):
                 self._reviewed_water_positions = water_coordinates.load(self)
-            if self.reviewed_ingredient_profile in (iron_coordinates.PROFILE, material_coordinates.PROFILE):
+            if self.reviewed_ingredient_profile in iron_coordinates.IRON_PROFILES:
                 self._reviewed_iron_positions = iron_coordinates.load(self)
-            if self.reviewed_ingredient_profile == material_coordinates.PROFILE:
+            if self.reviewed_ingredient_profile in material_coordinates.MATERIAL_PROFILES:
                 self._reviewed_material_positions = material_coordinates.load(self)
+            if self.reviewed_ingredient_profile == input_manifest.PROFILE:
+                input_manifest.load(self)
         self.verify_consumed_inputs()
 
         # Create dictionary lookup for O(1) access instead of O(n) DataFrame filtering
@@ -1590,7 +1605,7 @@ class MediaDiveTransform(Transform):
                             )
                             or (
                                 getattr(self, "_reviewed_material_positions", None) is not None
-                                and ingredient_id == self._reviewed_material_positions.enrollment.graph_owner
+                                and self._reviewed_material_positions.for_owner(ingredient_id) is not None
                             )
                         )
                         source_material = reviewed_owner or ingredient_id in {

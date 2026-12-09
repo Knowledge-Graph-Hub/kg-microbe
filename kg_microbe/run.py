@@ -82,6 +82,11 @@ def download(*args, **kwargs) -> None:
     help="Use an enrolled MediaDive source review with its pinned successor mapping pair.",
 )
 @click.option(
+    "--reviewed-ingredient-manifest",
+    type=click.Path(exists=True, dir_okay=False),
+    help="Select the registered ingredient input manifest and its reviewed files from the same directory.",
+)
+@click.option(
     "--reviewed-mediadive-coordinate-coverage",
     type=click.Path(exists=True, dir_okay=False),
     help="Supply the native MIM source-coordinate-coverage.json for the reviewed water profile.",

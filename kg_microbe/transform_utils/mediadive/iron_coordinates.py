@@ -6,19 +6,21 @@ import tarfile
 from pathlib import Path
 from types import MappingProxyType
 
-from kg_microbe.ingredient_review_profiles import JCM_WATER_AND_IRON as PROFILE
-from kg_microbe.ingredient_review_profiles import JCM_WATER_IRON_AND_MATERIAL
+from kg_microbe.ingredient_review_profiles import IRON_PROFILES, JCM_WATER_AND_IRON
+from kg_microbe.transform_utils.mediadive import input_manifest
 from kg_microbe.transform_utils.mediadive.water_coordinates import ORIGINAL_ROLES
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired, snapshot_consumed_input
 
 ROLE = "reviewed_ferrous_coordinate_coverage"
+PROFILE = JCM_WATER_AND_IRON
 RELEASE_ROLE = "reviewed_ferrous_mapping_release"
 PATHS = {ROLE: "reviewed_iron_coordinate_path", RELEASE_ROLE: "reviewed_iron_release_path"}
-COVERAGE_SHA = "7a0de1a316c4fd7d5280281444b438e6169c090b901e5df28e9e2cc9a6861313"
-CLAIMS_SHA = "186a5a058de32bb8eefed46180cc35972741141a4cf6fce0d5e8591f1669af02"
-RELEASE_SHA = "1e5357160774064ae652e6494dbc20cc3906a70117019b8be526053847c16ea9"
-MANIFEST_SHA = "9948440dff7f71e883689d5521186b0cf021de36b53755fff745effbeb00c86a"
+_INPUTS = input_manifest.registered()
+COVERAGE_SHA = _INPUTS["artifacts"][ROLE]["sha256"]
+CLAIMS_SHA = _INPUTS["artifacts"][ROLE]["claims_sha256"]
+RELEASE_SHA = _INPUTS["release"]["archive_sha256"]
+MANIFEST_SHA = _INPUTS["release"]["manifest_sha256"]
 TARGET_SHA = "24fb8887c55ca37a506c4197ff694db3fe9551155cbbb230fffb05bea3ba3e4d"
 OWNER_SHA = "6895354b0f39c8e050d0d434e50a8f3cecf56b111a826d6cd2051e2e35eef8fc"
 ROW_SHA = "2b32692cdf3c24a6413e52bcee804f60a343114057deba3ad330bf4013d8ac05"
@@ -67,9 +69,12 @@ def verify_exact(supported, withheld, dispositions):
     )
 
 
-def release_tables(data, final):
+def release_tables(data, final, *, archive_sha=None, manifest_sha=None):
     """Read the pinned release in memory and authenticate the supported, held and disposition tables."""
-    require(content_sha256(data) == RELEASE_SHA == final["archive_sha256"], "different native mapping archive")
+    require(
+        content_sha256(data) == (archive_sha or RELEASE_SHA) == final["archive_sha256"],
+        "different native mapping archive",
+    )
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
         names = archive.getnames()
         require(len(names) == len(set(names)), "duplicate mapping archive member")
@@ -81,7 +86,10 @@ def release_tables(data, final):
             return archive.extractfile(entry).read()
 
         manifest = member("manifest.json")
-        require(content_sha256(manifest) == final["manifest_sha256"] == MANIFEST_SHA, "different mapping manifest")
+        require(
+            content_sha256(manifest) == final["manifest_sha256"] == (manifest_sha or MANIFEST_SHA),
+            "different mapping manifest",
+        )
         tables = []
         for name in ("ingredient_mappings.sssom.tsv", "withheld_mappings.sssom.tsv", "mapping-dispositions.tsv"):
             raw = member(name)
@@ -168,7 +176,7 @@ def observe_edge(row, coverage, seen):
 
 def selected_roles(profile, snapshots):
     """Require both iron inputs exactly when the original source profile declares them."""
-    roles = set(PATHS) if profile in (PROFILE, JCM_WATER_IRON_AND_MATERIAL) else set()
+    roles = set(PATHS) if profile in IRON_PROFILES else set()
     require(roles == set(PATHS).intersection(snapshots), "selected profile and recorded iron evidence disagree")
     return roles
 

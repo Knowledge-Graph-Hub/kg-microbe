@@ -669,6 +669,14 @@ def _cleanup_merged_outputs(
         expected_members,
         qualification_files,
     ) in pending_packages:
+        ingredient_profile = next(
+            (
+                item["reviewed_ingredient"]["profile"]
+                for item in provenance.get("source_qualifications", [])
+                if item.get("reviewed_ingredient")
+            ),
+            None,
+        )
         if compression == "tar.gz":
             with merge_phase("packaging", unit="members") as progress:
                 _rewrite_tarball(
@@ -677,10 +685,10 @@ def _cleanup_merged_outputs(
                     provenance=provenance,
                     expected_members=expected_members,
                 )
-                if any(item.get("reviewed_ingredient") for item in provenance.get("source_qualifications", [])):
+                if ingredient_profile:
                     from kg_microbe.transform_utils.mediadive.reviewed_ingredient import verify_archive
 
-                    verify_archive(archive, base)
+                    verify_archive(archive, base, ingredient_profile)
                 progress.advance(3 + len(qualification_files))
             nodes_file.unlink(missing_ok=True)
             edges_file.unlink(missing_ok=True)
@@ -693,10 +701,10 @@ def _cleanup_merged_outputs(
                     provenance,
                     expected_members=expected_members,
                 )
-                if any(item.get("reviewed_ingredient") for item in provenance.get("source_qualifications", [])):
+                if ingredient_profile:
                     from kg_microbe.transform_utils.mediadive.reviewed_ingredient import verify_loose
 
-                    verify_loose(manifest_file, base)
+                    verify_loose(manifest_file, base, ingredient_profile)
                 progress.advance(3 + len(qualification_files))
             written.add(manifest_file)
 

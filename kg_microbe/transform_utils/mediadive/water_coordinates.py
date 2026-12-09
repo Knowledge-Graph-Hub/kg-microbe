@@ -1,0 +1,147 @@
+"""Consume the finite, twice-reviewed distilled-water positions from the native MIM export."""
+
+from pathlib import Path
+from types import MappingProxyType
+
+from kg_microbe.ingredient_review_profiles import JCM_AND_WATER as PROFILE
+from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
+from kg_microbe.utils.source_finalization import SourceFinalizationRequired
+
+ROLE = "reviewed_distilled_water_coordinate_coverage"
+COVERAGE_SHA = "4f34c75a1c8fa92aba53da9778d2d44ba8b16f5c5765d9d3cd8aae7eaebf1f7c"
+CLAIMS_SHA = "adc5c99ce54814e707569934b66b9e5d51fa47664ed705c0ba04604db031a51b"
+NATIVE_OWNER = "MIM:0000963"
+OWNER = "MIM.ingredient:0000963"
+OWNER_SHA = "30756e9f8b487208580935713a6b5dc42318379e75e39300fa2bf6e700405234"
+SOURCE = "mediadive.ingredient:4"
+NAME = "Distilled water"
+HELD = "CHEBI:15377"
+ORIGINAL_ROLES = {
+    "compounds": "mediadive_compounds",
+    "solutions": "mediadive_solutions",
+    "media_detailed": "mediadive_media_detailed",
+}
+EQUIVALENCE = {
+    "skos:exactMatch",
+    "skos:closeMatch",
+    "skos:broadMatch",
+    "skos:narrowMatch",
+    "biolink:same_as",
+    "biolink:exact_match",
+    "biolink:close_match",
+    "biolink:broad_match",
+    "biolink:narrow_match",
+}
+
+
+def require(condition, reason):
+    """Stop a selected run if its original provider, native review or graph differs."""
+    if not condition:
+        raise SourceFinalizationRequired("Reviewed distilled-water coordinates: " + reason)
+
+
+def positions(data, snapshots=None):
+    """Recover the native supported claims and the complete complement from authenticated bytes."""
+    require(content_sha256(data) == COVERAGE_SHA, "changed coordinate coverage")
+    doc = read_json(data)
+    if snapshots is not None:
+        for native, kg in ORIGINAL_ROLES.items():
+            require(
+                snapshots.get(kg, {}).get("sha256") == doc["source_inputs"][native]["sha256"],
+                "changed native input " + kg,
+            )
+        require(snapshots.get(ROLE, {}).get("sha256") == COVERAGE_SHA, "coverage input missing")
+    coverage = doc["coverage"]
+    claims = [
+        {**row, "source_id": doc["source_id"], "graph_id": OWNER, "scope": "listed_source_coordinate"}
+        for row in coverage
+        if row["disposition"] == "SUPPORTED"
+    ]
+    require(
+        doc["source_id"] == SOURCE
+        and doc["source_inputs"]["owner"]["sha256"] == OWNER_SHA
+        and content_sha256(canonical_json(claims)) == CLAIMS_SHA,
+        "different reviewed source, owner or consumer claims",
+    )
+    result = {}
+    for row in coverage:
+        key = row["coordinate"]
+        selected = row["disposition"] == "SUPPORTED"
+        require(
+            key not in result
+            and (
+                (selected and row["owner_id"] == NATIVE_OWNER and row["scope"] == "SELECTED")
+                or (row["owner_id"] is None and row["scope"] == row["disposition"] == "OPEN")
+            ),
+            "unrecognized coordinate disposition",
+        )
+        result[key] = (row["source_row_sha256"], OWNER if selected else SOURCE)
+    require(len(claims) == 118 and len(result) == 3958, "incomplete scoped population")
+    return MappingProxyType(result)
+
+
+def target(coverage, key, original):
+    """Select only the source owner or open provider endpoint at the exact original position."""
+    entry = coverage.get(key)
+    require(
+        entry is not None and original.get("compound_id") == 4 and entry[0] == content_sha256(canonical_json(original)),
+        "different original water source or coordinate",
+    )
+    return entry[1]
+
+
+def load(transform):
+    """Consume the operator-selected MIM product through ordinary immutable source reads."""
+    require(transform.reviewed_coordinate_path is not None, "missing native MIM coverage")
+    with transform.consume_input(ROLE, Path(transform.reviewed_coordinate_path).absolute()) as stream:
+        data = stream.buffer.read()
+    return positions(data, transform.consumed_input_snapshots)
+
+
+def read_recorded(profile, snapshots, guard):
+    """Do not accept a removed profile or a newly substituted coverage body at finalization."""
+    require((profile == PROFILE) == (ROLE in snapshots), "selected profile and recorded coverage disagree")
+    if profile == PROFILE:
+        data = guard.capture(Path(snapshots[ROLE]["path"]), retain=True)
+        return positions(data, snapshots)
+    return None
+
+
+def observe_node(row):
+    """Keep the material's native preferred name and the withdrawn equivalence scoped."""
+    if row["id"] == OWNER:
+        require(
+            row["name"] == NAME and not any(row.get(field) for field in ("synonym", "same_as", "xref")),
+            "owner has unreviewed aliases or display scope",
+        )
+        return 1
+    if row["id"] in {SOURCE, HELD}:
+        for field in ("synonym", "same_as", "xref"):
+            require(
+                OWNER not in (row.get(field) or "").split("|")
+                and NATIVE_OWNER not in (row.get(field) or "").split("|"),
+                "unreviewed owner alias",
+            )
+    return 0
+
+
+def observe_edge(row, coverage, seen):
+    """Audit each approved and open graph occurrence without inferring source-wide identity."""
+    endpoints = {row["subject"], row["object"]}
+    require(
+        not (OWNER in endpoints and endpoints & {SOURCE, HELD} and row["predicate"] in EQUIVALENCE),
+        "held material equivalence in graph",
+    )
+    key = row.get("source_assertion_id", "")
+    ingredient = row["predicate"] == "biolink:has_part" and row["subject"].startswith("mediadive.solution:")
+    if key not in coverage and not (ingredient and row["object"] in {SOURCE, OWNER}):
+        return
+    require(
+        ingredient and key in coverage and key not in seen and row["subject"] == key.split("#")[0],
+        "unexpected or duplicate water occurrence",
+    )
+    require(
+        row["object"] == target(coverage, key, read_json(row["source_record"].encode())),
+        "wrong endpoint at reviewed or open water coordinate",
+    )
+    seen.add(key)

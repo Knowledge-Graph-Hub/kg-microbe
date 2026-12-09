@@ -542,11 +542,16 @@ def restore_recipe_checkpoint(transform, report_path):
     if requested is not None and selected != requested:
         raise SourceFinalizationRequired("Saved MediaDive ingredient selection differs from requested selection")
     if selected is not None:
-        from kg_microbe.transform_utils.mediadive import reviewed_ingredient
+        from kg_microbe.transform_utils.mediadive import reviewed_ingredient, water_coordinates
 
-        reviewed_ingredient.require(selected == reviewed_ingredient.PROFILE, "unknown saved selection")
+        reviewed_ingredient.require(selected in reviewed_ingredient.PROFILES, "unknown saved selection")
         transform.reviewed_ingredient_profile = selected
         transform._reviewed_ingredient_positions = reviewed_ingredient.load(transform)
+        if selected == water_coordinates.PROFILE:
+            saved_path = snapshots[water_coordinates.ROLE]["path"]
+            if transform.reviewed_coordinate_path is None:
+                transform.reviewed_coordinate_path = saved_path
+            transform._reviewed_water_positions = water_coordinates.load(transform)
     # Category/source finalization may have consumed further authority witnesses.
     # Re-read them exactly; do not install a receipt copied from the checkpoint.
     for role, snapshot in snapshots.items():

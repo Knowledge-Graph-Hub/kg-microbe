@@ -127,7 +127,7 @@ from kg_microbe.transform_utils.constants import (
     UNIT_COLUMN,
     XREF_COLUMN,
 )
-from kg_microbe.transform_utils.mediadive import reviewed_ingredient
+from kg_microbe.transform_utils.mediadive import reviewed_ingredient, water_coordinates
 from kg_microbe.transform_utils.mediadive.bulk_inputs import (
     BULK_INPUTS,
     MEDIA_LIST_INPUT,
@@ -262,6 +262,8 @@ class MediaDiveTransform(Transform):
         super().__init__(source_name, input_dir, output_dir)
         self.reviewed_ingredient_profile = None
         self._reviewed_ingredient_positions = None
+        self.reviewed_coordinate_path = None
+        self._reviewed_water_positions = None
         # Extend edge schema with `value`/`unit` so solution→ingredient edges
         # can carry the recipe's amount + unit (g/l, mmol/l, ml/l, ...).
         # Other edge sites in this transform leave both columns empty.
@@ -337,7 +339,7 @@ class MediaDiveTransform(Transform):
         return {
             "version": 3,
             **(
-                {"reviewed_ingredient_profile": reviewed_ingredient.PROFILE}
+                {"reviewed_ingredient_profile": self.reviewed_ingredient_profile}
                 if getattr(self, "_reviewed_ingredient_positions", None) is not None
                 else {}
             ),
@@ -369,7 +371,9 @@ class MediaDiveTransform(Transform):
             raise SourceFinalizationRequired("MediaDive recipe identity evidence was not completed by the producer")
         recipe_guard.verify(output_dir=output_dir, byte_verified=byte_verified)
         if output_dir is not None and getattr(self, "_reviewed_ingredient_positions", None) is not None:
-            reviewed_ingredient.verify_directory(Path(output_dir), self._reviewed_ingredient_positions)
+            reviewed_ingredient.verify_directory(
+                Path(output_dir), self._reviewed_ingredient_positions, self._reviewed_water_positions
+            )
 
     @classmethod
     def verify_recorded_native_inputs(cls, report, report_path, *, admission=None):
@@ -381,12 +385,15 @@ class MediaDiveTransform(Transform):
         snapshots = report["consumed_inputs"]
         selected = report["producer_native_inputs"].get("reviewed_ingredient_profile")
         if "reviewed_ingredient_profile" in report["producer_native_inputs"] or any(
-            role in snapshots for role in reviewed_ingredient.FILES
+            role in snapshots for role in (*reviewed_ingredient.FILES, water_coordinates.ROLE)
         ):
-            reviewed_ingredient.require(selected == reviewed_ingredient.PROFILE, "missing or unknown selection")
+            reviewed_ingredient.require(selected in reviewed_ingredient.PROFILES, "missing or unknown selection")
             reviewed_ingredient.check_inputs(snapshots)
             ledger = guard.capture(reviewed_ingredient.FILES[reviewed_ingredient.LEDGER_ROLE], retain=True)
-            reviewed_ingredient.verify_directory(Path(report_path).parent, reviewed_ingredient.positions(ledger))
+            coordinates = water_coordinates.read_recorded(selected, snapshots, guard)
+            reviewed_ingredient.verify_directory(
+                Path(report_path).parent, reviewed_ingredient.positions(ledger), coordinates
+            )
         verify_recorded_material_inputs(report, report_path)
         verify_recorded_recipe_identity(report, report_path, admission=guard)
         register_qualification(report_path, endpoint)
@@ -910,6 +917,11 @@ class MediaDiveTransform(Transform):
                     and getattr(self, "_reviewed_ingredient_positions", None) is not None
                 ):
                     display_name = reviewed_ingredient.NAME
+                if (
+                    ingredient_id == water_coordinates.OWNER
+                    and getattr(self, "_reviewed_water_positions", None) is not None
+                ):
+                    display_name = water_coordinates.NAME
             elif SOLUTION_ID_KEY in item and item[SOLUTION_ID_KEY] is not None:
                 # Resolve the original scope; normalize only the display key.
                 if isinstance(item[SOLUTION_KEY], str):
@@ -983,6 +995,9 @@ class MediaDiveTransform(Transform):
         if positions is not None and id == "1855":
             reviewed_ingredient.verify_occurrence(positions, source_assertion_id, source_record or {})
             return reviewed_ingredient.OWNER
+        coordinates = getattr(self, "_reviewed_water_positions", None)
+        if coordinates is not None and str(id) == "4":
+            return water_coordinates.target(coordinates, source_assertion_id, source_record or {})
         if str(id) in {"471", "672"}:
             guard = getattr(self, "_recipe_identity_guard", None)
             if guard is None:
@@ -1279,9 +1294,11 @@ class MediaDiveTransform(Transform):
         self._material_scope_audit = MaterialScopeAudit(self, input_json)
         if getattr(self, "reviewed_ingredient_profile", None) is not None:
             reviewed_ingredient.require(
-                self.reviewed_ingredient_profile == reviewed_ingredient.PROFILE, "unknown selection"
+                self.reviewed_ingredient_profile in reviewed_ingredient.PROFILES, "unknown selection"
             )
             self._reviewed_ingredient_positions = reviewed_ingredient.load(self)
+            if self.reviewed_ingredient_profile == water_coordinates.PROFILE:
+                self._reviewed_water_positions = water_coordinates.load(self)
         self.verify_consumed_inputs()
 
         # Create dictionary lookup for O(1) access instead of O(n) DataFrame filtering
@@ -1528,13 +1545,17 @@ class MediaDiveTransform(Transform):
                     for (_, k), v in ingredient_declarations.items():
                         ingredient_id = v[ID_COLUMN]
                         native_solution = ingredient_id.startswith(MEDIADIVE_SOLUTION_PREFIX)
-                        source_material = ingredient_id in {
-                            MEDIADIVE_INGREDIENT_PREFIX + "471",
-                            MEDIADIVE_INGREDIENT_PREFIX + "672",
-                        } or (
+                        reviewed_owner = (
                             getattr(self, "_reviewed_ingredient_positions", None) is not None
                             and ingredient_id == reviewed_ingredient.OWNER
+                        ) or (
+                            getattr(self, "_reviewed_water_positions", None) is not None
+                            and ingredient_id == water_coordinates.OWNER
                         )
+                        source_material = reviewed_owner or ingredient_id in {
+                            MEDIADIVE_INGREDIENT_PREFIX + "471",
+                            MEDIADIVE_INGREDIENT_PREFIX + "672",
+                        }
                         enrichment = (
                             {"xref": "", "synonym": ""}
                             if native_solution or source_material
@@ -1544,7 +1565,7 @@ class MediaDiveTransform(Transform):
                             self._create_node_row(
                                 ingredient_id,
                                 "biolink:NamedThing"
-                                if source_material and ingredient_id == reviewed_ingredient.OWNER
+                                if reviewed_owner
                                 else self._classify_ingredient_category(ingredient_id, k),
                                 k,
                                 xref=enrichment["xref"] or None,

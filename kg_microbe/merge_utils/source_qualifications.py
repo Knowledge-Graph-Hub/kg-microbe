@@ -62,11 +62,10 @@ def package_qualifications(records, output_dir, base):
         expected[destination.name] = identity
         ingredient = {}
         if record.get("reviewed_ingredient_profile") and record["participation"] == "graph_input":
-            from kg_microbe.transform_utils.mediadive import reviewed_ingredient
+            from kg_microbe.transform_utils.mediadive import reviewed_ingredient, water_coordinates
 
-            reviewed_ingredient.require(
-                record["reviewed_ingredient_profile"] == reviewed_ingredient.PROFILE, "unknown archive selection"
-            )
+            profile = record["reviewed_ingredient_profile"]
+            reviewed_ingredient.require(profile in reviewed_ingredient.PROFILES, "unknown archive selection")
             source_ledger = reviewed_ingredient.FILES[reviewed_ingredient.LEDGER_ROLE]
             ledger = Path(output_dir) / f"{base}_reviewed_mediadive_ingredients.tsv"
             reviewed_ingredient.require(not ledger.exists(), "archive ledger destination exists")
@@ -80,11 +79,30 @@ def package_qualifications(records, output_dir, base):
             expected[ledger.name] = ledger_identity
             ingredient = {
                 "reviewed_ingredient": {
-                    "profile": reviewed_ingredient.PROFILE,
+                    "profile": profile,
                     "ledger": ledger.name,
                     "input_sha256": dict(reviewed_ingredient.PINS),
                 }
             }
+            if profile == water_coordinates.PROFILE:
+                snapshot = record["water_coordinate_coverage"]
+                raw = Path(snapshot["path"]).read_bytes()
+                water_coordinates.positions(raw)
+                coverage = Path(output_dir) / f"{base}_mim_water_coordinate_coverage.json"
+                with coverage.open("xb") as stream:
+                    stream.write(raw)
+                identity = file_identity(coverage)
+                water_coordinates.require(
+                    identity["sha256"] == snapshot["sha256"] == water_coordinates.COVERAGE_SHA,
+                    "physical archive coverage differs",
+                )
+                members.append(coverage)
+                expected[coverage.name] = identity
+                ingredient["reviewed_ingredient"]["coordinates"] = {
+                    "file": coverage.name,
+                    "sha256": identity["sha256"],
+                    "consumer_claims_sha256": water_coordinates.CLAIMS_SHA,
+                }
         portable.append(
             {
                 **ingredient,

@@ -5,6 +5,8 @@ import warnings
 
 import click
 
+from kg_microbe.ingredient_review_profiles import PROFILES
+
 # Suppress deprecated pkg_resources warning from eutils (transitive dependency via oaklib)
 # eutils is unmaintained and uses deprecated API, but doesn't affect functionality
 warnings.filterwarnings("ignore", message=".*pkg_resources is deprecated.*", category=UserWarning)
@@ -76,8 +78,13 @@ def download(*args, **kwargs) -> None:
 @click.option("sources", "-s", default=None, multiple=True)
 @click.option(
     "--reviewed-mediadive-ingredient",
-    type=click.Choice(["mediadive-1855-source-v2"]),
+    type=click.Choice(PROFILES),
     help="Use an enrolled MediaDive source review with its pinned successor mapping pair.",
+)
+@click.option(
+    "--reviewed-mediadive-coordinate-coverage",
+    type=click.Path(exists=True, dir_okay=False),
+    help="Supply the native MIM source-coordinate-coverage.json for the reviewed water profile.",
 )
 @show_status_option
 def transform(*args, **kwargs) -> None:
@@ -116,7 +123,7 @@ def transform(*args, **kwargs) -> None:
 )
 @click.option(
     "--require-reviewed-mediadive-ingredient",
-    type=click.Choice(["mediadive-1855-source-v2"]),
+    type=click.Choice(PROFILES),
     help="Require the selected MediaDive source qualification before merging.",
 )
 @click.option(

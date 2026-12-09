@@ -2,7 +2,6 @@
 
 import csv
 import io
-import json
 import os
 import tarfile
 import tempfile
@@ -13,6 +12,7 @@ from kg_microbe.transform_utils.mim_registry.graph import RegistryGraph
 from kg_microbe.transform_utils.mim_registry.registry import SOURCE, load_registry_release, require
 from kg_microbe.transform_utils.transform import Transform
 from kg_microbe.utils.graph_schema import canonical_header, canonical_tsv_rows
+from kg_microbe.utils.ingredient_bundle_contract import canonical_json, read_json
 from kg_microbe.utils.tsv_io import tsv_dict_writer
 
 ARCHIVE = "mim-reviewed-registry"
@@ -45,9 +45,9 @@ class RegistryBuild:
         """Read the actual compressed KGX members before the ordinary merge publishes anything."""
         with tarfile.open(Path(directory) / (ARCHIVE + ".tar.gz")) as source, ExitStack() as stack:
             with source.extractfile("manifest.json") as native:
-                provenance = json.load(native)["provenance"]
+                provenance = read_json(native.read())["provenance"]
             require(
-                provenance.get(SOURCE) == self.receipt
+                canonical_json(provenance.get(SOURCE)) == canonical_json(self.receipt)
                 and provenance["source_finalization"] == {"required": True, "diagnostic_opt_out": False},
                 "Reviewed registry archive lacks native admission provenance",
             )
@@ -142,7 +142,7 @@ class MIMRegistryTransform(Transform):
         if self.build is None:
             self.build = RegistryBuild(self.input_base_dir / SOURCE / "selection.json")
         require(
-            self.producer_native_inputs == self.build.receipt
+            canonical_json(self.producer_native_inputs) == canonical_json(self.build.receipt)
             and all(self.consumed_input_snapshots.get(k) == v for k, v in self.build.inputs.items()),
             "MIM registry native binding changed",
         )
@@ -164,7 +164,7 @@ class MIMRegistryTransform(Transform):
         )
         build = RegistryBuild(selector)
         require(
-            report.get("producer_native_inputs") == build.receipt
+            canonical_json(report.get("producer_native_inputs")) == canonical_json(build.receipt)
             and all(report["consumed_inputs"].get(k) == v for k, v in build.inputs.items()),
             "Finalized registry input closure changed",
         )

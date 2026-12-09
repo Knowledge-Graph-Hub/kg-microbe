@@ -387,7 +387,12 @@ def load_registry_release(selector):
             pin,
             native_ledgers=native_ledgers,
         )
-        receipt["download_pair"] = pair
+        receipt["download_pair"] = {
+            **pair,
+            "registry_selection_sha256": selected_sha,
+            "release_pin_sha256": pin_sha,
+            "source_archive_sha256": hashes["registry_archive"],
+        }
         hashes["registry_sssom_download"] = pair["sssom_sha256"]
         hashes["registry_companion_download"] = pair["companion_sha256"]
     bindings = {name: {"path": str(path), "sha256": hashes[name]} for name, path in paths.items()}

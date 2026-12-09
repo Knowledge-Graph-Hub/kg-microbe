@@ -222,7 +222,7 @@ def archive_result(
     with tarfile.open(path, "r:gz") as archive:
         manifest = read_json(archive.extractfile("manifest.json").read())
         require(
-            manifest["provenance"].get("mim_download_pair") == download_pair,
+            canonical_json(manifest["provenance"].get("mim_download_pair")) == canonical_json(download_pair),
             "Archived MIM download pair differs from the selected registry",
         )
         require(

@@ -206,6 +206,7 @@ def load_and_merge(
     download_pair = None
     if ingredient_release_gate is not None:
         from kg_microbe.ingredient_release_acceptance import assess, validate_selection
+        from kg_microbe.utils.ingredient_bundle_contract import canonical_json
 
         candidate_source = validate_selection(config, Path(yaml_file), sources)
         report, _ = assess(Path(ingredient_release_gate), expected_source=candidate_source)
@@ -293,7 +294,7 @@ def load_and_merge(
                     expected_source=candidate_source,
                     archive=staged_output / (destination["filename"] + ".tar.gz"),
                 )
-                if report.get("mim_download_pair") != download_pair:
+                if canonical_json(report.get("mim_download_pair")) != canonical_json(download_pair):
                     raise ValueError("MIM download pair changed during ingredient release acceptance")
                 if not report["production_ready"]:
                     raise ValueError("Incomplete production ingredient archive: " + ", ".join(report["blockers"]))

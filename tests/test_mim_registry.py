@@ -383,6 +383,18 @@ def test_reviewed_registry_requires_immutable_selection_and_strict_source(tmp_pa
         merge_build(config, SimpleNamespace(), [], tmp_path)
 
 
+def test_paired_graph_preserves_unmapped_material_and_excludes_registered_rejection():
+    """A registered rejection cannot become a material node in the selected pair."""
+    reviewed = SimpleNamespace(manifest_sha256="a" * 64, supported_rows=[], withheld_rows=[], disposition_rows=[])
+    owners = {
+        "MIM:0000001": {"label": "first", "mapping_status": "UNMAPPED", "ingredient_node": True},
+        "MIM:0000002": {"label": "second", "mapping_status": "REJECTED", "ingredient_node": False},
+    }
+    assert set(RegistryGraph(reviewed, owners).nodes) == {"MIM.ingredient:0000001"}
+    legacy = {mid: {k: v for k, v in item.items() if k != "ingredient_node"} for mid, item in owners.items()}
+    assert len(RegistryGraph(reviewed, legacy).nodes) == 2
+
+
 @pytest.mark.parametrize("fault", ["", "owner", "status", "decision", "missing", "supported", "older_recipe"])
 def test_successor_retains_the_unmapped_p3556_owner_and_its_original_withdrawal(fault):
     """Accept the reviewed moved owner while rejecting any changed owner or positive projection."""

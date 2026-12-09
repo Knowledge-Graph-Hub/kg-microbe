@@ -4,6 +4,7 @@ import argparse
 import csv
 import json
 import os
+import shutil
 import tempfile
 from collections import Counter
 from pathlib import Path
@@ -84,8 +85,9 @@ def package(args):
         members, expected, portable = package_qualifications(claims, stage, BASE)
         for src in paths:
             dest = stage / f"{BASE}_{src.name}"
-            os.link(src, dest)
+            shutil.copyfile(src, dest)
             expected[dest.name] = file_identity(src)
+            input_manifest.require(file_identity(dest) == expected[dest.name], "staged graph differs from source")
             members.append(dest)
         provenance = {
             "scope": "finalized_mediadive_source_only",

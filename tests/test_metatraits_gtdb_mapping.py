@@ -43,6 +43,7 @@ def transform(tmp_path, monkeypatch):
     instance.edge_header += ["has_percentage", "value", "unit"]
     instance.knowledge_source = "infores:gtdb-metatraits"
     instance.ec_to_go = instance._load_ec_to_go()
+    instance.species_subject_rules = instance._load_species_subject_rules()
     instance.accession_to_gtdb_species = {
         "sp000000001": "Current one",
         "sp000000002": "Current solo",

@@ -7,6 +7,7 @@ Uses GTDB metadata files to map GTDB species names to NCBITaxon IDs.
 
 import csv
 import gzip
+import hashlib
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -20,6 +21,7 @@ from kg_microbe.transform_utils.constants import (
     CLOSE_MATCH_PREDICATE,
     CLOSE_MATCH_RELATION,
     GTDB,
+    GTDB_PREFIX,
     ID_COLUMN,
     KNOWLEDGE_ASSERTION,
     KNOWLEDGE_LEVEL_COLUMN,
@@ -55,6 +57,9 @@ METATRAITS_GTDB_INPUT_FILES = [
 
 HISTORICAL_BRIDGE_AUDIT = "historical_taxonomy_dispositions.tsv"
 CANONICAL_MAPPING_INPUT = "metatraits_gtdb_canonical_mappings"
+SUBJECT_POLICY = "mappings/metatraits_gtdb_species_subjects.json"
+SUBJECT_POLICY_ROLE = "metatraits_gtdb_species_subjects"
+SUBJECT_POLICY_SHA256 = "23101e2b106ce8163bfc19539db0186d73089abe4a63a4ceefd6b053549f72a8"
 BRIDGE_AUDIT_COLUMNS = (
     "subject",
     "original_node_json",
@@ -83,9 +88,13 @@ class MetaTraitsGTDBTransform(MetaTraitsTransform):
 
     # Only identical current subjects may reuse canonical mappings (#1285).
     TRANSFORM_INPUTS = (*MetaTraitsTransform.TRANSFORM_INPUTS, GTDB)
-    DATA_INPUTS = (*MetaTraitsTransform.DATA_INPUTS, "data/raw/taxdump.tar.gz")
+    DATA_INPUTS = (*MetaTraitsTransform.DATA_INPUTS, "data/raw/taxdump.tar.gz", SUBJECT_POLICY)
     CODE_INPUTS = ("kg_microbe/transform_utils/metatraits",)
-    REQUIRED_CONSUMED_INPUTS = (*MetaTraitsTransform.REQUIRED_CONSUMED_INPUTS, CANONICAL_MAPPING_INPUT)
+    REQUIRED_CONSUMED_INPUTS = (
+        *MetaTraitsTransform.REQUIRED_CONSUMED_INPUTS,
+        CANONICAL_MAPPING_INPUT,
+        SUBJECT_POLICY_ROLE,
+    )
     REQUIRED_AUDIT_FILES = (*MetaTraitsTransform.REQUIRED_AUDIT_FILES, HISTORICAL_BRIDGE_AUDIT)
 
     def __init__(
@@ -170,6 +179,7 @@ class MetaTraitsGTDBTransform(MetaTraitsTransform):
         self.accession_species_conflicts = {}
         # Track synthetic nodes that need hierarchical edges
         self.synthetic_nodes_metadata: Dict[str, Dict[str, str]] = {}
+        self.species_subject_rules = self._load_species_subject_rules()
         self._load_gtdb_to_ncbi_mapping()
         self._load_gtdb_taxonomy()
         # Computed here, while the parent's name -> id map is still loaded:
@@ -199,6 +209,15 @@ class MetaTraitsGTDBTransform(MetaTraitsTransform):
         self.ncbitaxon_name_to_id.clear()  # Not needed - we use GTDB mapping
         self._ncbi_adapter = "DISABLED"  # Prevent lazy init - GTDB doesn't need OAK
 
+    def _load_species_subject_rules(self):
+        """Bind the finite reviewed species/member evidence for this producer run."""
+        policy_path = Path(__file__).resolve().parents[3] / SUBJECT_POLICY
+        with self.consume_input(SUBJECT_POLICY_ROLE, policy_path) as stream:
+            policy = stream.read()
+        if hashlib.sha256(policy.encode("utf-8")).hexdigest() != SUBJECT_POLICY_SHA256:
+            raise ValueError("Reviewed GTDB MetaTraits species subject policy changed")
+        return json.loads(policy)["species"]
+
     def _get_input_file_names(self):
         """
         Override parent to return GTDB-specific input file names.
@@ -219,6 +238,9 @@ class MetaTraitsGTDBTransform(MetaTraitsTransform):
         self.gtdb_to_ncbi = defaultdict(Counter)
         self.accession_to_ncbi = {}
         self.accession_ncbi_conflicts = {}
+        rules = getattr(self, "species_subject_rules", {})
+        reviewed_members = defaultdict(set)
+        accession_identities = {rule["assembly_accession"]: set() for rule in rules.values()}
 
         # Process both bacterial and archaeal metadata
         for metadata_file in ["bac120_metadata.tsv.gz", "ar53_metadata.tsv.gz"]:
@@ -232,6 +254,7 @@ class MetaTraitsGTDBTransform(MetaTraitsTransform):
 
             with gzip.open(filepath, "rt") as f:
                 header = next(f).strip().split("\t")
+                parent_idx = header.index("ncbi_species_taxid") if "ncbi_species_taxid" in header else None
 
                 # Find column indices
                 try:
@@ -240,12 +263,24 @@ class MetaTraitsGTDBTransform(MetaTraitsTransform):
                     taxid_idx = header.index("ncbi_taxid")
                 except ValueError as e:
                     print(f"  Error: Could not find required columns in {metadata_file}: {e}")
+                    for line in f:
+                        accession = line.split("\t", 1)[0].rstrip("\r\n")
+                        if accession in accession_identities:
+                            accession_identities[accession].add(None)
                     continue
 
                 for line in f:
-                    parts = line.strip().split("\t")
+                    parts = line.rstrip("\r\n").split("\t")
+                    accession = parts[accession_idx]
+                    if accession in accession_identities:
+                        taxonomy = parts[taxonomy_idx].split(";") if taxonomy_idx < len(parts) else []
+                        observed = (
+                            taxonomy[6] if len(taxonomy) >= 7 else "",
+                            parts[taxid_idx] if taxid_idx < len(parts) else "",
+                            parts[parent_idx] if parent_idx is not None and parent_idx < len(parts) else "",
+                        )
+                        accession_identities[accession].add(observed)
                     if len(parts) > max(taxonomy_idx, taxid_idx):
-                        accession = parts[accession_idx]
                         gtdb_taxonomy = parts[taxonomy_idx]
                         ncbi_taxid = parts[taxid_idx]
                         # Retirement precedes genome majority/label selection,
@@ -263,6 +298,14 @@ class MetaTraitsGTDBTransform(MetaTraitsTransform):
                                 species = tax_parts[6].replace("s__", "")  # Remove 's__' prefix
                                 if species:
                                     self.gtdb_to_ncbi[species][ncbi_id] += 1
+                                    rule = rules.get(species)
+                                    if rule and rule["member_taxid"] == ncbi_id:
+                                        parent = (
+                                            parts[parent_idx]
+                                            if parent_idx is not None and parent_idx < len(parts)
+                                            else ""
+                                        )
+                                        reviewed_members[species].add((accession, parent))
 
                             # Also map genus level (for gtdb_genus_summary.jsonl.gz)
                             if len(tax_parts) >= 6:
@@ -289,6 +332,19 @@ class MetaTraitsGTDBTransform(MetaTraitsTransform):
                                     f"sp{acc_parts}",
                                     ncbi_id,
                                 )
+
+        # Only intervene when the ordinary resolver actually elects a reviewed
+        # member. Keep an explicit unresolved entry if its source binding drifts.
+        self.reviewed_species_subjects = {}
+        for name, rule in rules.items():
+            member = rule["member_taxid"]
+            parent = rule["ncbi_species_taxid"]
+            seen = reviewed_members[name]
+            subject = None
+            anchor = accession_identities[rule["assembly_accession"]]
+            if anchor == {("s__" + name, member.split(":")[1], parent)} and all(p == parent for _, p in seen):
+                subject = GTDB_PREFIX + clean_taxon_name("s__" + name)
+            self.reviewed_species_subjects[name, member] = subject
 
         ambiguous = sum(1 for counts in self.gtdb_to_ncbi.values() if len(counts) > 1)
         print(f"  Loaded {len(self.gtdb_to_ncbi)} unique GTDB → NCBITaxon name mappings")
@@ -348,6 +404,7 @@ class MetaTraitsGTDBTransform(MetaTraitsTransform):
         shared_data = super()._get_shared_init_data()
         shared_data["gtdb_to_ncbi"] = dict(self.gtdb_to_ncbi)  # Convert defaultdict to dict for pickling
         shared_data["gtdb_preferred_ncbi"] = self.gtdb_preferred_ncbi
+        shared_data["reviewed_species_subjects"] = self.reviewed_species_subjects
         shared_data["accession_to_ncbi"] = self.accession_to_ncbi  # Already a dict
         shared_data["accession_to_gtdb_species"] = self.accession_to_gtdb_species  # Already a dict
         return shared_data
@@ -359,6 +416,7 @@ class MetaTraitsGTDBTransform(MetaTraitsTransform):
         # Restore GTDB-specific state
         self.gtdb_to_ncbi = defaultdict(Counter, shared_data.get("gtdb_to_ncbi", {}))
         self.gtdb_preferred_ncbi = shared_data.get("gtdb_preferred_ncbi", {})
+        self.reviewed_species_subjects = shared_data.get("reviewed_species_subjects", {})
         self.accession_to_ncbi = shared_data.get("accession_to_ncbi", {})
         self.accession_to_gtdb_species = shared_data.get("accession_to_gtdb_species", {})
         self.synthetic_nodes_metadata = {}  # Will be populated during processing
@@ -421,8 +479,12 @@ class MetaTraitsGTDBTransform(MetaTraitsTransform):
         # Try direct lookup - if current taxonomy name matches, use NCBITaxon
         ncbi_ids = self.gtdb_to_ncbi.get(search_name)
         if ncbi_ids:
-            # Current taxonomy - use NCBITaxon directly (no synthetic node needed)
-            return self._pick_ncbi_id(ncbi_ids, self.gtdb_preferred_ncbi.get(search_name))
+            chosen = self._pick_ncbi_id(ncbi_ids, self.gtdb_preferred_ncbi.get(search_name))
+            subjects = getattr(self, "reviewed_species_subjects", {})
+            subject = subjects.get((search_name, chosen), chosen)
+            if subject is None:
+                raise ValueError(f"Reviewed GTDB member/parent evidence changed for {search_name} and {chosen}")
+            return subject
 
         # Create synthetic GTDB: node for historical/renamed taxonomy
         if not search_name or search_name.startswith("NCBITaxon:"):

@@ -15,7 +15,7 @@ import yaml
 from kg_microbe.merge_utils import merge_kg
 from kg_microbe.transform_utils.mediadive import mediadive as mod
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired, verify_finalized_source_files
-from tests.test_merge_source_freshness import FIXTURES, merge_config, prepare_source, record_source
+from tests.test_merge_source_freshness import FIXTURES, ROOT, merge_config, prepare_source, record_source
 
 RESOURCES = Path(__file__).parent / "resources"
 JSON_INPUTS = {
@@ -240,12 +240,16 @@ def test_all_five_snapshots_reach_finalization_marker_and_admission(bulk_admitte
     """Persisted authority identities come from actual reads, not from post hoc fixture hashes."""
     value, _, report, admission = bulk_admitted
     marker = json.loads((value.output_dir / "source_fingerprint.json").read_text())
-    for role in JSON_INPUTS:
+    for role, relative in JSON_INPUTS.items():
         snapshot = value.consumed_input_snapshots[role]
+        input_path = (value.input_base_dir / relative).resolve()
+        assert snapshot["path"] == str(input_path)
+        assert snapshot["sha256"] == hashlib.sha256(input_path.read_bytes()).hexdigest()
         assert report["consumed_inputs"][role] == snapshot
         assert snapshot in report["inputs"]
-        assert snapshot["path"] in marker["finalization_inputs"]
-        assert admission.identities[Path(snapshot["path"])]["sha256"] == snapshot["sha256"]
+        marker_path = input_path.relative_to(ROOT) if input_path.is_relative_to(ROOT) else input_path
+        assert marker_path.as_posix() in marker["finalization_inputs"]
+        assert admission.identities[input_path]["sha256"] == snapshot["sha256"]
     assert value.finalize() == report
 
 

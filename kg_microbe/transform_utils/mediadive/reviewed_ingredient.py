@@ -96,12 +96,13 @@ def verify_members(
             "material coordinate overlaps another reviewed input",
         )
     material_seen = set()
-    nested_owner_rows = 0
+    nested_owners = set()
     native_stock_seen = set()
     material_stock_seen = set()
     for row in nodes:
-        if nested_positions is not None:
-            nested_owner_rows += nested_positions.observe_node(row)
+        if nested_positions is not None and nested_positions.observe_node(row):
+            require(row["id"] not in nested_owners, "missing or duplicate nested stock owner")
+            nested_owners.add(row["id"])
         if coordinates is not None:
             water_owners += water.observe_node(row)
         if material_positions is not None:
@@ -158,7 +159,8 @@ def verify_members(
         seen.add(locator)
     require(seen == set(ledger), "missing a reviewed graph occurrence")
     if nested_positions is not None:
-        require(nested_owner_rows == 1, "missing or duplicate nested stock owner")
+        required_owners = {stock.owner for stock in nested_positions.enrollments()}
+        require(nested_owners == required_owners, "missing or duplicate nested stock owner")
         require(native_stock_seen == nested_positions.keys(), "incomplete native nested stock references")
         require(material_stock_seen == nested_positions.keys(), "incomplete reviewed nested stock assertions")
     if coordinates is not None:
@@ -258,12 +260,13 @@ def ingredient_artifacts(profile, base, manifest_sha=None):
     if profile == input_manifest.PROFILE:
         digest = manifest_sha or input_manifest.SHA256
         roster = input_manifest.registered(digest)
-        if "nested_stock" in roster:
-            role = nested_material.ROLE
+        for stock in input_manifest.nested_entries(roster):
+            role = stock["role"]
+            key = "nested_stock" + role.removeprefix(nested_material.ROLE)
             declarations[role] = (
                 "material_member_" + role,
-                "nested_stock",
-                {"file": f"{base}_mim_nested_stock_intake.json", "sha256": roster["artifacts"][role]["sha256"]},
+                key,
+                {"file": f"{base}_mim_{key}_intake.json", "sha256": roster["artifacts"][role]["sha256"]},
             )
         for role, artifact in roster["artifacts"].items():
             if not (input_manifest.material_role(role) or role.startswith(input_manifest.MATERIAL_RELEASE)):

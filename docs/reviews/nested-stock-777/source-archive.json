@@ -1,0 +1,35 @@
+{
+  "kgx_merge_performed": false,
+  "loose_manifest_sha256": "137c2c11b189a3a2ee9ea53f1e0a224718350ff8cd043d33d7a9d6ee941e6c04",
+  "physical_comparison": {
+    "edges.tsv": {
+      "added_rows": 178,
+      "original_rows": 114471,
+      "removed_rows": 0,
+      "retained_rows": 114471
+    },
+    "nodes.tsv": {
+      "added_rows": 1,
+      "original_rows": 32073,
+      "removed_rows": 0,
+      "retained_rows": 32073
+    }
+  },
+  "physical_source_archive_sha256": "45192468ddacbfa094c5a592ef0b9df0051cb6d25938cafeb478f2bd2c14a12b",
+  "previous_finalization_sha256": "163a8e723fb1784bc036444d53946903d6209d947fba4e28ddd162bfa376a5f7",
+  "scope": "finalized_mediadive_source_only",
+  "source_finalization_sha256": "a3a9534d3bc597d6731786a24b3906386b28b35d78e669eda828a103eef87a5d",
+  "source_graph": {
+    "edges.tsv": {
+      "bytes": 22693948,
+      "rows": 114649,
+      "sha256": "1c58d1dc03a2bc97a888f1f79dd57e6968d2ce10f3cb15607c6765527a10b2b2"
+    },
+    "nodes.tsv": {
+      "bytes": 3087041,
+      "rows": 32074,
+      "sha256": "6195d5b147f7035ad6961d586f5b803121959a3a7382794c8d6758a96c2c168f"
+    }
+  },
+  "v4_sha256": "6b50e9e1374aef6f0e5fcaf7db47c3481cb78e04a9eb8b92edb80f8f70d5c63a"
+}

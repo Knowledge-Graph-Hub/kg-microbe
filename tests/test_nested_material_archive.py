@@ -79,6 +79,7 @@ def physical_rows(material_data, stock, originals):
     ]
 
     def edge(locator, endpoint, raw):
+        """Build a fixture edge from its native coordinate, endpoint and original row."""
         return {
             "subject": locator.split("#")[0],
             "predicate": "biolink:has_part",

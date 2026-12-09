@@ -30,6 +30,7 @@ def test_real_clone_is_independent_and_sqlite_reads_private_path(tmp_path, monke
     observed = []
 
     def observe(*args):
+        """Record whether the native snapshot helper completed a clone."""
         cloned = real_clone(*args)
         observed.append(cloned)
         return cloned
@@ -117,6 +118,7 @@ def test_refuses_a_hardlinked_clone_before_changing_its_mode(tmp_path, monkeypat
     original_mode = path.stat().st_mode
 
     def wrong_inode(_, directory, name):
+        """Return a hard link to exercise refusal of a shared source inode."""
         os.link(path, name, dst_dir_fd=directory)
         return True
 
@@ -135,6 +137,7 @@ def test_kernel_refusal_uses_copy_only_for_unsupported_clone(tmp_path, monkeypat
     path.write_text("original")
 
     def native(*_):
+        """Report the selected kernel error as a failed native clone."""
         ctypes.set_errno(kernel_error)
         return -1
 

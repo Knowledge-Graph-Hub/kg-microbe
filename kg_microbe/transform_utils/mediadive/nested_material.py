@@ -10,25 +10,35 @@ from kg_microbe.utils.graph_canonicalization import compact_identifier
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.stable_ingredient_kgx import stable_graph_id, stable_identifier_uri
 
-ROLE = "reviewed_nested_stock_intake"
+ROLE = input_manifest.NESTED_ROLE
 SUFFIX = "#whole-material"
 HASH = re.compile("[0-9a-f]{64}")
 require = input_manifest.require
 
 
 def reject_unselected(row):
-    """Reject a derived whole-material claim in a graph without a selected intake."""
+    """Preserve the provider's child solution when no whole-stock intake was selected."""
     require(not (row.get("source_assertion_id") or "").endswith(SUFFIX), "unenrolled nested material assertion")
+    if row.get("predicate") != "biolink:has_part" or not (row.get("subject") or "").startswith("mediadive.solution:"):
+        return
+    source_record = row.get("source_record")
+    if source_record:
+        raw = read_json(source_record.encode())
+        if isinstance(raw, dict) and raw.get("solution_id") is not None:
+            from kg_microbe.transform_utils.mediadive.recipe_identity import nested_identifier
+
+            require(row.get("object") == nested_identifier(raw), "changed unenrolled nested child endpoint")
 
 
 class Positions:
     """The registered permanent owner and original row digest at each approved coordinate."""
 
-    def __init__(self, spec, body):
+    def __init__(self, spec, body, entry=None):
         """Reconcile the selected packet with its versioned release, owner and provider input pins."""
-        entry = spec["nested_stock"]
+        entry = spec["nested_stock"] if entry is None else entry
+        self.role = entry["role"]
         self.packet_sha = content_sha256(body)
-        require(self.packet_sha == spec["artifacts"][ROLE]["sha256"], "changed nested intake packet")
+        require(self.packet_sha == spec["artifacts"][self.role]["sha256"], "changed nested intake packet")
         packet = read_json(body)
         self.source_id = entry["source_id"]
         self.native_owner = entry["native_owner"]
@@ -37,8 +47,25 @@ class Positions:
         self.name = entry["owner_name"]
         self.definition_sha = entry["definition_sha256"]
         self.number = int(self.source_id.removeprefix("mediadive.solution:"))
+        self.same_name_ids = tuple(entry.get("same_name_source_ids", ()))
+        require(
+            tuple(packet.get("same_name_source_ids", ())) == self.same_name_ids
+            and packet.get("generic_label_disposition") == entry.get("generic_label_disposition")
+            and (
+                not self.same_name_ids
+                or (
+                    self.source_id in self.same_name_ids
+                    and len(self.same_name_ids) == len(set(self.same_name_ids))
+                    and entry.get("generic_label_disposition") == "REJECTED_LABEL"
+                )
+            ),
+            "different stock name scope or label disposition",
+        )
         self.aliases = {self.owner, self.native_owner, stable_identifier_uri(self.native_owner)}
-        self.recipe_ids = {self.source_id, f"https://mediadive.dsmz.de/rest/solution/{self.number}"}
+        source_ids = {self.source_id, *self.same_name_ids}
+        self.recipe_ids = source_ids | {
+            f"https://mediadive.dsmz.de/rest/solution/{source.split(':')[1]}" for source in source_ids
+        }
         owner, release = packet["owner"], spec["release"]
         scope = packet["source_files_sha256"]
         self.sssom_sha = scope["sssom"]
@@ -91,6 +118,22 @@ class Positions:
         self._rows = {r["coordinate_sha256"]: r["source_record_sha256"] for r in rows}
         require(len(self._rows) == len(rows), "duplicate nested coordinate")
 
+    def enrollments(self):
+        """Expose the stock selected by a single-packet version."""
+        return (self,)
+
+    def for_source(self, source_id):
+        """Look up this stock by its provider identifier."""
+        return self if source_id == self.source_id else None
+
+    def for_owner(self, owner):
+        """Look up this stock by its permanent identifier."""
+        return self if owner in self.aliases else None
+
+    def for_locator(self, locator):
+        """Look up this stock by its original coordinate."""
+        return self if self.record_sha(locator) is not None else None
+
     def keys(self):
         """Expose the expected hashed native coordinate roster."""
         return self._rows.keys()
@@ -108,6 +151,14 @@ class Positions:
             and content_sha256(canonical_json(definition)) == self.definition_sha,
             "changed nested child definition",
         )
+
+        if self.same_name_ids:
+            matches = {
+                f"mediadive.solution:{key}"
+                for key, value in solutions.items()
+                if value.get("name") == definition["name"]
+            }
+            require(matches == set(self.same_name_ids), "different homonymous stock definitions")
 
     def _evidence(self, locator, sha):
         return {
@@ -243,25 +294,128 @@ class Positions:
         return True
 
 
-def from_bodies(bodies):
-    """Reconstruct the nested lane only from an independently registered physical input version."""
-    if input_manifest.ROLE not in bodies:
-        require(ROLE not in bodies, "nested packet without registered manifest")
+class StockCohort:
+    """Route registered stock packets by their separate sources, owners and original coordinates."""
+
+    def __init__(self, stocks):
+        """Index the disjoint coordinates of stocks sharing an original catalogue."""
+        self._stocks = tuple(stocks)
+        self.recipe_ids = set().union(*(stock.recipe_ids for stock in stocks))
+        self.aliases = set().union(*(stock.aliases for stock in stocks))
+        self._by_coordinate = {}
+        for stock in stocks:
+            require(self._by_coordinate.keys().isdisjoint(stock.keys()), "overlapping nested stock coordinates")
+            self._by_coordinate.update(dict.fromkeys(stock.keys(), stock))
+        catalogues = {stock.catalogue_sha for stock in stocks}
+        require(len(catalogues) == 1, "nested stock packets cite different provider catalogues")
+        self.catalogue_sha = catalogues.pop()
+
+    def enrollments(self):
+        """Return the independent original stock selections."""
+        return self._stocks
+
+    def keys(self):
+        """Return the union of disjoint original coordinate commitments."""
+        return self._by_coordinate.keys()
+
+    def for_locator(self, locator):
+        """Find the stock with this exact original coordinate."""
+        return self._by_coordinate.get(content_sha256(locator.encode()))
+
+    def for_source(self, source_id):
+        """Find the stock with the specified source identifier."""
+        return next((stock for stock in self._stocks if stock.source_id == source_id), None)
+
+    def for_owner(self, owner):
+        """Find the stock that supplied this permanent identifier."""
+        return next((stock for stock in self._stocks if stock.for_owner(owner)), None)
+
+    def record_sha(self, locator):
+        """Get the selected stock's original row digest."""
+        stock = self.for_locator(locator)
+        return stock.record_sha(locator) if stock else None
+
+    def check_definition(self, solutions):
+        """Check every selected provider definition and its name scope."""
+        for stock in self._stocks:
+            stock.check_definition(solutions)
+
+    def edge(self, locator, source_record):
+        """Emit an additional material assertion only at its reviewed source position."""
+        stock = self.for_locator(locator)
+        if stock:
+            return stock.edge(locator, source_record)
+        original = read_json(source_record.encode())
+        require(
+            not self.for_source(f"mediadive.solution:{original.get('solution_id')}"),
+            "uncertified additional nested stock use",
+        )
         return None
-    spec = input_manifest.document(bodies[input_manifest.ROLE])
-    require(("nested_stock" in spec) == (ROLE in bodies), "nested packet and selected version disagree")
-    return Positions(spec, bodies[ROLE]) if ROLE in bodies else None
+
+    def observe_native(self, row, seen):
+        """Verify original observations and reject unexpected references to any selected stock."""
+        observed = [stock.observe_native(row, seen) for stock in self._stocks]
+        return any(observed)
+
+    def observe_material(self, row, seen):
+        """Route derived edges by committed coordinate and guard untagged owner claims."""
+        if any(row.get(field) in EQUIVALENCE for field in ("predicate", "relation")):
+            terms = {row.get("subject", ""), row.get("object", "")}
+            require(
+                not (self.aliases & terms and self.recipe_ids & {compact_identifier(t) for t in terms}),
+                "recipe and reviewed stock acquired an identity mapping",
+            )
+        identifier = row.get("source_assertion_id") or ""
+        if identifier.endswith(SUFFIX):
+            stock = self.for_locator(identifier.removesuffix(SUFFIX))
+            require(stock, "unenrolled or changed nested material coordinate")
+            return stock.observe_material(row, seen)
+        for stock in self._stocks:
+            stock.observe_material(row, seen)
+        return False
+
+    def observe_node(self, row):
+        """Verify each enrolled owner or provider declaration."""
+        if compact_identifier(row.get("id") or "") in self.recipe_ids:
+            aliases = {term for field in ("xref", "same_as", "synonym") for term in (row.get(field) or "").split("|")}
+            require(not (aliases & self.aliases), "recipe and reviewed stock acquired a resolving alias")
+        observed = [stock.observe_node(row) for stock in self._stocks]
+        return any(observed)
+
+
+def _selection(spec, bodies):
+    entries = input_manifest.nested_entries(spec)
+    roles = {entry["role"] for entry in entries}
+    require(
+        roles == {role for role in bodies if input_manifest.nested_role(role)},
+        "nested packets and selected version disagree",
+    )
+    stocks = [Positions(spec, bodies[entry["role"]], entry) for entry in entries]
+    if not stocks:
+        return None
+    return StockCohort(stocks) if "nested_stocks" in spec else stocks[0]
+
+
+def from_bodies(bodies):
+    """Reconstruct selected stock lanes from their registered version and original packets."""
+    if input_manifest.ROLE not in bodies:
+        require(
+            not any(input_manifest.nested_role(role) for role in bodies), "nested packet without registered manifest"
+        )
+        return None
+    return _selection(input_manifest.document(bodies[input_manifest.ROLE]), bodies)
 
 
 def read_recorded(profile, snapshots, guard):
-    """Reopen the original nested packet and preserve historic profile semantics."""
+    """Reopen each separately enrolled original stock packet."""
+    roles = {role for role in snapshots if input_manifest.nested_role(role)}
     if profile != input_manifest.PROFILE:
-        require(ROLE not in snapshots, "unselected nested stock packet")
+        require(not roles, "unselected nested stock packet")
         return None
     spec = input_manifest.read_recorded(profile, snapshots, guard)
-    require(("nested_stock" in spec) == (ROLE in snapshots), "nested stock read missing or not selected")
-    if ROLE not in snapshots:
-        return None
-    body = guard.capture(Path(snapshots[ROLE]["path"]), retain=True)
-    require(content_sha256(body) == snapshots[ROLE]["sha256"], "changed recorded nested stock input")
-    return Positions(spec, body)
+    bodies = {}
+    for role in roles:
+        body = guard.capture(Path(snapshots[role]["path"]), retain=True)
+        require(content_sha256(body) == snapshots[role]["sha256"], "changed recorded nested stock input")
+        bodies[role] = body
+    return _selection(spec, bodies)

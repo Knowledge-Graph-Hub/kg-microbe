@@ -310,7 +310,7 @@ def register_qualification(report_path, view):
             value["ingredient_input_manifest"] = dict(report["consumed_inputs"][input_manifest.ROLE])
             for role, snapshot in report["consumed_inputs"].items():
                 if (
-                    role == "reviewed_nested_stock_intake"
+                    input_manifest.nested_role(role)
                     or (input_manifest.material_role(role) and role != material_coordinates.ROLE)
                     or role.startswith(input_manifest.MATERIAL_RELEASE)
                 ):

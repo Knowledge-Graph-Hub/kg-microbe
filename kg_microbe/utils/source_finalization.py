@@ -214,9 +214,11 @@ def snapshot_consumed_input(transform, name, path, *, binary=False):
                 stack.callback(os.close, dir_fd)
 
             def open_original(selected, flags):
+                """Open the selected source with nonblocking and no-follow flags where supported."""
                 return os.open(selected, flags | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
 
             def open_private(selected, flags):
+                """Open the private snapshot relative to its held directory when available."""
                 return os.open(
                     selected if dir_fd is None else snapshot.name,
                     flags | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0),

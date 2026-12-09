@@ -581,7 +581,7 @@ def restore_recipe_checkpoint(transform, report_path):
                 )
                 setattr(transform, attr, path)
             transform._reviewed_iron_positions = iron_coordinates.load(transform)
-        if use_material:
+        if use_material and not use_manifest:
             path = snapshots[material_coordinates.ROLE]["path"]
             requested_path = getattr(transform, "reviewed_material_coordinate_path", None)
             material_coordinates.require(
@@ -598,6 +598,7 @@ def restore_recipe_checkpoint(transform, report_path):
                 "requested manifest differs from checkpoint",
             )
             transform.reviewed_ingredient_manifest_path = path
+            transform._reviewed_material_positions = material_coordinates.load(transform)
             input_manifest.load(transform)
     # Category/source finalization may have consumed further authority witnesses.
     # Re-read them exactly; do not install a receipt copied from the checkpoint.

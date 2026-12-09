@@ -443,7 +443,6 @@ def transform(
         from kg_microbe.transform_utils.mediadive import (
             input_manifest,
             iron_coordinates,
-            material_coordinates,
             water_coordinates,
         )
 
@@ -463,7 +462,6 @@ def transform(
         reviewed_mediadive_additional_coordinate_coverage = str(paths[water_coordinates.ADDITIONAL_ROLE])
         reviewed_mediadive_iron_coverage = str(paths[iron_coordinates.ROLE])
         reviewed_mediadive_iron_release = str(paths[iron_coordinates.RELEASE_ROLE])
-        reviewed_mediadive_material_coverage = str(paths[material_coordinates.ROLE])
     elif reviewed_mediadive_ingredient == INPUT_MANIFEST:
         raise ValueError("The manifest profile requires its registered input manifest")
     if any(
@@ -479,7 +477,6 @@ def transform(
     ):
         from kg_microbe.transform_utils.mediadive import (
             iron_coordinates,
-            material_coordinates,
             reviewed_ingredient,
             water_coordinates,
         )
@@ -496,7 +493,9 @@ def transform(
                 raise ValueError(
                     "The iron profile requires its native coordinate coverage and reviewed mapping archive"
                 )
-        if (reviewed_mediadive_ingredient in MATERIAL_PROFILES) != bool(reviewed_mediadive_material_coverage):
+        if (
+            reviewed_mediadive_ingredient in MATERIAL_PROFILES and reviewed_mediadive_ingredient != INPUT_MANIFEST
+        ) != bool(reviewed_mediadive_material_coverage):
             raise ValueError("The material profile requires its native coordinate coverage file")
     if not sources:
         # run all sources

@@ -401,15 +401,22 @@ class MediaDiveTransform(Transform):
         )
         snapshots = report["consumed_inputs"]
         selected = report["producer_native_inputs"].get("reviewed_ingredient_profile")
-        if "reviewed_ingredient_profile" in report["producer_native_inputs"] or any(
-            role in snapshots
-            for role in (
-                *reviewed_ingredient.FILES,
-                water_coordinates.ROLE,
-                water_coordinates.ADDITIONAL_ROLE,
-                *iron_coordinates.PATHS,
-                material_coordinates.ROLE,
-                input_manifest.ROLE,
+        if (
+            "reviewed_ingredient_profile" in report["producer_native_inputs"]
+            or any(
+                input_manifest.material_role(role) or role.startswith(input_manifest.MATERIAL_RELEASE)
+                for role in snapshots
+            )
+            or any(
+                role in snapshots
+                for role in (
+                    *reviewed_ingredient.FILES,
+                    water_coordinates.ROLE,
+                    water_coordinates.ADDITIONAL_ROLE,
+                    *iron_coordinates.PATHS,
+                    material_coordinates.ROLE,
+                    input_manifest.ROLE,
+                )
             )
         ):
             reviewed_ingredient.require(selected in reviewed_ingredient.PROFILES, "missing or unknown selection")
@@ -951,8 +958,9 @@ class MediaDiveTransform(Transform):
                 ):
                     display_name = water_coordinates.NAME
                 material = getattr(self, "_reviewed_material_positions", None)
-                if material is not None and ingredient_id == material.enrollment.graph_owner:
-                    display_name = material.enrollment.name
+                enrolled = material.for_owner(ingredient_id) if material is not None else None
+                if enrolled is not None:
+                    display_name = enrolled.enrollment.name
             elif SOLUTION_ID_KEY in item and item[SOLUTION_ID_KEY] is not None:
                 # Resolve the original scope; normalize only the display key.
                 if isinstance(item[SOLUTION_KEY], str):
@@ -1028,8 +1036,9 @@ class MediaDiveTransform(Transform):
             return reviewed_ingredient.OWNER
         coordinates = getattr(self, "_reviewed_water_positions", None)
         material = getattr(self, "_reviewed_material_positions", None)
-        if material is not None and str(id) == str(material.enrollment.compound_id):
-            return material.target(source_assertion_id, source_record or {})
+        enrolled = material.for_source(f"mediadive.ingredient:{id}") if material is not None else None
+        if enrolled is not None:
+            return enrolled.target(source_assertion_id, source_record or {})
         if coordinates is not None and str(id) == "4":
             return water_coordinates.target(coordinates, source_assertion_id, source_record or {})
         if str(id) in {"471", "672"}:
@@ -1596,7 +1605,7 @@ class MediaDiveTransform(Transform):
                             )
                             or (
                                 getattr(self, "_reviewed_material_positions", None) is not None
-                                and ingredient_id == self._reviewed_material_positions.enrollment.graph_owner
+                                and self._reviewed_material_positions.for_owner(ingredient_id) is not None
                             )
                         )
                         source_material = reviewed_owner or ingredient_id in {

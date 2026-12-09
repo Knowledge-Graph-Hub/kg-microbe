@@ -69,9 +69,12 @@ def verify_exact(supported, withheld, dispositions):
     )
 
 
-def release_tables(data, final):
+def release_tables(data, final, *, archive_sha=None, manifest_sha=None):
     """Read the pinned release in memory and authenticate the supported, held and disposition tables."""
-    require(content_sha256(data) == RELEASE_SHA == final["archive_sha256"], "different native mapping archive")
+    require(
+        content_sha256(data) == (archive_sha or RELEASE_SHA) == final["archive_sha256"],
+        "different native mapping archive",
+    )
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
         names = archive.getnames()
         require(len(names) == len(set(names)), "duplicate mapping archive member")
@@ -83,7 +86,10 @@ def release_tables(data, final):
             return archive.extractfile(entry).read()
 
         manifest = member("manifest.json")
-        require(content_sha256(manifest) == final["manifest_sha256"] == MANIFEST_SHA, "different mapping manifest")
+        require(
+            content_sha256(manifest) == final["manifest_sha256"] == (manifest_sha or MANIFEST_SHA),
+            "different mapping manifest",
+        )
         tables = []
         for name in ("ingredient_mappings.sssom.tsv", "withheld_mappings.sssom.tsv", "mapping-dispositions.tsv"):
             raw = member(name)

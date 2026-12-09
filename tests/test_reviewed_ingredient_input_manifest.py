@@ -83,6 +83,11 @@ def test_historical_archive_with_same_mapping_manifest_is_still_distinct(monkeyp
     spec = roster.registered()
     release = spec["release"]
     bodies = {}
+    shared = release["archive_sha256"]
+    replacement = content_sha256(b"registered release")
+    for artifact in spec["artifacts"].values():
+        if artifact.get("source_archive_sha256") == shared:
+            artifact["source_archive_sha256"] = replacement
     for role, artifact in spec["artifacts"].items():
         if "claims_sha256" not in artifact:
             body = b"registered release"

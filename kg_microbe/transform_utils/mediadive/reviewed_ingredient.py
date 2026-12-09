@@ -10,12 +10,16 @@ from kg_microbe.ingredient_review_profiles import JCM as PROFILE
 from kg_microbe.ingredient_review_profiles import PROFILES
 from kg_microbe.transform_utils.mediadive import iron_coordinates as iron
 from kg_microbe.transform_utils.mediadive import water_coordinates as water
+from kg_microbe.transform_utils.mediadive.held_ingredient import HeldIngredient
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired
 
 SOURCE = "mediadive.ingredient:1855"
 OWNER = "MIM.ingredient:0002625"
 NAME = "JCM 403 vitamin solution"
+HELD_IDENTITY = HeldIngredient(
+    "MIM:0002625", "MICRO:0000460", "kgmicrobe.ingredient:vitamin_solution_see_medium_no_403"
+)
 EVIDENCE = Path(__file__).resolve().parents[3] / "docs/reviews" / PROFILE
 LEDGER_ROLE = "reviewed_jcm_403_source_ledger"
 NATIVE_ROLE = "reviewed_jcm_403_native_readback"
@@ -85,6 +89,7 @@ def verify_members(nodes, edges, ledger, coordinates=None, iron_positions=None):
     water_seen = set()
     iron_seen = set()
     for row in nodes:
+        require(not HELD_IDENTITY.alias(row), "withheld external alias became active")
         if coordinates is not None:
             water_owners += water.observe_node(row)
         if row["id"] == OWNER:
@@ -105,15 +110,7 @@ def verify_members(nodes, edges, ledger, coordinates=None, iron_positions=None):
             water.observe_edge(row, coordinates, water_seen)
         if iron_positions is not None:
             iron.observe_edge(row, iron_positions, iron_seen)
-        if OWNER in {row["subject"], row["object"]} and {row["subject"], row["object"]} & {
-            "MICRO:0000460",
-            "kgmicrobe.ingredient:vitamin_solution_see_medium_no_403",
-        }:
-            require(
-                row["predicate"]
-                not in {"skos:exactMatch", "skos:closeMatch", "skos:broadMatch", "skos:narrowMatch", "biolink:same_as"},
-                "withheld mapping became active",
-            )
+        require(not HELD_IDENTITY.mapping(row), "withheld mapping became active")
         locator = row.get("source_assertion_id", "")
         recipe_ingredient = row["predicate"] == "biolink:has_part" and row["subject"].startswith("mediadive.solution:")
         if locator not in ledger and not (recipe_ingredient and row["object"] in {SOURCE, OWNER}):

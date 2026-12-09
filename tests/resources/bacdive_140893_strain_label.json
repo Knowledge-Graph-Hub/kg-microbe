@@ -1,0 +1,20 @@
+{
+  "General": {
+    "BacDive-ID": 140893,
+    "NCBI tax id": {
+      "NCBI tax id": 1743261,
+      "Matching level": "species"
+    },
+    "strain history": {
+      "@ref": 67770,
+      "history": "S.-W. Kwon; KACC, South Korea; 5GH18-14."
+    }
+  },
+  "Name and taxonomic classification": {
+    "strain designation": "5GH218-14",
+    "species": "Lysobacter terricola"
+  },
+  "External links": {
+    "culture collection no.": "KACC 16954, JCM 30862"
+  }
+}

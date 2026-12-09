@@ -1,0 +1,10 @@
+{
+  "140893": {
+    "raw_designation": "5GH218-14",
+    "display_designation": "5GH18-14",
+    "parent": "NCBITaxon:1743261",
+    "deposits": ["KACC 16954", "JCM 30862"],
+    "description_doi": "10.1099/ijsem.0.000893",
+    "catalogue": "https://www.jcm.riken.jp/cgi-bin/jcm/jcm_number?JCM=30862"
+  }
+}

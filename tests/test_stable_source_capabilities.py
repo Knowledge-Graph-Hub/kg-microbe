@@ -11,6 +11,7 @@ from kg_microbe.utils.stable_source_native_bridge import (
     CONSERVATION_CAPABILITY,
     SOURCE_CAPABILITIES,
     SOURCE_CAPABILITY,
+    SOURCE_CAPABILITY_V2,
     require_cm_replay,
     require_combined_conservation,
     source_capabilities,
@@ -35,6 +36,25 @@ def test_explicit_source_capabilities():
     assert source_capabilities({"required_capabilities": [SOURCE_CAPABILITY]}) == {SOURCE_CAPABILITY}
     assert source_capabilities(replay_manifest()) == {SOURCE_CAPABILITY, CM_REPLAY_CAPABILITY}
     assert source_capabilities(replay_manifest(combined=True)) == SOURCE_CAPABILITIES
+    assert source_capabilities({"required_capabilities": [SOURCE_CAPABILITY_V2], "schema_version": 2}) == {
+        SOURCE_CAPABILITY_V2
+    }
+
+
+@pytest.mark.parametrize(
+    ("capabilities", "version"),
+    [
+        ([SOURCE_CAPABILITY, SOURCE_CAPABILITY_V2], 2),
+        ([SOURCE_CAPABILITY_V2], None),
+        ([SOURCE_CAPABILITY_V2], 1),
+        ([SOURCE_CAPABILITY], 2),
+        ([SOURCE_CAPABILITY], True),
+    ],
+)
+def test_source_version_must_be_unambiguous(capabilities, version):
+    """A v2 packet requires its own explicit schema and capability."""
+    with pytest.raises(ValueError, match="capabilit"):
+        source_capabilities({"required_capabilities": capabilities, "schema_version": version})
 
 
 @pytest.mark.parametrize(

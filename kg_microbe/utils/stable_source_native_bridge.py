@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 
 SOURCE_CAPABILITY = "reviewed-source-bindings-v1"
+SOURCE_CAPABILITY_V2 = "reviewed-source-bindings-v2"
 CM_REPLAY_CAPABILITY = "culturemech-intake-v3-replay-v1"
 CONSERVATION_CAPABILITY = "cm-v3-kgm-source-conservation-v1"
 SOURCE_CAPABILITIES = frozenset({SOURCE_CAPABILITY, CM_REPLAY_CAPABILITY, CONSERVATION_CAPABILITY})
@@ -64,8 +65,15 @@ def source_capabilities(manifest):
         and len(required) == len(set(required)),
         "invalid source capabilities",
     )
-    _require(not set(required) - SOURCE_CAPABILITIES, "unsupported source capabilities")
-    _require(SOURCE_CAPABILITY in required, "missing native source capability")
+    source_versions = {SOURCE_CAPABILITY, SOURCE_CAPABILITY_V2}.intersection(required)
+    _require(len(source_versions) == 1, "exactly one native source capability is required")
+    _require(not set(required) - SOURCE_CAPABILITIES - {SOURCE_CAPABILITY_V2}, "unsupported source capabilities")
+    if SOURCE_CAPABILITY_V2 in source_versions or "schema_version" in manifest:
+        version = manifest.get("schema_version")
+        _require(
+            type(version) is int and version == (2 if SOURCE_CAPABILITY_V2 in source_versions else 1),
+            "source capability and schema version differ",
+        )
     _require(
         CONSERVATION_CAPABILITY not in required or CM_REPLAY_CAPABILITY in required,
         "combined conservation requires CM replay capability",
@@ -408,8 +416,8 @@ def validate(request):
     review_path = Path(selection["source_review"]["path"])
     # This native entry point performs complete reconstruction, source review
     # admission, all occurrences/owners, producer capture and strict SSSOM checks.
-    source_capabilities(json.loads((output / "manifest.json").read_bytes()))
-    claims = native.consumer_claims(root, review_path, output, capabilities=SOURCE_CAPABILITIES)
+    capabilities = source_capabilities(json.loads((output / "manifest.json").read_bytes()))
+    claims = native.consumer_claims(root, review_path, output, capabilities=capabilities)
     # The producer reconstructs CM replay and any advertised combined source
     # conservation during validate_candidate. Locally added markers or proof
     # metadata fail native byte comparison, including on historical producers.

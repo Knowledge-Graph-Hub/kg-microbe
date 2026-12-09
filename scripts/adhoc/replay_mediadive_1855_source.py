@@ -12,7 +12,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from kg_microbe.utils.ingredient_bundle_contract import canonical_json
+from kg_microbe.utils.ingredient_bundle_contract import canonical_json, read_json
 from kg_microbe.utils.stable_source_candidate import (
     REGISTERED_OWNER_CONTRACT,
     StableSourceCandidate,
@@ -74,18 +74,24 @@ def make_selection(root, package, python):
     }
 
 
-def observed_rows(solutions):
-    """Read the original source IDs and complete, ordered rows independently of the native occurrence table."""
-    return {
-        f"mediadive.solution:{solution['id']}#recipe/{position}": hashlib.sha256(canonical_json(row)).hexdigest()
-        for solution in solutions.values()
-        for position, row in enumerate(solution.get("recipe", []), 1)
-        if row.get("compound_id") == 1855
-    }
+def observed_rows(path, expected_sha256):
+    """Authenticate the whole frozen dictionary before comparing any original occurrence."""
+    raw = path.read_bytes()
+    require(hashlib.sha256(raw).hexdigest() == expected_sha256, "Original full solution dictionary differs")
+    result = {}
+    for key, solution in read_json(raw).items():
+        require(key == str(solution["id"]), "Outer and inner solution identifiers disagree")
+        for position, row in enumerate(solution.get("recipe", []), 1):
+            if row.get("compound_id") == 1855:
+                locator = f"mediadive.solution:{key}#recipe/{position}"
+                require(locator not in result, "Duplicate original solution coordinate")
+                result[locator] = hashlib.sha256(canonical_json(row)).hexdigest()
+    return result
 
 
 def replay(args):
     """Return the reproducible native graph and ledger readback."""
+    args.output = args.output.resolve()
     require(not args.output.exists(), "Use a fresh output directory")
     args.output.mkdir(parents=True)
     selection = args.output / "selection.json"
@@ -112,7 +118,15 @@ def replay(args):
         len(withheld) == 2 and not any(row["subject_id"] == owner for row in payload["external_supported"]),
         "Owner's external dispositions changed",
     )
-    original = observed_rows(json.loads((args.raw / "solutions.json").read_bytes()))
+    evidence_path = Path(REVIEW).with_name("provider-evidence.json")
+    manifest_inputs = payload["provenance"]["source_manifest"]["inputs"]
+    evidence = (args.mim_root / evidence_path).read_bytes()
+    require(
+        hashlib.sha256(evidence).hexdigest() == manifest_inputs[evidence_path.as_posix()],
+        "Provider evidence differs from the native review",
+    )
+    solution_pin = read_json(evidence)["upstream_file_sha256"]["solutions.json"]
+    original = observed_rows(args.raw / "solutions.json", solution_pin)
     occurrences = case["payload"]["occurrences"]
     ledger = []
     for occurrence in occurrences:
@@ -151,6 +165,7 @@ def replay(args):
             "kgm_revision": _head(ROOT),
             "mim_revision": MIM_REVISION,
             "native_manifest_sha256": MIM_MANIFEST,
+            "original_solutions_sha256": solution_pin,
             "persisted_kgm_candidate_sha256": persisted_pin,
             "source_id": SOURCE,
             "owner": OWNER,

@@ -1,0 +1,20 @@
+{
+  "biolink_model_sha256": "5837907e1eb579812856579feea5a099665252f2454bd6f950d63fbb00f4c9f0",
+  "checked_numeric_ids": 1,
+  "identifiers": [
+    {
+      "graph_id": "MIM.ingredient:0000963",
+      "kgx_contraction": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0000963",
+      "kgx_expansion": "https://github.com/CultureBotAI/MediaIngredientMech/blob/main/data/ingredients/mapped/0000963",
+      "registry_uri": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0000963",
+      "round_trip": false
+    }
+  ],
+  "profile_scope": "v6 MediaDive source; current ordinary KGX parent context",
+  "round_trips": 0,
+  "source_pins": {
+    "marker": "16ee32e192b1b859f356893adeb3371babdb52fabad00b488d0aa1810d66a260",
+    "nodes": "7c1726ec2c657aeaf2476633dcf6921cd8c8dd3cf2af7b0dbe36f4c4784d66c5",
+    "registry": "a34f256f107a92147cbc081a5dcd2239b514b66be5e8f3541f39aefd1459144c"
+  }
+}

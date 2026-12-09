@@ -1018,7 +1018,7 @@ class MicrobeDecoderTransform(Transform):
                     self._stats["crosswalk_edges"] += 1
                     continue
                 if column == BACDIVE_CROSSWALK_COLUMN:
-                    # Keep the actual reversed assertion, except six reviewed record joins.
+                    # Keep the actual reversed assertion, except for reviewed record joins.
                     claim = self._make_edge_row(
                         object_curie, SUBCLASS_PREDICATE, subject, RDFS_SUBCLASS_OF, self.knowledge_source
                     )

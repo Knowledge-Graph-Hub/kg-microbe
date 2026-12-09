@@ -432,3 +432,84 @@ def test_original_ten_thousand_decision_policy_is_unchanged():
     }
     for name, sha in expected.items():
         assert hashlib.sha256((directory / name).read_bytes()).hexdigest() == sha
+
+
+@pytest.mark.parametrize("corrupt_neighbor", [False, True])
+def test_distinct_type_strains_require_independent_deposits_and_preserve_neighbor(
+    tmp_path, monkeypatch, corrupt_neighbor
+):
+    """Run the normal writer on two separately bound native rows with one reported BacDive ID."""
+    rows = [
+        {"LPSN_ID": "8392", "BacDive_ID": "411", "GTDB_ID": "RS_GCF_027923525.1", "Strain": "FR-12; DSM 11985"},
+        {"LPSN_ID": "8810", "BacDive_ID": "411", "GTDB_ID": "RS_GCF_900107035.1", "Strain": "FR-11; DSM 12489"},
+    ]
+    cases = [{"native_row": row, "snapshot_rows": [], "phenotype_audits": []} for row in rows]
+    transform, raw, gss, policy_path, _ = prepare(tmp_path, monkeypatch, native_cases=cases)
+
+    def digest(value):
+        return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+    policy = json.loads(policy_path.read_bytes())
+    (rule,) = policy["decisions"]
+    family = rule["witness_family"] = "distinct_type_strains"
+    evidence_path = policy_path.parent / policy["evidence_file"]
+    evidence = json.loads(evidence_path.read_bytes())
+    with gss.open(newline="") as stream:
+        gss_hashes = {r["record_no"]: digest(r) for r in csv.DictReader(stream)}
+    native = []
+    for i, row in enumerate(rows, 1):
+        strain, deposit = row["Strain"].split("; ")
+        native.append(
+            {
+                "source_record": i,
+                "lpsn": row["LPSN_ID"],
+                "reported_bacdive": row["BacDive_ID"],
+                "native_record_sha256": digest(row),
+                "assembly": row["GTDB_ID"],
+                "strain": strain,
+                "deposit": deposit,
+            }
+        )
+    evidence["cases"] = [
+        {
+            "ordinal": 1,
+            "primary_witness": {"witness_family": family},
+            "strain_identity": {
+                "native": native,
+                "records": [
+                    {"bacdive_id": 408, "strain_designation": "FR-12", "collection_numbers": "DSM 11985"},
+                    {
+                        "bacdive_id": 411,
+                        "strain_designation": "FR-11",
+                        "collection_numbers": "DSM 11985" if corrupt_neighbor else "DSM 12489",
+                    },
+                ],
+            },
+            "gss_row_sha256": gss_hashes,
+            "snapshot_projection": {"source_values_sha256": digest([]), "emitted_audit_row_sha256": []},
+        }
+    ]
+    evidence_path.write_text(json.dumps(evidence))
+    policy["evidence_sha256"] = hashlib.sha256(evidence_path.read_bytes()).hexdigest()
+    policy_path.write_text(json.dumps(policy))
+    monkeypatch.setattr(joins, "POLICY_SHA256", hashlib.sha256(policy_path.read_bytes()).hexdigest())
+    monkeypatch.setattr(joins, "EVIDENCE_SHA256", policy["evidence_sha256"])
+    monkeypatch.setattr(joins, "DECISIONS_SHA256", digest(policy["decisions"]))
+    if corrupt_neighbor:
+        with pytest.raises(SourceFinalizationRequired, match="distinct type-strain/collection witness drift"):
+            transform.run(raw)
+        return
+    transform.run(raw)
+    joins.verify_recorded_inputs(_native_report(transform), transform.output_dir / "source_finalization.json")
+    links = _rows(transform.output_edge_file)
+    assert [
+        (e["subject"], e["predicate"], e["object"]) for e in links if e["subject"].startswith("kgmicrobe.strain:")
+    ] == [("kgmicrobe.strain:bacdive_411", "biolink:subclass_of", "lpsn:8810")]
+    assembly_links = {(e["subject"], e["object"]) for e in links if e["predicate"] == "biolink:in_taxon"}
+    assert assembly_links == {
+        ("ncbi.assembly:GCF_027923525.1", "lpsn:8392"),
+        ("ncbi.assembly:GCF_900107035.1", "lpsn:8810"),
+    }
+    (refusal,) = _rows(transform.output_dir / joins.AUDIT_FILE)
+    assert json.loads(refusal["original_claim_json"])["object"] == "lpsn:8392"
+    assert json.loads(refusal["emitted_claim_json"]) is None

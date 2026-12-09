@@ -83,6 +83,12 @@ def test_composition_preserves_earlier_claims_and_complete_open_remainder(monkey
     assert [target for _, target in rows.values()].count(water.OWNER) == 123
     assert len(rows) == 3958
     control = water.positions(prior)
+    with pytest.raises(SourceFinalizationRequired, match="declaration and bytes"):
+        water.positions(prior, snapshots)
+    with pytest.raises(SourceFinalizationRequired, match="declaration and bytes"):
+        water.positions(
+            prior, {k: v for k, v in snapshots.items() if k != water.ADDITIONAL_ROLE}, additional_data=additional
+        )
     writer = SimpleNamespace(_reviewed_water_positions=rows)
     for i, target in ((1, water.OWNER), (119, water.OWNER), (124, water.SOURCE)):
         assert (

@@ -109,6 +109,11 @@ def _enrolled_coverage(data, snapshots, role, coverage_sha, claims_sha, count):
 
 def positions(data, snapshots=None, *, additional_data=None):
     """Compose only disjoint reviewed claims over identical original rows and full source contexts."""
+    if snapshots is not None:
+        require(
+            (ADDITIONAL_ROLE in snapshots) == (additional_data is not None),
+            "additional native coverage declaration and bytes disagree",
+        )
     first, rows = _enrolled_coverage(data, snapshots, ROLE, COVERAGE_SHA, CLAIMS_SHA, 118)
     selected = {key for key, row in rows.items() if row["disposition"] == "SUPPORTED"}
     if additional_data is not None:

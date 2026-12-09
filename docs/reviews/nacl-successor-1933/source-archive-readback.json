@@ -1,0 +1,43 @@
+{
+  "archive_member_count": 15,
+  "archive_reader": "mediadive_occurrences_match",
+  "archive_reader_revision": "74a29e15c3692cdb90d54f5afc5ebe4936deb22c",
+  "direct_endpoints_sha256": "650fd0156c5cf659009d7100b684bffa0f67588287d0527f1f7dee82d95fffff",
+  "direct_identity_counts": {
+    "missing_current_source_identity_review": 33386,
+    "reviewed_exact_same_material": 4,
+    "reviewed_permanent_mim": 1743
+  },
+  "input_manifest_sha256": "336cfed81544dc31795fbe56bb7fa0f03b40a341fb67322fab899312373a58a6",
+  "kgx_merge_performed": false,
+  "loose_census_sha256": "0d19b012249e71c73ac415b4de2ca89eac3841b1f122a80741e3cbc96540b3a2",
+  "loose_manifest_sha256": "b16138fd9d205f6f667d99fded620d0ed199b71934e3e787282ea26aad0506b3",
+  "nested_endpoints_sha256": "842e4a5fb0ebc574ea715addf1615c76de07e068065de65cfdbe0509e0dc158c",
+  "nested_identity_counts": {
+    "reviewed_whole_material_occurrences": 656,
+    "unverified_whole_material_occurrences": 4165
+  },
+  "original_positions": 39954,
+  "physical_source_archive_sha256": "d7d5ea001f4ee2b7f9f5f8102e53b8cfaa2527fc6ce277f23e6e6ce05685f1db",
+  "production_archive_verified": false,
+  "scope": "finalized_mediadive_source_only",
+  "source_archive_blockers": [
+    "unverified_ingredient_occurrence_identities",
+    "unverified_nested_solution_material_identities",
+    "complete_build_producer_ingredient_role_coverage_unverified"
+  ],
+  "source_finalization_sha256": "16ee32e192b1b859f356893adeb3371babdb52fabad00b488d0aa1810d66a260",
+  "source_graph": {
+    "edges.tsv": {
+      "bytes": 22794046,
+      "rows": 114819,
+      "sha256": "90e0db636819841ec77a15b8dfe6e2abd6988ade3effdeb6bd7435a0a0fdef03"
+    },
+    "nodes.tsv": {
+      "bytes": 3087157,
+      "rows": 32075,
+      "sha256": "7c1726ec2c657aeaf2476633dcf6921cd8c8dd3cf2af7b0dbe36f4c4784d66c5"
+    }
+  },
+  "source_producer_revision": "2608183ad1c46dc25038d3bc58ee109055303c6f"
+}

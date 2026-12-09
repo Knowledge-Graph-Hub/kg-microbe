@@ -15,7 +15,9 @@ def nested_fixture():
     """Return an authentic-shaped one-position intake and distinguishable synthetic source identities."""
     spec = deepcopy(input_manifest.registered())
     locator = "mediadive.solution:100#recipe/3"
-    originals = {locator: {"solution_id": 91, "compound_id": None, "solution": "Test stock"}}
+    originals = {
+        locator: {"solution_id": 91, "compound_id": None, "solution": "Test stock", "amount": 1.25, "unit": "test-unit"}
+    }
     rows = [
         {
             "coordinate_sha256": sha(locator.encode()),
@@ -91,6 +93,8 @@ def test_original_and_derived_roles_are_independently_conserved():
         "primary_knowledge_source": "infores:mediadive",
         "knowledge_level": "observation",
         "agent_type": "manual_agent",
+        "value": "1.25",
+        "unit": "test-unit",
     }
     native_seen, derived_seen = set(), set()
     assert positions.observe_native(native, native_seen)

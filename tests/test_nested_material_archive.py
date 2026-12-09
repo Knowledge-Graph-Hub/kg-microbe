@@ -104,6 +104,9 @@ def physical_rows(material_data, stock, originals):
             knowledge_level="observation",
             agent_type="manual_agent",
         )
+        for field, original_field in (("value", "amount"), ("unit", "unit"), ("g_l", "g_l"), ("mmol_l", "mmol_l")):
+            if raw.get(original_field) is not None:
+                native[field] = str(raw[original_field])
         edges.extend([native, stock.edge(locator, native["source_record"])])
     return nodes, edges
 
@@ -137,7 +140,8 @@ def test_nested_archive_keeps_paired_evidence_and_earlier_version(tmp_path, monk
     nodes, edges = physical_rows(material_source, stock, originals)
     node_file, edge_file = directory / "kg_nodes.tsv", directory / "kg_edges.tsv"
     node_columns = ["id", "name", "category", "provided_by", "xref", "synonym", "same_as"]
-    edge_columns = list(edges[-1]) + ["value"]
+    edge_columns = list(edges[-1]) + ["value", "unit", "g_l", "mmol_l"]
+    assert edges[-2]["value"] and edges[-2]["unit"]
     members.extend([node_file, edge_file])
     if compressed:
         artifact = directory / "kg.tar.gz"
@@ -157,6 +161,14 @@ def test_nested_archive_keeps_paired_evidence_and_earlier_version(tmp_path, monk
         (nodes, edges[:-1], "nested stock assertions"),
         (nodes, edges + [edges[-1]], "duplicate or changed nested material assertion"),
         (nodes, edges[:-2] + [{**edges[-2], "object": stock.owner}, edges[-1]], "changed native stock reference"),
+        (nodes, edges[:-2] + [{**edges[-2], "value": ""}, edges[-1]], "changed native stock reference"),
+        (nodes, edges[:-2] + [{**edges[-2], "unit": "changed"}, edges[-1]], "changed native stock reference"),
+        (
+            nodes,
+            edges + [{"subject": stock.source_id, "predicate": "owl:sameAs", "object": stock.owner}],
+            "identity mapping",
+        ),
+        (nodes + [{"id": stock.source_id, "xref": stock.owner}], edges, "resolving alias"),
         (nodes, edges[:-1] + [{**edges[-1], "value": "1"}], "changed nested material assertion"),
     ]
     for changed_nodes, changed_edges, reason in cases:
@@ -184,10 +196,11 @@ def test_source_directory_requires_paired_nested_role(tmp_path):
     nodes, edges = physical_rows(None, stock, originals)
     nodes_file, edges_file = tmp_path / "nodes.tsv", tmp_path / "edges.tsv"
     write_rows(nodes_file, nodes, ["id", "name", "category", "provided_by"])
-    write_rows(edges_file, edges[-2:], list(edges[-1]))
+    columns = [*edges[-1], "value", "unit", "g_l", "mmol_l"]
+    write_rows(edges_file, edges[-2:], columns)
     reviewed_ingredient.verify_directory(tmp_path, {}, nested_positions=stock)
     with pytest.raises(SourceFinalizationRequired, match="unenrolled nested material"):
         reviewed_ingredient.verify_directory(tmp_path, {})
-    write_rows(edges_file, edges[-1:], list(edges[-1]))
+    write_rows(edges_file, edges[-1:], columns)
     with pytest.raises(SourceFinalizationRequired, match="native nested stock references"):
         reviewed_ingredient.verify_directory(tmp_path, {}, nested_positions=stock)

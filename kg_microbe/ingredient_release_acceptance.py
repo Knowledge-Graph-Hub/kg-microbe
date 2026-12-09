@@ -75,7 +75,7 @@ def typed_inventory(guard, directory):
 
 
 def original_occurrences(guard, marker):
-    """Rebuild the complete selected recipe denominator from the original bulk data."""
+    """Rebuild direct materials and nested preparation references from the original bulk data."""
     items = {}
     for role in recipe_identity.RAW_ROLES:
         snapshot = marker["consumed_inputs"][role]
@@ -83,15 +83,11 @@ def original_occurrences(guard, marker):
         items[role] = read_json(captured(guard, Path(snapshot["path"]), ORIGINAL[role]))
     policy = read_json(captured(guard, recipe_identity.POLICY, recipe_identity.POLICY_SHA256))
     index = recipe_identity._index(policy, *(items[role] for role in recipe_identity.RAW_ROLES))
-    return {
-        locator: item["raw"]
-        for locator, item in index["occurrences"].items()
-        if item["raw"].get("compound_id") is not None
-    }
+    return index["occurrences"]
 
 
 def endpoints(stream, original):
-    """Match every direct ingredient by original location, subject and complete source record."""
+    """Match every ingredient edge by original location, subject and complete source record."""
     found = {}
     for row in csv.DictReader(stream, delimiter="\t", quoting=csv.QUOTE_NONE):
         locator = row.get("source_assertion_id", "")
@@ -100,8 +96,6 @@ def endpoints(stream, original):
             continue
         require(row.get("source_record") and locator, "MediaDive recipe edge lost its original occurrence")
         raw = read_json(row["source_record"].encode())
-        if locator not in original and raw.get("compound_id") is None:
-            continue
         require(
             ingredient
             and locator in original
@@ -113,6 +107,37 @@ def endpoints(stream, original):
         found[locator] = row["object"]
     require(found.keys() == original.keys(), "Missing original ingredient occurrence")
     return found
+
+
+def nested_mixture_summary(records, actual):
+    """Account for native child recipe identities pending reviewed whole-material bindings."""
+    children = Counter()
+    parents = set()
+    missing = set()
+    endpoints_by_position = {}
+    for locator, item in records.items():
+        if item["cohort"] != "nested":
+            continue
+        child = item["target"]
+        require(actual[locator] == child, "Nested ingredient endpoint differs from original solution identity")
+        endpoints_by_position[locator] = child
+        children[child] += 1
+        parents.add(item["parent"])
+        if item["child_status"] == "missing":
+            missing.add(child)
+    return {
+        "source_solution_ids": len(children),
+        "referencing_parent_solution_ids": len(parents),
+        "occurrences": len(endpoints_by_position),
+        "source_solution_ids_with_definition": len(children) - len(missing),
+        "missing_child_ids": sorted(missing),
+        "missing_child_occurrences": sum(children[child] for child in missing),
+        # All enrolled profiles preserve nested recipe IDs and supply material reviews for direct compounds only.
+        "reviewed_whole_material_occurrences": 0,
+        "unverified_whole_material_occurrences": len(endpoints_by_position),
+        "occurrences_by_source_solution": dict(sorted(children.items())),
+        "occurrence_endpoint_sha256": content_sha256(canonical_json(sorted(endpoints_by_position.items()))),
+    }
 
 
 def endpoint_kind(target):
@@ -395,9 +420,13 @@ def assess(selection_path, *, archive=None, expected_source=None):
     iron_positions = iron.read_recorded(source_profile, report["consumed_inputs"], guard)
     material_positions = material.read_recorded(source_profile, report["consumed_inputs"], guard)
     jcm.verify_directory(source, ledger, coordinates, iron_positions, material_positions)
-    original = original_occurrences(guard, report)
+    records = original_occurrences(guard, report)
+    all_original = {loc: item["raw"] for loc, item in records.items()}
     with (source / "edges.tsv").open(encoding="utf-8", newline="") as handle:
-        actual = endpoints(handle, original)
+        all_actual = endpoints(handle, all_original)
+    nested = nested_mixture_summary(records, all_actual)
+    original = {loc: raw for loc, raw in all_original.items() if raw.get("compound_id") is not None}
+    actual = {loc: all_actual[loc] for loc in original}
     require(
         {"mediadive.ingredient:" + str(raw["compound_id"]) for raw in original.values()} == inventory_media,
         "Typed source IDs differ from the original selected population",
@@ -470,11 +499,13 @@ def assess(selection_path, *, archive=None, expected_source=None):
     )
     archive_sha = guard.capture(archive)["sha256"] if archive else None
     archived = archive_result(
-        archive, original, actual, source_profile, selected_manifest_sha, download_pair=download_pair
+        archive, all_original, all_actual, source_profile, selected_manifest_sha, download_pair=download_pair
     )
     blockers = []
     if summary["source_ids_with_outstanding_occurrences"]:
         blockers.append("unverified_ingredient_occurrence_identities")
+    if nested["unverified_whole_material_occurrences"]:
+        blockers.append("unverified_nested_solution_material_identities")
     # This inventory supplies occurrence-level MediaDive evidence only. Its other roles
     # cannot establish which graph producers actually emit media ingredients or mixtures.
     if scopes.keys() - {"MediaDive"}:
@@ -493,6 +524,8 @@ def assess(selection_path, *, archive=None, expected_source=None):
         "typed_source_keys": sum(sum(v.values()) for v in scopes.values()),
         "typed_keys_by_producer_and_scope": scopes,
         "mediadive": summary,
+        "mediadive_nested_solutions": nested,
+        "mediadive_recipe_ingredient_occurrences": len(all_original),
         "archive": archived,
         "archive_sha256": archive_sha,
         "kgm_gate_revision": code_revision,

@@ -81,6 +81,56 @@ def test_graph_edges_cannot_hide_or_relabel_original_occurrences():
             gate.endpoints(io.StringIO(header + changed), original)
 
 
+def test_nested_ingredients_are_conserved_and_counted_as_native_preparation_references():
+    """Keep repeated stock references and missing definitions visible in both material and archive accounting."""
+    header = "subject\tpredicate\tobject\tsource_assertion_id\tsource_record\n"
+    parent = "mediadive.solution:1"
+    records = {}
+    edges = []
+    for position, (child, status) in enumerate([(2, "present"), (2, "present"), (3, "missing")], 1):
+        locator = f"{parent}#recipe/{position}"
+        raw = {"solution_id": child, "solution": "stock"}
+        target = f"mediadive.solution:{child}"
+        records[locator] = dict(raw=raw, parent="1", cohort="nested", child_status=status, target=target)
+        edges.append("\t".join([parent, "biolink:has_part", target, locator, json.dumps(raw)]) + "\n")
+    original = {loc: item["raw"] for loc, item in records.items()}
+    actual = gate.endpoints(io.StringIO(header + "".join(edges)), original)
+    summary = gate.nested_mixture_summary(records, actual)
+    assert summary["source_solution_ids"] == 2
+    assert summary["referencing_parent_solution_ids"] == 1
+    assert summary["source_solution_ids_with_definition"] == 1
+    assert summary["occurrences_by_source_solution"] == {"mediadive.solution:2": 2, "mediadive.solution:3": 1}
+    assert summary["missing_child_ids"] == ["mediadive.solution:3"]
+    assert summary["missing_child_occurrences"] == 1
+    assert summary["unverified_whole_material_occurrences"] == 3
+    assert summary["reviewed_whole_material_occurrences"] == 0
+    for changed in (edges[1:], edges + edges[:1], edges + [edges[0].replace("#recipe/1", "#recipe/4")]):
+        with pytest.raises(ValueError):
+            gate.endpoints(io.StringIO(header + "".join(changed)), original)
+    actual[f"{parent}#recipe/1"] = "MIM.ingredient:0000001"
+    with pytest.raises(ValueError, match="differs from original solution identity"):
+        gate.nested_mixture_summary(records, actual)
+
+
+def test_archive_must_still_contain_the_nested_recipe_position(tmp_path):
+    """An otherwise readable archive cannot omit the source preparation from a has_part position."""
+    path = tmp_path / "graph.tar.gz"
+    edges = b"subject\tpredicate\tobject\tsource_assertion_id\tsource_record\n"
+    manifest = {
+        "provenance": {"source_finalization": {"required": True, "diagnostic_opt_out": False}},
+        "members": {"graph_edges.tsv": {}},
+    }
+    with tarfile.open(path, "w:gz") as archive:
+        for name, payload in [("manifest.json", json.dumps(manifest).encode()), ("graph_edges.tsv", edges)]:
+            member = tarfile.TarInfo(name)
+            member.size = len(payload)
+            archive.addfile(member, io.BytesIO(payload))
+    locator = "mediadive.solution:1#recipe/1"
+    original = {locator: {"solution_id": 2, "solution": "stock"}}
+    with pytest.raises(ValueError, match="Missing original ingredient occurrence"):
+        gate.archive_result(path, original, {locator: "mediadive.solution:2"})
+
+
 def test_conflicting_holds_or_broader_matches_cannot_become_identity():
     """Keep exact rows usable solely for pairs with no conflicting current decision."""
     exact = {"subject_id": "MIM:0002625", "predicate_id": "skos:exactMatch", "object_id": "CHEBI:1234"}

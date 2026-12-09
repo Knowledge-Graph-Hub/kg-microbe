@@ -73,6 +73,7 @@ def verify_held(supported, withheld, dispositions, enrollment=None):
     held = enrollment.held
 
     def pair(rows):
+        """Select every row connecting the enrolled owner to this held external identifier."""
         return [r for r in rows if r["subject_id"] == enrollment.native_owner and r["object_id"] == held["object"]]
 
     rows = pair(withheld)

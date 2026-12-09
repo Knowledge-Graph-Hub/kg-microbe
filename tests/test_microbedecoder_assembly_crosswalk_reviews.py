@@ -1,0 +1,94 @@
+"""Protect the four reviewed literal pre-fold joins in KG-Microbe #2109."""
+
+import hashlib
+import io
+import json
+from pathlib import Path
+
+import pytest
+
+from kg_microbe.transform_utils.microbedecoder.crosswalk_quarantine import (
+    ASSEMBLY_REVIEWS,
+    ASSEMBLY_REVIEWS_SHA256,
+    ASSEMBLY_SOURCE_SHA256,
+    CrosswalkQuarantine,
+    QuarantinePolicy,
+)
+from tests.microbedecoder_quarantine_fixtures import write_fixture_quarantine_policy
+
+
+def test_retained_four_september_occurrences_and_molecular_record_ids():
+    """Check both native sources and the two differently sourced JW 200 rows."""
+    payload = ASSEMBLY_REVIEWS.read_bytes()
+    assert hashlib.sha256(payload).hexdigest() == ASSEMBLY_REVIEWS_SHA256
+    reviews = json.loads(payload)
+    assert reviews["native_csv_sha256"] == ASSEMBLY_SOURCE_SHA256
+    assert {n: case["assembly"]["tax_id"] for n, case in reviews["cases"].items()} == {"19969": 509192, "19976": 880478}
+    assert [(row["ordinal"], row["object"], row["original_object"]) for row in reviews["release"]] == [
+        (7773541, "NCBITaxon:1773", ""),
+        (7773542, "NCBITaxon:868191", ""),
+        (7773543, "NCBITaxon:868191", "gold:Go0008086"),
+        (7773544, "gold:Go0001640", ""),
+    ]
+    assert len({row["occurrence_id"] for row in reviews["release"] if row["eligible"]}) == 4
+
+
+def test_substituted_review_rejected_even_for_an_unrelated_fixture_source(tmp_path: Path):
+    """A changed bundled evidence byte is detected before any supplemental decision can run."""
+    raw = tmp_path / "database.csv"
+    raw.write_text("LPSN_ID,NCBI_Taxonomy_ID,GOLD_Organism_ID,BacDive_ID\n1,42,,1\n")
+    path = write_fixture_quarantine_policy(raw, tmp_path / "fixture-policy", selected=())
+    policy = QuarantinePolicy.load(path)
+    with pytest.raises(ValueError, match="assembly review bytes differ"):
+        CrosswalkQuarantine(
+            policy,
+            path.with_name(policy.decisions_file),
+            path.with_name(policy.evidence_file),
+            assembly_reviews=io.StringIO(ASSEMBLY_REVIEWS.read_text().replace('"SR4"', '"JW 200"')),
+        )
+
+
+def test_supplement_dispatches_both_exact_columns_and_preserves_adjacent_record(tmp_path, monkeypatch):
+    """Two source tokens dispatch once; the identical neighbor, assembly and BacDive links survive."""
+    import csv
+
+    from kg_microbe.transform_utils.microbedecoder import crosswalk_quarantine as guards
+
+    raw = tmp_path / "database.csv"
+    raw.write_text("LPSN_ID,NCBI_Taxonomy_ID,GOLD_Organism_ID,BacDive_ID\n1,42,Go77,14\n1,42,Go77,14\n")
+    source_sha = hashlib.sha256(raw.read_bytes()).hexdigest()
+    policy_path = write_fixture_quarantine_policy(raw, tmp_path / "policy")
+    policy = QuarantinePolicy.load(policy_path)
+    native = next(csv.DictReader(io.StringIO(raw.read_text())))
+    metadata = {
+        "cases": {
+            "1": {
+                "native": native,
+                "gss_chain": [{"record_no": "1"}],
+                "raw_record_sha256": guards.crosswalk_raw_record_sha256(native),
+                "assembly": {"accession": "GCA_000111111.1"},
+            }
+        }
+    }
+    payload = json.dumps(metadata)
+    supplement_sha = hashlib.sha256(payload.encode()).hexdigest()
+    monkeypatch.setattr(guards, "ASSEMBLY_REVIEWS_SHA256", supplement_sha)
+    monkeypatch.setattr(guards, "ASSEMBLY_SOURCE_SHA256", source_sha)
+    guard = CrosswalkQuarantine(
+        policy,
+        policy_path.with_name(policy.decisions_file),
+        policy_path.with_name(policy.evidence_file),
+        assembly_reviews=io.StringIO(payload),
+    )
+    with raw.open() as source:
+        guard.preflight(source, source_sha, {})
+    source_record = f"sha256:{source_sha}#record=1"
+    for field, token, target in (("NCBI_Taxonomy_ID", "42", "NCBITaxon:42"), ("GOLD_Organism_ID", "Go77", "gold:Go77")):
+        assert guard.match(f"sha256:{source_sha}#record=2", native, "lpsn:1", field, token, target) is None
+        assert guard.match(source_record, native, "lpsn:1", field, token, target).object == target
+    assert guard.match(source_record, native, "lpsn:1", "BacDive_ID", "14", "kgmicrobe.strain:bacdive_14") is None
+    guard.require_complete()
+    with pytest.raises(ValueError, match="complete record"):
+        guard.match(source_record, dict(native, BacDive_ID="15"), "lpsn:1", "NCBI_Taxonomy_ID", "42", "NCBITaxon:42")
+    with pytest.raises(ValueError, match="effective LPSN subject"):
+        guard.match(source_record, native, "lpsn:2", "NCBI_Taxonomy_ID", "42", "NCBITaxon:42")

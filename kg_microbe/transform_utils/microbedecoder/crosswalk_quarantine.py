@@ -44,6 +44,9 @@ from kg_microbe.transform_utils.microbedecoder.utils import crosswalk_curie, spl
 DEFAULT_CROSSWALK_QUARANTINE_POLICY = (
     Path(__file__).resolve().parents[3] / "mappings/canonical/microbedecoder_crosswalk_quarantine.json"
 )
+ASSEMBLY_REVIEWS = DEFAULT_CROSSWALK_QUARANTINE_POLICY.with_name("microbedecoder_assembly_crosswalk_reviews.json")
+ASSEMBLY_REVIEWS_SHA256 = "483099bb9d107625b556b125061d0349823c3a7220009e49e0597b1e2ebab6b2"
+ASSEMBLY_SOURCE_SHA256 = "0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95"
 QUARANTINE_REPORT_FILENAME = "crosswalk_quarantine.tsv"
 QUARANTINE_REPORT_FIELDS = (
     "rule_id",
@@ -227,7 +230,14 @@ class CrosswalkDecision:
 class CrosswalkQuarantine:
     """Validate reviewed policy, preflight exact raw evidence, then suppress only matched claims."""
 
-    def __init__(self, policy: QuarantinePolicy, decisions_input: TextInput, evidence_input: TextInput) -> None:
+    def __init__(
+        self,
+        policy: QuarantinePolicy,
+        decisions_input: TextInput,
+        evidence_input: TextInput,
+        *,
+        assembly_reviews: TextInput | None = None,
+    ) -> None:
         """Require consistent immutable decisions and reviewed witness bytes."""
         self.policy = policy
         decisions_text, evidence_text = _text(decisions_input), _evidence_text(evidence_input, policy)
@@ -348,8 +358,64 @@ class CrosswalkQuarantine:
             validate_witness(witness, rule, taxonomy)
             expanded_witnesses[rule.witness_id] = witness
         self._witnesses = expanded_witnesses
+        self._bacdive_ids = {
+            key: str(witness["context"]["bacdive_support"]["record"]["General"]["BacDive-ID"])
+            for key, witness in expanded_witnesses.items()
+        }
+        self._assembly_witnesses: set[str] = set()
+        self._assembly_bytes = 0
+        if assembly_reviews is not None:
+            self._load_assembly_reviews(assembly_reviews)
+        elif policy.source_sha256 == ASSEMBLY_SOURCE_SHA256:
+            raise ValueError("The production source requires its reviewed assembly crosswalks")
         self._preflight_done = False
         self._used = set()
+
+    def _load_assembly_reviews(self, source: TextInput) -> None:
+        """Add only the four pre-fold source joins adjudicated for the two named assemblies in #2109."""
+        payload = _text(source).encode("utf-8")
+        _require(hashlib.sha256(payload).hexdigest() == ASSEMBLY_REVIEWS_SHA256, "assembly review bytes differ")
+        if self.policy.source_sha256 != ASSEMBLY_SOURCE_SHA256:
+            return
+        self._assembly_bytes = len(payload)
+        reviews = json.loads(payload)
+        for ordinal, case in reviews["cases"].items():
+            native = case["native"]
+            subject = LPSN_PREFIX + case["gss_chain"][-1]["record_no"]
+            source_record = f"sha256:{self.policy.source_sha256}#record={ordinal}"
+            for column, prefix in (("NCBI_Taxonomy_ID", NCBITAXON_PREFIX), ("GOLD_Organism_ID", GOLD_PREFIX)):
+                token = native[column]
+                target = prefix + token
+                witness_id = f"assembly-2109-{ordinal}-{column}"
+                rule = CrosswalkDecision(
+                    rule_id=witness_id,
+                    source_record=source_record,
+                    raw_record_sha256=case["raw_record_sha256"],
+                    raw_lpsn_id=native["LPSN_ID"],
+                    subject=subject,
+                    source_column=column,
+                    source_cell_base64=base64.b64encode(token.encode()).decode(),
+                    source_token=token,
+                    object=target,
+                    predicate=CLOSE_MATCH_PREDICATE,
+                    relation=CLOSE_MATCH_RELATION,
+                    primary_knowledge_source=MICROBEDECODER_KNOWLEDGE_SOURCE,
+                    knowledge_level=KNOWLEDGE_ASSERTION,
+                    agent_type=MANUAL_AGENT,
+                    disposition=_DISPOSITION,
+                    witness_id=witness_id,
+                    rationale=f"Contradicts strain on assembly {case['assembly']['accession']} (#2109).",
+                )
+                _require(
+                    rule.key not in self._rules and witness_id not in self._witnesses, "duplicate assembly decision"
+                )
+                self._rules[rule.key] = rule
+                self._by_record[source_record].append(rule)
+                self._witnesses[witness_id] = {
+                    "evidence_uri": "https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/2109"
+                }
+                self._bacdive_ids[witness_id] = native["BacDive_ID"]
+                self._assembly_witnesses.add(witness_id)
 
     def _validate_record(self, source_record: str, row: Mapping[str, Any], subject: str) -> None:
         rules = self._by_record.get(source_record, ())
@@ -370,9 +436,8 @@ class CrosswalkQuarantine:
                 == rule.source_cell_base64,
                 "reviewed complete source field changed",
             )
-            bacdive = self._witnesses[rule.witness_id]["context"]["bacdive_support"]["record"]["General"]
             _require(
-                row.get("BacDive_ID") == str(bacdive.get("BacDive-ID")),
+                row.get("BacDive_ID") == self._bacdive_ids[rule.witness_id],
                 "raw BacDive record differs from reviewed independent support",
             )
 
@@ -449,6 +514,7 @@ class CrosswalkQuarantine:
             _require(claim.get(field) == getattr(rule, field), f"audited original claim differs: {field}")
         _require(claim.get("source_record") == rule.source_record, "audited source record differs")
         _require(crosswalk_raw_record_sha256(raw_row) == rule.raw_record_sha256, "audited raw evidence differs")
+        assembly = rule.witness_id in self._assembly_witnesses
         return {
             "rule_id": rule.rule_id,
             "witness_id": rule.witness_id,
@@ -466,10 +532,14 @@ class CrosswalkQuarantine:
             "raw_record_base64": base64.b64encode(raw_json.encode()).decode(),
             "evidence_uri": self._witnesses[rule.witness_id]["evidence_uri"],
             "rationale": rule.rationale,
-            "decisions_sha256": self.policy.decisions_sha256,
-            "evidence_sha256": self.policy.evidence_sha256,
-            "evidence_uncompressed_sha256": self.policy.evidence_uncompressed_sha256 or self.policy.evidence_sha256,
+            "decisions_sha256": ASSEMBLY_REVIEWS_SHA256 if assembly else self.policy.decisions_sha256,
+            "evidence_sha256": ASSEMBLY_REVIEWS_SHA256 if assembly else self.policy.evidence_sha256,
+            "evidence_uncompressed_sha256": ASSEMBLY_REVIEWS_SHA256
+            if assembly
+            else self.policy.evidence_uncompressed_sha256 or self.policy.evidence_sha256,
             "evidence_uncompressed_bytes": str(
-                self.policy.evidence_uncompressed_bytes or self._evidence_uncompressed_bytes
+                self._assembly_bytes
+                if assembly
+                else self.policy.evidence_uncompressed_bytes or self._evidence_uncompressed_bytes
             ),
         }

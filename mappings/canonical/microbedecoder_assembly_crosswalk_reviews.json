@@ -1,0 +1,206 @@
+{
+  "cases": {
+    "19969": {
+      "assembly": {
+        "accession": "GCA_000192295.2",
+        "organism_name": "Thermoanaerobacter ethanolicus JW 200",
+        "paired": "GCF_000192295.1",
+        "report_sha256": "07b036eedce448d366eec4c1d3ee4721eb058212b0046e6f571e20ac824702e2",
+        "strain": "JW 200",
+        "tax_id": 509192
+      },
+      "gold_declaration": {
+        "id": "gold:Go0008086",
+        "name": "Escherichia coli DEC12A",
+        "provided_by": "infores:gold",
+        "xref": "NCBITaxon:868191"
+      },
+      "gss_chain": [
+        {
+          "genus_name": "Thermoanaerobacter",
+          "record_lnk": "70447",
+          "record_no": "782503",
+          "sp_epithet": "ethanolicus",
+          "status": "VL; sp. nov.; validly published under the ICNP; synonym",
+          "subsp_epithet": ""
+        },
+        {
+          "genus_name": "Thermoanaerobacter",
+          "record_lnk": "",
+          "record_no": "70447",
+          "sp_epithet": "ethanolicus",
+          "status": "VL; comb. nov.; validly published under the ICNP; correct name, recommended for medical use",
+          "subsp_epithet": "thermohydrosulfuricus"
+        }
+      ],
+      "native": {
+        "BacDive_ID": "16832",
+        "GOLD_Organism_ID": "Go0008086",
+        "GTDB_ID": "GB_GCA_000192295.2",
+        "LPSN_Genus": "Thermoanaerobacter",
+        "LPSN_ID": "782503",
+        "LPSN_Species": "ethanolicus",
+        "NCBI_Genus": "Escherichia",
+        "NCBI_Species": "Escherichia coli",
+        "NCBI_Taxonomy_ID": "868191",
+        "Strain": "ATCC 31550; DSM 2246; JW 200"
+      },
+      "raw_record_sha256": "318e45ae1caa05039004479f6e94306a3c8e46c1de546008ef4243a4c0aad255"
+    },
+    "19976": {
+      "assembly": {
+        "accession": "GCF_000262445.1",
+        "organism_name": "Thermoanaerobacter siderophilus SR4",
+        "paired": "GCA_000262445.1",
+        "report_sha256": "1b776189935256724ce5890440cc8686a5473fe13caefe61b9410c7a645a0754",
+        "strain": "SR4",
+        "tax_id": 880478
+      },
+      "gold_declaration": {
+        "id": "gold:Go0001640",
+        "name": "Mycobacterium tuberculosis K93",
+        "provided_by": "infores:gold",
+        "xref": "NCBITaxon:1773"
+      },
+      "gss_chain": [
+        {
+          "genus_name": "Thermoanaerobacter",
+          "record_lnk": "70447",
+          "record_no": "782509",
+          "sp_epithet": "siderophilus",
+          "status": "VP; sp. nov.; validly published under the ICNP; synonym",
+          "subsp_epithet": ""
+        },
+        {
+          "genus_name": "Thermoanaerobacter",
+          "record_lnk": "",
+          "record_no": "70447",
+          "sp_epithet": "ethanolicus",
+          "status": "VL; comb. nov.; validly published under the ICNP; correct name, recommended for medical use",
+          "subsp_epithet": "thermohydrosulfuricus"
+        }
+      ],
+      "native": {
+        "BacDive_ID": "16844",
+        "GOLD_Organism_ID": "Go0001640",
+        "GTDB_ID": "RS_GCF_000262445.1",
+        "LPSN_Genus": "Thermoanaerobacter",
+        "LPSN_ID": "782509",
+        "LPSN_Species": "siderophilus",
+        "NCBI_Genus": "Mycobacterium",
+        "NCBI_Species": "Mycobacterium tuberculosis",
+        "NCBI_Taxonomy_ID": "1773",
+        "Strain": "DSM 12299; SR4"
+      },
+      "raw_record_sha256": "fa0a2afc9d3b39b21ba2d895dd44ec64cdd81d21e1d0ac24460639b162408a32"
+    }
+  },
+  "gold_nodes_sha256": "c13c21bdd04619c75ce16e63b05e51577b0cefec5b61765d383313f654ab3fae",
+  "lpsn_gss_sha256": "31cb2ac2d4eaf965a92a02ad28a39cfece141f703b17815b4223ac091ea603f3",
+  "native_csv_sha256": "0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95",
+  "phase": "both",
+  "producer": [
+    {
+      "object": "NCBITaxon:1773",
+      "ordinal": 106504,
+      "original_object": "",
+      "predicate": "biolink:close_match",
+      "primary_knowledge_source": "infores:microbedecoder",
+      "relation": "skos:closeMatch",
+      "row_sha256": "c46dd8f7fed94a4122d5037bc29808b094f79f0d2d6111e4ea02aeda3bd607d5",
+      "source_record": "sha256:0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95#record=19976",
+      "subject": "lpsn:70447"
+    },
+    {
+      "object": "NCBITaxon:868191",
+      "ordinal": 106505,
+      "original_object": "",
+      "predicate": "biolink:close_match",
+      "primary_knowledge_source": "infores:microbedecoder",
+      "relation": "skos:closeMatch",
+      "row_sha256": "2c72e8d30a256590faa56ff3e1ce37dd884bf770bc15837ada603b8a8e661c56",
+      "source_record": "sha256:0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95#record=19969",
+      "subject": "lpsn:70447"
+    },
+    {
+      "object": "NCBITaxon:868191",
+      "ordinal": 106506,
+      "original_object": "gold:Go0008086",
+      "predicate": "biolink:close_match",
+      "primary_knowledge_source": "infores:microbedecoder",
+      "relation": "skos:closeMatch",
+      "row_sha256": "755747589ee4e6cb9004d75383a113dd0b85e170d6913b8954621f4c74d6391c",
+      "source_record": "sha256:0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95#record=19969",
+      "subject": "lpsn:70447"
+    },
+    {
+      "object": "gold:Go0001640",
+      "ordinal": 106507,
+      "original_object": "",
+      "predicate": "biolink:close_match",
+      "primary_knowledge_source": "infores:microbedecoder",
+      "relation": "skos:closeMatch",
+      "row_sha256": "1e9a3ba37ec6fd8d4797a920cb87e65a9b1429b57c3ad479941fe2831b8825d0",
+      "source_record": "sha256:0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95#record=19976",
+      "subject": "lpsn:70447"
+    }
+  ],
+  "producer_member_sha256": "5476c0d905ad454e90ff86ec40c175a04d7bbe0c8b1475a23a20cab0b52615f9",
+  "release": [
+    {
+      "eligible": true,
+      "object": "NCBITaxon:1773",
+      "occurrence_id": "urn:kg-microbe:occurrence:v1:8e3ce1f3d4bd14e135a5dd5cf9afa632ca9ec48f3abca184e9c5bfc3b18ca0a8",
+      "ordinal": 7773541,
+      "original_object": "",
+      "predicate": "biolink:close_match",
+      "primary_knowledge_source": "infores:microbedecoder",
+      "relation": "skos:closeMatch",
+      "row_sha256": "45e3370026606e276a5973c7344d04dbd3fd20237424f3e89d37fb3ae242269e",
+      "source_record": "sha256:0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95#record=19976",
+      "subject": "lpsn:70447"
+    },
+    {
+      "eligible": true,
+      "object": "NCBITaxon:868191",
+      "occurrence_id": "urn:kg-microbe:occurrence:v1:2fc965777ec3aa1c17693eaf9a4c7887d1b2a94f11145cd4a4baf81bfd010817",
+      "ordinal": 7773542,
+      "original_object": "",
+      "predicate": "biolink:close_match",
+      "primary_knowledge_source": "infores:microbedecoder",
+      "relation": "skos:closeMatch",
+      "row_sha256": "375c97b9fc2cf035eb0b089ef615d7e6000b6db9ac80fe8ee5408ffb5bff2f49",
+      "source_record": "sha256:0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95#record=19969",
+      "subject": "lpsn:70447"
+    },
+    {
+      "eligible": true,
+      "object": "NCBITaxon:868191",
+      "occurrence_id": "urn:kg-microbe:occurrence:v1:778a2d69fce616b72aea937f4df15b3f5ea7b49a0fb703e5ea5db29f942a4630",
+      "ordinal": 7773543,
+      "original_object": "gold:Go0008086",
+      "predicate": "biolink:close_match",
+      "primary_knowledge_source": "infores:microbedecoder",
+      "relation": "skos:closeMatch",
+      "row_sha256": "bcb080007f4638efdd57218c57c7777696b27d4317e3667f6184909b9168fec0",
+      "source_record": "sha256:0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95#record=19969",
+      "subject": "lpsn:70447"
+    },
+    {
+      "eligible": true,
+      "object": "gold:Go0001640",
+      "occurrence_id": "urn:kg-microbe:occurrence:v1:42ac40aef06355951a5cda32c8e6058a2c612223230369cce1fc41fff98cb5a1",
+      "ordinal": 7773544,
+      "original_object": "",
+      "predicate": "biolink:close_match",
+      "primary_knowledge_source": "infores:microbedecoder",
+      "relation": "skos:closeMatch",
+      "row_sha256": "36312476d6069c06b18df640826093fc5ca41e042c26e84d110072aee55b0128",
+      "source_record": "sha256:0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95#record=19976",
+      "subject": "lpsn:70447"
+    }
+  ],
+  "release_manifest_sha256": "f585e55a616d3771f382c91c78713cb8d74812c7ba177576090ccd5f9e6654b2",
+  "release_member_sha256": "e6a846112ff8c769a8daa8a3c509c3390bd7b5e341c7998ce9188ebece9d4c9a",
+  "scope_sha256": "cf35f1bbcae2014d2afd786863fb436cc5800207ad34dcd00be65069456fd6e8"
+}

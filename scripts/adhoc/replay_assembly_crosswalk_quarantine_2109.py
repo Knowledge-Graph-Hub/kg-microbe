@@ -1,0 +1,123 @@
+"""
+Check selected #2109 pre-fold producer crosswalks on the authentic CSV (2026-12-09).
+
+Use the KG-Microbe checkout under test for imports. Reads the source CSV, GSS,
+GTDB declaration file and reviewed quarantine. Saves only taxonomy/identifier
+rows to stdout. This samples the producer before GOLD/finalizer normalization.
+"""
+
+import argparse
+import csv
+import hashlib
+import io
+import json
+import sys
+from contextlib import redirect_stdout
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from kg_microbe.transform_utils.microbedecoder import crosswalk_quarantine as quarantine
+from kg_microbe.transform_utils.microbedecoder.microbedecoder import MicrobeDecoderTransform
+from kg_microbe.utils.external_identifiers import load_assembly_aliases
+from kg_microbe.utils.lpsn_utils import resolve_accepted_records
+
+RAW = "0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95"
+GSS = "31cb2ac2d4eaf965a92a02ad28a39cfece141f703b17815b4223ac091ea603f3"
+
+
+class Collector:
+    """Receive rows from the unchanged producer writer interface."""
+
+    def __init__(self):
+        """Keep sampled output in memory."""
+        self.rows = []
+
+    def writerow(self, row):
+        """Collect one emitted or quarantined row."""
+        self.rows.append(row)
+
+
+def checked(path, pin):
+    """Consume an exact source snapshot in memory."""
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != pin:
+        raise ValueError(f"Changed native source: {path.name}")
+    return data
+
+
+def replay(data, case, candidate, scratch):
+    """Run the real guard's original complete preflight then sample only requested crosswalk dispatches."""
+    positions = {19969} if case == "canary" else {19968, 19969, 19970, 19975, 19976, 19977}
+    raw = checked(data / "raw/database.csv", RAW)
+    gss = checked(data / "raw/lpsn_gss.csv", GSS).decode()
+    accepted = resolve_accepted_records({r["record_no"]: r for r in csv.DictReader(io.StringIO(gss)) if r["record_no"]})
+    transform = MicrobeDecoderTransform(input_dir=data / "raw", output_dir=scratch)
+    policy_path = quarantine.DEFAULT_CROSSWALK_QUARANTINE_POLICY
+    policy = quarantine.QuarantinePolicy.load(policy_path)
+    kwargs = {"assembly_reviews": quarantine.ASSEMBLY_REVIEWS} if candidate else {}
+    guard = quarantine.CrosswalkQuarantine(
+        policy, policy_path.with_name(policy.decisions_file), policy_path.with_name(policy.evidence_file), **kwargs
+    )
+    transform._crosswalk_quarantine = guard
+    transform._quarantine_report_writer = Collector()
+    transform._assembly_declared, transform._assembly_aliases = load_assembly_aliases(
+        data / "transformed/gtdb/nodes.tsv"
+    )
+    result = {}
+    with io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8", errors="surrogateescape", newline="") as stream:
+        guard.preflight(stream, RAW, accepted)
+        for n, row in enumerate(csv.DictReader(stream), 1):
+            if n not in positions:
+                continue
+            transform._source_record = f"sha256:{RAW}#record={n}"
+            sink = Collector()
+            subject = "lpsn:" + accepted.get(row["LPSN_ID"], row["LPSN_ID"])
+            transform._emit_crosswalk_edges(subject, row, Collector(), sink)
+            result[n] = {"claims": []}
+            for emitted in sink.rows:
+                claim = dict(zip(transform.edge_header, emitted, strict=True))
+                result[n]["claims"].append(
+                    {k: claim[k] for k in ("subject", "predicate", "object", "relation", "source_record")}
+                )
+    for n, case_rows in result.items():
+        case_rows["refused"] = [
+            {
+                k: entry[k]
+                for k in (
+                    "source_column",
+                    "source_token",
+                    "object",
+                    "source_record",
+                    "decisions_sha256",
+                    "evidence_sha256",
+                )
+            }
+            for entry in transform._quarantine_report_writer.rows
+            if entry["source_record"] == f"sha256:{RAW}#record={n}"
+        ]
+    if result.keys() != positions:
+        raise ValueError("Missing requested controls")
+    return {
+        "phase": case,
+        "candidate": candidate,
+        "raw_sha256": RAW,
+        "gss_sha256": GSS,
+        "stage": "sampled_pre_fold_crosswalk_dispatch",
+        "records": result,
+    }
+
+
+def main():
+    """Invoke either checkout's actual pre-fold dispatch for one case or both cases plus neighbors."""
+    args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument("--data", required=True, type=Path)
+    args.add_argument("--phase", choices=("canary", "neighbors"), required=True)
+    args.add_argument("--arm", choices=("parent", "candidate"), required=True)
+    options = args.parse_args()
+    with redirect_stdout(sys.stderr), TemporaryDirectory() as scratch:
+        result = replay(options.data, options.phase, options.arm == "candidate", Path(scratch))
+    print(json.dumps(result, indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

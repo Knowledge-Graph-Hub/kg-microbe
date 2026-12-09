@@ -92,3 +92,27 @@ def test_supplement_dispatches_both_exact_columns_and_preserves_adjacent_record(
         guard.match(source_record, dict(native, BacDive_ID="15"), "lpsn:1", "NCBI_Taxonomy_ID", "42", "NCBITaxon:42")
     with pytest.raises(ValueError, match="effective LPSN subject"):
         guard.match(source_record, native, "lpsn:2", "NCBI_Taxonomy_ID", "42", "NCBITaxon:42")
+
+
+def test_alias_reader_consumes_the_exact_authenticated_bytes(tmp_path, monkeypatch):
+    """Changing the public path during replay cannot redirect a retained versioned assembly."""
+    from scripts.adhoc import replay_assembly_crosswalk_quarantine_2109 as replay
+
+    nodes = tmp_path / "original.tsv"
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    original = b"id\tsame_as\nncbi.assembly:GCA_000192295.2\t\n"
+    swapped = original.replace(b"GCA_000192295.2", b"GCA_000262445.1")
+    nodes.write_bytes(original)
+    monkeypatch.setattr(replay, "GTDB_NODES", hashlib.sha256(original).hexdigest())
+    reader = replay.load_assembly_aliases
+
+    def change_original_then_read(verified):
+        nodes.write_bytes(swapped)
+        return reader(verified)
+
+    monkeypatch.setattr(replay, "load_assembly_aliases", change_original_then_read)
+    declared, _ = replay.checked_assembly_aliases(nodes, scratch)
+    assert declared == {"ncbi.assembly:GCA_000192295.2"}
+    with pytest.raises(ValueError, match="Changed native source"):
+        replay.checked_assembly_aliases(nodes, tmp_path)

@@ -23,6 +23,7 @@ from kg_microbe.utils.lpsn_utils import resolve_accepted_records
 
 RAW = "0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95"
 GSS = "31cb2ac2d4eaf965a92a02ad28a39cfece141f703b17815b4223ac091ea603f3"
+GTDB_NODES = "cba7aea80a80192cd4b1115d300ff5199638f3ce46f7b54d29068aabf7d42e79"
 
 
 class Collector:
@@ -45,6 +46,14 @@ def checked(path, pin):
     return data
 
 
+def checked_assembly_aliases(nodes, scratch):
+    """Give the maintained path-only reader the exact authenticated GTDB snapshot (#2113)."""
+    snapshot = scratch / "verified-gtdb-nodes.tsv"
+    with snapshot.open("xb") as stream:
+        stream.write(checked(nodes, GTDB_NODES))
+    return load_assembly_aliases(snapshot)
+
+
 def replay(data, case, candidate, scratch):
     """Run the real guard's original complete preflight then sample only requested crosswalk dispatches."""
     positions = {19969} if case == "canary" else {19968, 19969, 19970, 19975, 19976, 19977}
@@ -60,8 +69,8 @@ def replay(data, case, candidate, scratch):
     )
     transform._crosswalk_quarantine = guard
     transform._quarantine_report_writer = Collector()
-    transform._assembly_declared, transform._assembly_aliases = load_assembly_aliases(
-        data / "transformed/gtdb/nodes.tsv"
+    transform._assembly_declared, transform._assembly_aliases = checked_assembly_aliases(
+        data / "transformed/gtdb/nodes.tsv", scratch
     )
     result = {}
     with io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8", errors="surrogateescape", newline="") as stream:
@@ -102,6 +111,7 @@ def replay(data, case, candidate, scratch):
         "candidate": candidate,
         "raw_sha256": RAW,
         "gss_sha256": GSS,
+        "gtdb_nodes_sha256": GTDB_NODES,
         "stage": "sampled_pre_fold_crosswalk_dispatch",
         "records": result,
     }

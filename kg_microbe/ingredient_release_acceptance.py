@@ -6,12 +6,15 @@ import tarfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
+import yaml
+
 from kg_microbe.merge_utils.source_admission import SourceAdmission
 from kg_microbe.transform_utils.mediadive import recipe_identity
 from kg_microbe.transform_utils.mediadive import reviewed_ingredient as jcm
 from kg_microbe.transform_utils.mim_registry.registry import load_registry_release, require
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.stable_ingredient_kgx import stable_graph_id
+from kg_microbe.utils.stable_source_candidate import _head
 
 PROFILE = "ordinary-ingredient-release-1985/v1"
 INVENTORY = {
@@ -26,6 +29,9 @@ ORIGINAL = {
 }
 OWNER_SHA256 = "a820f607100c9a3767065d463e60a647ceca3caf4f5a66455452459a188a3a8b"
 SOURCE_REVISION = "783620bbf7b891aca8e849891b40f255c98f6e98"
+ROOT = Path(__file__).resolve().parents[1]
+CANONICAL_CONFIG = "926c238e577931db06f6674ec96bdf0d85d185a7bcc5028ed6f5bde293d5d1d2"
+ACCEPTED = {"reviewed_permanent_mim", "reviewed_exact_same_material"}
 
 
 def captured(guard, path, expected):
@@ -114,6 +120,20 @@ def identity_status(source_review, target, exact):
     return "endpoint_lacks_reviewed_identity"
 
 
+def unambiguous_exact(supported, withheld):
+    """Exclude every held or nonexact owner/target pair even if an exact row also exists."""
+    exact, ineligible = set(), set()
+    for row in supported:
+        pair = (stable_graph_id(row["subject_id"]), row["object_id"])
+        if row["predicate_id"] == "skos:exactMatch":
+            exact.add(pair)
+        else:
+            ineligible.add(pair)
+    for row in withheld:
+        ineligible.add((stable_graph_id(row["subject_id"]), row["object_id"]))
+    return exact - ineligible
+
+
 def summarize(original, actual, ledger, exact):
     """Count every original ingredient position and preserve unresolved cases for curation."""
     table = Counter()
@@ -130,16 +150,25 @@ def summarize(original, actual, ledger, exact):
         for key, n in sorted(table.items())
     ]
     by_kind, by_status = defaultdict(set), defaultdict(set)
-    counts = Counter()
+    counts = Counter(dict.fromkeys(sorted(ACCEPTED), 0))
+    kind_counts = Counter()
+    outstanding = set()
     for row in rows:
         by_kind[row["emitted_kind"]].add(row["source_id"])
         by_status[row["identity_evidence"]].add(row["source_id"])
         counts[row["identity_evidence"]] += row["occurrences"]
+        kind_counts[row["emitted_kind"]] += row["occurrences"]
+        if row["identity_evidence"] not in ACCEPTED:
+            outstanding.add(row["source_id"])
+    all_ids = {row["source_id"] for row in rows}
     summary = {
-        "source_ids": len({row["source_id"] for row in rows}),
+        "source_ids": len(all_ids),
+        "source_ids_fully_accepted": len(all_ids - outstanding),
+        "source_ids_with_outstanding_occurrences": len(outstanding),
         "occurrences": len(original),
         "source_ids_by_emitted_kind": {k: len(v) for k, v in by_kind.items()},
-        "source_ids_by_identity_evidence": {k: len(v) for k, v in by_status.items()},
+        "occurrences_by_emitted_kind": dict(kind_counts),
+        "source_ids_by_identity_evidence": {k: len(by_status[k]) for k in counts},
         "occurrences_by_identity_evidence": dict(counts),
     }
     return summary, rows
@@ -160,6 +189,7 @@ def archive_result(path, original, actual):
         require(len(names) == 1, "Expected one physical destination edge table")
         with io.TextIOWrapper(archive.extractfile(names[0]), encoding="utf-8", newline="") as stream:
             require(endpoints(stream, original) == actual, "Archived ingredient endpoints differ from source")
+    jcm.verify_archive(path, names[0].removesuffix("_edges.tsv"))
     return "mediadive_occurrences_match"
 
 
@@ -172,6 +202,11 @@ def validate_selection(config, config_path, sources):
         "A complete strict merge is required",
     )
     graph = config["merged_graph"]
+    canonical = (ROOT / "merge.yaml").read_bytes()
+    require(content_sha256(canonical) == CANONICAL_CONFIG, "Different enrolled ordinary merge roster")
+    roster = yaml.safe_load(canonical)["merged_graph"]["source"]
+    ordinary = [(key, value) for key, value in graph["source"].items() if key != "mim_registry"]
+    require(ordinary == list(roster.items()), "Incomplete or altered ordinary producer roster")
     require(
         "mediadive" in graph["source"]
         and graph["destination"]
@@ -205,7 +240,8 @@ def assess(selection_path, *, archive=None, expected_source=None):
         "Selected graph differs from production source",
     )
     scopes, inventory_media = typed_inventory(guard, inventory)
-    report = read_json(guard.capture(source / "source_finalization.json", retain=True))
+    marker = guard.capture(source / "source_finalization.json", retain=True)
+    report = read_json(marker)
     require(
         report["source"] == "mediadive"
         and report["producer_native_inputs"].get("reviewed_ingredient_profile") == jcm.PROFILE,
@@ -230,20 +266,21 @@ def assess(selection_path, *, archive=None, expected_source=None):
         {"mediadive.ingredient:" + str(raw["compound_id"]) for raw in original.values()} == inventory_media,
         "Typed source IDs differ from the original selected population",
     )
-    reviewed, owners, registry_receipt, _ = load_registry_release(registry)
+    reviewed, owners, registry_receipt, bindings = load_registry_release(registry)
     require(
         registry_receipt["source_commit"] == SOURCE_REVISION and owners["MIM:0002625"]["sha256"] == OWNER_SHA256,
         "Changed MIM source review owner or registry",
     )
-    exact = {
-        (stable_graph_id(row["subject_id"]), row["object_id"])
-        for row in reviewed.supported_rows
-        if row["predicate_id"] == "skos:exactMatch"
-    }
+    for name, binding in bindings.items():
+        require(
+            guard.capture(Path(binding["path"]))["sha256"] == binding["sha256"], "Changed bound registry input " + name
+        )
+    exact = unambiguous_exact(reviewed.supported_rows, reviewed.withheld_rows)
     summary, rows = summarize(original, actual, ledger, exact)
+    archive_sha = guard.capture(archive)["sha256"] if archive else None
     archived = archive_result(archive, original, actual)
     blockers = []
-    if any(row["identity_evidence"] not in {"reviewed_permanent_mim", "reviewed_exact_same_material"} for row in rows):
+    if summary["source_ids_with_outstanding_occurrences"]:
         blockers.append("unverified_ingredient_occurrence_identities")
     # This inventory supplies occurrence-level MediaDive evidence only. Its other roles
     # cannot establish which graph producers actually emit media ingredients or mixtures.
@@ -251,6 +288,9 @@ def assess(selection_path, *, archive=None, expected_source=None):
         blockers.append("complete_build_producer_ingredient_role_coverage_unverified")
     if archived == "unverified":
         blockers.append("final_archive_ingredient_occurrences_unverified")
+    source_root = Path(report["producer_code"]["directory"]).resolve().parents[2]
+    fingerprint = guard.capture(source / "source_fingerprint.json")
+    code_revision, producer_revision = _head(ROOT), _head(source_root)
     guard.verify()
     return {
         "profile": PROFILE,
@@ -261,6 +301,14 @@ def assess(selection_path, *, archive=None, expected_source=None):
         "typed_keys_by_producer_and_scope": scopes,
         "mediadive": summary,
         "archive": archived,
+        "archive_sha256": archive_sha,
+        "kgm_gate_revision": code_revision,
+        "kgm_producer_checkout_revision": producer_revision,
+        "kgm_producer_fingerprint": report["producer_code"]["fingerprint"],
+        "source_fingerprint_sha256": fingerprint["sha256"],
+        "source_finalization_sha256": content_sha256(marker),
+        "release_selection_sha256": registry_receipt["selection_sha256"],
+        "canonical_merge_config_sha256": CANONICAL_CONFIG,
         "mim_revision": SOURCE_REVISION,
         "registry_manifest_sha256": registry_receipt["release_sha256"],
         "original_input_sha256": ORIGINAL,

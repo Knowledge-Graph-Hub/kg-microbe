@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
 from click.testing import CliRunner
 
 from kg_microbe import ingredient_release_acceptance as gate
@@ -47,6 +48,14 @@ def test_graph_edges_cannot_hide_or_relabel_original_occurrences():
             gate.endpoints(io.StringIO(header + changed), original)
 
 
+def test_conflicting_holds_or_broader_matches_cannot_become_identity():
+    """Keep exact rows usable solely for pairs with no conflicting current decision."""
+    exact = {"subject_id": "MIM:0002625", "predicate_id": "skos:exactMatch", "object_id": "CHEBI:1234"}
+    assert gate.unambiguous_exact([exact], []) == {(gate.jcm.OWNER, "CHEBI:1234")}
+    assert not gate.unambiguous_exact([exact], [exact])
+    assert not gate.unambiguous_exact([exact, {**exact, "predicate_id": "skos:broadMatch"}], [])
+
+
 def test_preflight_reports_block_and_diagnostic_merge_remains_independent(tmp_path, monkeypatch):
     """An explicitly selected production profile blocks before KGX; the diagnostic CLI reports the reason."""
     select = tmp_path / "selector.json"
@@ -71,6 +80,9 @@ def test_preflight_reports_block_and_diagnostic_merge_remains_independent(tmp_pa
     }
     monkeypatch.setattr(merge_kg, "parse_load_config", lambda path: config)
     monkeypatch.setattr(merge_kg, "_validate_publication_paths", lambda *args, **kwargs: None)
+    with pytest.raises(ValueError, match="ordinary producer roster"):
+        gate.validate_selection(config, Path(select), None)
+    config["merged_graph"]["source"] = yaml.safe_load((gate.ROOT / "merge.yaml").read_text())["merged_graph"]["source"]
     with pytest.raises(ValueError, match="Production ingredient acceptance blocked"):
         merge_kg.load_and_merge(str(select), ingredient_release_gate=str(select))
     with pytest.raises(ValueError, match="complete strict merge"):

@@ -1,0 +1,63 @@
+{
+  "archive_sha256": "e612ba2b53386648af9848fdc2dbc9d76dcaa70f9f6a67b7b2328960ac1b77d6",
+  "manifest_sha256": "7f7f320dea7a206f7c86f31f2fa3d5244e25a292c1230123919530582f8b992f",
+  "members": {
+    "merged-kg_edges.tsv": {
+      "bytes": 46268462,
+      "rows": 417073,
+      "sha256": "a7ac398fc457a297ebae9c00ea688e6f8499d26de76dbe783128e8b3874cf36c"
+    },
+    "merged-kg_nodes.tsv": {
+      "bytes": 66294335,
+      "rows": 218284,
+      "sha256": "02024ca0a29cafaac16b43a06a786edd0368a8a646b75ab1002b6239c1219f60"
+    },
+    "merged-kg_reference_resolution.tsv": {
+      "bytes": 143,
+      "rows": 1,
+      "sha256": "49fa005b49036772c3e5d3c22ff69772e8e76fa9f30f53bd5c9aaff270e22d9c"
+    }
+  },
+  "merge_config_sha256": "926c238e577931db06f6674ec96bdf0d85d185a7bcc5028ed6f5bde293d5d1d2",
+  "mixture": {
+    "category": "biolink:ChemicalEntity",
+    "id": "CHEBI:60004",
+    "name": "mixture"
+  },
+  "native_log_sha256": "b4bb4d7719c6f2f2d3816b2547618c64a4b41d60fc795c6a3772c9dc3af7834a",
+  "operator": "4a632db9ca812303a6d30cb0442d3405603092ba",
+  "original_edge_row_multiset_reproduced": true,
+  "original_members": {
+    "chebi_edges.tsv": {
+      "bytes": 46268462,
+      "sha256": "9a74dd1a3d92a5f82fd7361c58d1ba971abde1f8ebb5c8f2ed0c77990544e1e1"
+    },
+    "chebi_nodes.tsv": {
+      "bytes": 66294335,
+      "sha256": "02024ca0a29cafaac16b43a06a786edd0368a8a646b75ab1002b6239c1219f60"
+    }
+  },
+  "original_node_bytes_reproduced": true,
+  "reference_resolution": {
+    "audited_native_nameless_nodes": "0",
+    "check": "canonical_representation_and_endpoint_closure_no_semantic_rewrites",
+    "edges": "417073",
+    "nodes": "218284",
+    "status": "pass"
+  },
+  "schema": {
+    "digest": "7620ddfba2fb9d6d25be7d45d5c874ca08433e38964883a264e2d9d8af333e3f",
+    "version": "4.4.6"
+  },
+  "selected_sources": [
+    "chebi"
+  ],
+  "source_finalization": {
+    "diagnostic_opt_out": false,
+    "required": true
+  },
+  "source_marker_sha256": {
+    "source_finalization.json": "ec8802775754b48bec2d7cb702238da26c6f843d4c79cdeda9fdcd2c32ba7d0c",
+    "source_fingerprint.json": "20c61b090788d773369c18cc89eaf29f8de0a9ecd69fe8087c2166658585f1ad"
+  }
+}

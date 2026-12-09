@@ -8,4 +8,10 @@ The original M5 finalization records identify 23 raw files across the MediaDive 
 
 Run `scripts/adhoc/check_two_source_declarations_2053.py` with both original node and edge files for each source. Run `scripts/adhoc/stage_source_rehearsal_inputs_2053.py` with the two finalization records, one or more physical raw roots and a fresh output path to reproduce the raw-input inventory. Both helpers require the original artifact digests.
 
+## ChEBI-only archive
+
+M1 ran the ordinary strict merger for `chebi` on the completed native ontology source. `strict-chebi-archive.json` records all three physical member identities, the source and schema fingerprints and the archive digest. The archived node table is byte-identical to the source. The edge table has a different order and contains precisely the same 417,073 edge rows, including multiplicities. The archived `CHEBI:60004` row declares `mixture` as `biolink:ChemicalEntity`. Native reference resolution passed on all 218,284 nodes with zero unnamed native nodes reported.
+
+The selected source for this archive was ChEBI alone. The two-source strict merge and full-build archive still require their own completed receipts. Reopen the physical evidence with `scripts/adhoc/check_chebi_only_archive_2053.py` using the ontology transform directory and the native merge directory.
+
 [Closure finding](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/2053) · [Assay input provenance](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/2058)

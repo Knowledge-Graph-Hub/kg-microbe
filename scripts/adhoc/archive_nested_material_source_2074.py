@@ -28,6 +28,15 @@ PREVIOUS = "218599298216017b9ed25b5f31a6e5a969ff76a88373c431e5de604c0e73e149"
 VERSION = "053eb2855359a810cefb31f20311f17ccc4e4ae309d11f637a0dc1d9324a5009"
 V3_MARKER = "163a8e723fb1784bc036444d53946903d6209d947fba4e28ddd162bfa376a5f7"
 V4 = "6b50e9e1374aef6f0e5fcaf7db47c3481cb78e04a9eb8b92edb80f8f70d5c63a"
+REHEARSALS = {
+    5980: (PREVIOUS, VERSION, "v3_sha256"),
+    777: (V3_MARKER, V4, "v4_sha256"),
+    241: (
+        "a3a9534d3bc597d6731786a24b3906386b28b35d78e669eda828a103eef87a5d",
+        "18b5119f0f931cad20a355cab334a1a7c8f17cf272145ae091350607e5635305",
+        "v5_sha256",
+    ),
+}
 BASE = "mediadive_source"
 
 
@@ -61,7 +70,7 @@ def package(args):
     source = args.source.resolve(strict=True)
     previous = args.previous.resolve(strict=True)
     guard = SourceAdmission()
-    predecessor, version = (V3_MARKER, V4) if args.stock == 777 else (PREVIOUS, VERSION)
+    predecessor, version, version_field = REHEARSALS[args.stock]
     old_marker = guard.capture(previous / "source_finalization.json", retain=True)
     input_manifest.require(content_sha256(old_marker) == predecessor, "different predecessor graph")
     marker_path = source / "source_finalization.json"
@@ -119,7 +128,7 @@ def package(args):
             "kgx_merge_performed": False,
             "source_finalization_sha256": content_sha256(raw),
             "previous_finalization_sha256": predecessor,
-            ("v4_sha256" if args.stock == 777 else "v3_sha256"): version,
+            version_field: version,
             "physical_comparison": comparison,
             "source_graph": {p.name: expected[f"{BASE}_{p.name}"] for p in paths},
             "physical_source_archive_sha256": guard.capture(archive)["sha256"],
@@ -137,7 +146,7 @@ def package(args):
 def main():
     """Create an exclusive private source archive and emit its aggregate readback receipt."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--stock", type=int, choices=(5980, 777), default=5980)
+    parser.add_argument("--stock", type=int, choices=tuple(REHEARSALS), default=5980)
     for key in ("source", "previous", "output"):
         parser.add_argument("--" + key, type=Path, required=True)
     args = parser.parse_args()

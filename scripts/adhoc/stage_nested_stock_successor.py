@@ -1,4 +1,4 @@
-"""Stage private APFS inputs from the finalized 5980 source for stock 777 (2026-12-09)."""
+"""Stage private APFS inputs from the selected finalized stock predecessor (KG #2074, 2026-12-09)."""
 
 import argparse
 import ctypes
@@ -6,7 +6,10 @@ import hashlib
 import os
 from pathlib import Path
 
-PREDECESSOR = "163a8e723fb1784bc036444d53946903d6209d947fba4e28ddd162bfa376a5f7"
+PREDECESSORS = {
+    777: "163a8e723fb1784bc036444d53946903d6209d947fba4e28ddd162bfa376a5f7",
+    241: "a3a9534d3bc597d6731786a24b3906386b28b35d78e669eda828a103eef87a5d",
+}
 INPUTS = (
     "data/raw",
     "data/transformed/ontologies",
@@ -16,11 +19,11 @@ INPUTS = (
 )
 
 
-def stage(source, target):
+def stage(source, target, stock=777):
     """Clone inputs into a fresh checkout, refusing byte copies or shared writable inodes."""
     marker = source / "data/transformed/mediadive/source_finalization.json"
-    if hashlib.sha256(marker.read_bytes()).hexdigest() != PREDECESSOR:
-        raise ValueError("different finalized 5980 predecessor")
+    if hashlib.sha256(marker.read_bytes()).hexdigest() != PREDECESSORS[stock]:
+        raise ValueError("different finalized stock predecessor")
     clone = ctypes.CDLL(None, use_errno=True).clonefile
     clone.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint32]
     clone.restype = ctypes.c_int
@@ -46,5 +49,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("target", type=Path)
+    parser.add_argument("--stock", type=int, choices=tuple(PREDECESSORS), default=777)
     args = parser.parse_args()
-    stage(args.source.resolve(strict=True), args.target.resolve(strict=True))
+    stage(args.source.resolve(strict=True), args.target.resolve(strict=True), args.stock)

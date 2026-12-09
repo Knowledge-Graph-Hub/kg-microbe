@@ -6,6 +6,8 @@ from types import MappingProxyType
 from kg_microbe.ingredient_review_profiles import JCM_AND_COMPOSED_WATER as COMBINED_PROFILE
 from kg_microbe.ingredient_review_profiles import JCM_AND_WATER as PROFILE
 from kg_microbe.ingredient_review_profiles import JCM_WATER_AND_IRON
+from kg_microbe.transform_utils.mediadive.held_ingredient import EQUIVALENCE as EQUIVALENCE
+from kg_microbe.transform_utils.mediadive.held_ingredient import HeldIngredient
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired
 
@@ -21,38 +23,11 @@ OWNER_SHA = "30756e9f8b487208580935713a6b5dc42318379e75e39300fa2bf6e700405234"
 SOURCE = "mediadive.ingredient:4"
 NAME = "Distilled water"
 HELD = "CHEBI:15377"
+HELD_IDENTITY = HeldIngredient(NATIVE_OWNER, SOURCE, HELD)
 ORIGINAL_ROLES = {
     "compounds": "mediadive_compounds",
     "solutions": "mediadive_solutions",
     "media_detailed": "mediadive_media_detailed",
-}
-EQUIVALENCE = {
-    "owl:sameAs",
-    "owl:equivalentClass",
-    "rdfs:subClassOf",
-    "biolink:subclass_of",
-    "skos:exactMatch",
-    "skos:closeMatch",
-    "skos:broadMatch",
-    "skos:narrowMatch",
-    "biolink:same_as",
-    "biolink:exact_match",
-    "biolink:close_match",
-    "biolink:broad_match",
-    "biolink:narrow_match",
-}
-_NAMESPACES = {
-    "owl:": "www.w3.org/2002/07/owl#",
-    "skos:": "www.w3.org/2004/02/skos/core#",
-    "rdfs:": "www.w3.org/2000/01/rdf-schema#",
-    "biolink:": "w3id.org/biolink/vocab/",
-}
-EQUIVALENCE = EQUIVALENCE | {
-    f"{scheme}://{iri}{term.removeprefix(prefix)}"
-    for term in EQUIVALENCE
-    for prefix, iri in _NAMESPACES.items()
-    if term.startswith(prefix)
-    for scheme in ("http", "https")
 }
 
 
@@ -186,27 +161,13 @@ def observe_node(row):
             "owner has unreviewed aliases or display scope",
         )
         return 1
-    if row["id"] in {SOURCE, HELD}:
-        for field in ("synonym", "same_as", "xref"):
-            require(
-                OWNER not in (row.get(field) or "").split("|")
-                and NATIVE_OWNER not in (row.get(field) or "").split("|"),
-                "unreviewed owner alias",
-            )
+    require(not HELD_IDENTITY.alias(row), "unreviewed owner alias")
     return 0
 
 
 def observe_edge(row, coverage, seen):
     """Audit each approved and open graph occurrence without inferring source-wide identity."""
-    endpoints = {row["subject"], row["object"]}
-    require(
-        not (
-            OWNER in endpoints
-            and endpoints & {SOURCE, HELD}
-            and any(row.get(field) in EQUIVALENCE for field in ("predicate", "relation"))
-        ),
-        "held material equivalence in graph",
-    )
+    require(not HELD_IDENTITY.mapping(row), "held material equivalence in graph")
     key = row.get("source_assertion_id", "")
     ingredient = row["predicate"] == "biolink:has_part" and row["subject"].startswith("mediadive.solution:")
     if key not in coverage and not (ingredient and row["object"] in {SOURCE, OWNER}):

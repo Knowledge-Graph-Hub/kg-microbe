@@ -168,6 +168,42 @@ def test_reopen_archive_carries_complete_native_product_and_verifies_every_endpo
     members = [nodes, edges, *qualification_members]
     write(output, members, provenance)
     verify(output, "kg", water.PROFILE)
+    from kg_microbe.utils.stable_ingredient_kgx import stable_identifier_uri
+
+    jcm_uri = stable_identifier_uri(jcm.OWNER)
+    water_uri = stable_identifier_uri(water.OWNER)
+    water_target = "http://purl.obolibrary.org/obo/CHEBI_15377"
+    micro_target = "http://purl.obolibrary.org/obo/MICRO_0000460"
+    legacy_target = "https://w3id.org/kg-microbe/ingredient/vitamin_solution_see_medium_no_403"
+    edge_rows = header.rstrip("\n") + "\trelation\n" + "".join(rows)
+    for subject, predicate, target_id, relation, error in (
+        (jcm_uri, "biolink:related_to", micro_target, "", None),
+        (jcm_uri, "owl:sameAs", "CHEBI:15377", "", None),
+        (water_uri, "biolink:related_to", water_target, "", None),
+        (jcm_uri, "owl:sameAs", micro_target, "", "withheld mapping"),
+        (legacy_target, "biolink:related_to", jcm.OWNER, "https://www.w3.org/2002/07/owl#sameAs", "withheld mapping"),
+        (water_target, "biolink:related_to", water_uri, "skos:exactMatch", "held material equivalence"),
+    ):
+        edges.write_text(edge_rows + f"{subject}\t{predicate}\t{target_id}\t\t\t{relation}\n")
+        write(output, members, provenance)
+        if error:
+            with pytest.raises(SourceFinalizationRequired, match=error):
+                verify(output, "kg", water.PROFILE)
+        else:
+            verify(output, "kg", water.PROFILE)
+    edges.write_text(header + "".join(rows))
+    native_nodes = nodes.read_text()
+    for subject, alias, error in (
+        (micro_target, jcm_uri, "withheld external alias"),
+        (jcm_uri, legacy_target, "withheld external alias"),
+        (water_target, water_uri, "unreviewed owner alias"),
+        (water_uri, water.SOURCE, "unreviewed owner alias"),
+    ):
+        nodes.write_text(native_nodes.replace("id\tname\n", "id\tname\txref\n") + f"{subject}\t\t{alias}\n")
+        write(output, members, provenance)
+        with pytest.raises(SourceFinalizationRequired, match=error):
+            verify(output, "kg", water.PROFILE)
+    nodes.write_text(native_nodes)
     with pytest.raises(SourceFinalizationRequired):
         verify(output, "kg", jcm.PROFILE)
     portable[0]["audit"]["sha256"] = water.COVERAGE_SHA

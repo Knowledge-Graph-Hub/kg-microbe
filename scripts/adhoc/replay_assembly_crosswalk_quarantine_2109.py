@@ -24,6 +24,12 @@ from kg_microbe.utils.lpsn_utils import resolve_accepted_records
 RAW = "0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95"
 GSS = "31cb2ac2d4eaf965a92a02ad28a39cfece141f703b17815b4223ac091ea603f3"
 GTDB_NODES = "cba7aea80a80192cd4b1115d300ff5199638f3ce46f7b54d29068aabf7d42e79"
+PHASES = {
+    "canary": {19969},
+    "neighbors": {19968, 19969, 19970, 19975, 19976, 19977},
+    "four-source-canary": {15348},
+    "four-source-controls": {15347, 15348, 15349, 15362, 19969, 19976, 20503, 20527, 20528},
+}
 
 
 class Collector:
@@ -56,7 +62,7 @@ def checked_assembly_aliases(nodes, scratch):
 
 def replay(data, case, candidate, scratch):
     """Run the real guard's original complete preflight then sample only requested crosswalk dispatches."""
-    positions = {19969} if case == "canary" else {19968, 19969, 19970, 19975, 19976, 19977}
+    positions = PHASES[case]
     raw = checked(data / "raw/database.csv", RAW)
     gss = checked(data / "raw/lpsn_gss.csv", GSS).decode()
     accepted = resolve_accepted_records({r["record_no"]: r for r in csv.DictReader(io.StringIO(gss)) if r["record_no"]})
@@ -64,6 +70,8 @@ def replay(data, case, candidate, scratch):
     policy_path = quarantine.DEFAULT_CROSSWALK_QUARANTINE_POLICY
     policy = quarantine.QuarantinePolicy.load(policy_path)
     kwargs = {"assembly_reviews": quarantine.ASSEMBLY_REVIEWS} if candidate else {}
+    if candidate and hasattr(quarantine, "FOUR_SOURCE_REVIEWS"):
+        kwargs["four_source_reviews"] = quarantine.FOUR_SOURCE_REVIEWS
     guard = quarantine.CrosswalkQuarantine(
         policy, policy_path.with_name(policy.decisions_file), policy_path.with_name(policy.evidence_file), **kwargs
     )
@@ -121,7 +129,7 @@ def main():
     """Invoke either checkout's actual pre-fold dispatch for one case or both cases plus neighbors."""
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("--data", required=True, type=Path)
-    args.add_argument("--phase", choices=("canary", "neighbors"), required=True)
+    args.add_argument("--phase", choices=tuple(PHASES), required=True)
     args.add_argument("--arm", choices=("parent", "candidate"), required=True)
     options = args.parse_args()
     with redirect_stdout(sys.stderr), TemporaryDirectory() as scratch:

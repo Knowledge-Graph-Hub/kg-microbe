@@ -1,0 +1,312 @@
+{
+  "cases": {
+    "15348": {
+      "assembly": {
+        "accession": "GCF_014654535.1",
+        "organism_name": "Xanthomonas boreopolis",
+        "paired": "GCA_014654535.1",
+        "report_sha256": "9b85f94eb36e54eb146ea969b0231ad06dcfd745c84a52064918dd7299228f63",
+        "strain": "JCM 13306",
+        "tax_id": 86183
+      },
+      "assembly_original": {
+        "occurrence_id": "urn:kg-microbe:occurrence:v1:e14f5d46b6b602cb2ccca20bd85d9cf4bbcf5f17b4d5b1bfe4189ac1aab0debe",
+        "original_object": "ncbi.assembly:GCA_014654535.1",
+        "predicate": "biolink:close_match",
+        "row_number": "7682713",
+        "row_sha256": "71268449c4fab0a996cdec2fab2a7b0e639de0655795d37eccfef4199bfde838",
+        "source_record": "sha256:0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95#record=15348",
+        "subject": "lpsn:67090",
+        "target": "ncbi.assembly:GCF_014654535.1"
+      },
+      "gold_declaration": {
+        "id": "gold:Go0009442",
+        "name": "Peribacillus simplex II3b11",
+        "xref": "NCBITaxon:1478"
+      },
+      "gold_original": {
+        "occurrence_id": "urn:kg-microbe:occurrence:v1:dbb694115c9e1fd11380a3b0aabe652cc54d4448928fc8bdbed34986da81eeb9",
+        "original_object": "",
+        "predicate": "biolink:close_match",
+        "row_number": "7682712",
+        "row_sha256": "38b1a732e92a8576e9bf12a48f422f2f6c2d4d11b3928a1256d41478d6b43979",
+        "source_record": "sha256:0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95#record=15348",
+        "subject": "lpsn:67090",
+        "target": "gold:Go0009442"
+      },
+      "gss_chain": [
+        {
+          "genus_name": "Pseudomonas",
+          "record_lnk": "67090",
+          "record_no": "779978",
+          "sp_epithet": "boreopolis",
+          "status": "VL; sp. nov.; validly published under the ICNP; synonym, not recommended for medical use",
+          "subsp_epithet": ""
+        },
+        {
+          "genus_name": "Xanthomonas",
+          "record_lnk": "",
+          "record_no": "67090",
+          "sp_epithet": "boreopolis",
+          "status": "VP; comb. nov.; validly published under the ICNP; correct name, recommended for medical use",
+          "subsp_epithet": ""
+        }
+      ],
+      "native": {
+        "BacDive_ID": "13019",
+        "GOLD_Organism_ID": "Go0009442",
+        "GTDB_ID": "GB_GCA_014654535.1",
+        "LPSN_Genus": "Pseudomonas",
+        "LPSN_ID": "779978",
+        "LPSN_Species": "boreopolis",
+        "NCBI_Genus": "Peribacillus",
+        "NCBI_Species": "Peribacillus simplex",
+        "NCBI_Taxonomy_ID": "1478",
+        "Strain": "ATCC 33662; CCUG 3365; CIP 106717; DSM 19620; JCM 13306; LMG 979; NCIB 9401; NCIMB 9401"
+      },
+      "numeric_original": {
+        "occurrence_id": "urn:kg-microbe:occurrence:v1:088c2ba84275a2bac6fd3b04cb72201caf8453d6e065c78e8300889fc04d2967",
+        "original_object": "",
+        "predicate": "biolink:close_match",
+        "row_number": "7682711",
+        "row_sha256": "921774880bc447ec29f1868b9a40a377712515b4cbc86db9aaca77935785dea3",
+        "source_record": "sha256:0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95#record=15348",
+        "subject": "lpsn:67090",
+        "target": "NCBITaxon:1478"
+      },
+      "raw_record_sha256": "bbaedfea9ace0a5d75a73ecacb99039a632ed9c41af11092fb8b6d54df827c9b"
+    },
+    "15362": {
+      "assembly": {
+        "accession": "GCF_039539845.1",
+        "organism_name": "Afipia carboxydohydrogena",
+        "paired": "GCA_039539845.1",
+        "report_sha256": "6d137c29e4f0758ff5040005aae52045a403d73e22c5c5b4a58176822f665f36",
+        "strain": "JCM 12568",
+        "tax_id": 290
+      },
+      "assembly_original": {
+        "occurrence_id": "urn:kg-microbe:occurrence:v1:561f6a2f1d7b882b94b5bbd872c38052d6fab3eed49244b3cf63acdec8b0a4d1",
+        "original_object": "",
+        "predicate": "biolink:close_match",
+        "row_number": "7750710",
+        "row_sha256": "a86231ab32ef38425c299576ce923343e354524415c91f9cf1abfe2e5531036f",
+        "source_record": "sha256:0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95#record=15362",
+        "subject": "lpsn:67077",
+        "target": "ncbi.assembly:GCF_039539845.1"
+      },
+      "gold_declaration": {
+        "id": "gold:Go0001315",
+        "name": "Chlamydia trachomatis E/11023",
+        "xref": "NCBITaxon:707183"
+      },
+      "gold_original": {
+        "occurrence_id": "urn:kg-microbe:occurrence:v1:c922c8ccdd51fca28e15359cdeaaa5592ef3952efbf107caf287576e4e64c373",
+        "original_object": "gold:Go0001315",
+        "predicate": "biolink:close_match",
+        "row_number": "7750709",
+        "row_sha256": "fcbf1c03dab95a074624798a02066ba307df87e5cfea8305256d42f9227b7180",
+        "source_record": "sha256:0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95#record=15362",
+        "subject": "lpsn:67077",
+        "target": "NCBITaxon:707183"
+      },
+      "gss_chain": [
+        {
+          "genus_name": "Pseudomonas",
+          "record_lnk": "67077",
+          "record_no": "779984",
+          "sp_epithet": "carboxydohydrogena",
+          "status": "VP; sp. nov., nom. rev.; validly published under the ICNP; synonym, not recommended for medical use",
+          "subsp_epithet": ""
+        },
+        {
+          "genus_name": "Afipia",
+          "record_lnk": "",
+          "record_no": "67077",
+          "sp_epithet": "carboxydohydrogena",
+          "status": "VP; comb. nov.; validly published under the ICNP; correct name, recommended for medical use",
+          "subsp_epithet": ""
+        }
+      ],
+      "native": {
+        "BacDive_ID": "12810",
+        "GOLD_Organism_ID": "Go0001315",
+        "GTDB_ID": "RS_GCF_039539845.1",
+        "LPSN_Genus": "Pseudomonas",
+        "LPSN_ID": "779984",
+        "LPSN_Species": "carboxydohydrogena",
+        "NCBI_Genus": "Chlamydia",
+        "NCBI_Species": "Chlamydia trachomatis",
+        "NCBI_Taxonomy_ID": "707183",
+        "Strain": "ATCC 29978; \"Carboxydobacterium\" Z-1062; DSM 1083; JCM 12568; VKM B-1334"
+      },
+      "numeric_original": {
+        "occurrence_id": "urn:kg-microbe:occurrence:v1:81a35840aeaf52c9834038810a9caca056e70ef27f0482ba5ede4caadf8265a8",
+        "original_object": "",
+        "predicate": "biolink:close_match",
+        "row_number": "7750708",
+        "row_sha256": "dc1168ddaceb4caac4a16b3f34b0b2b527819acb34b86426cb383f80f2225069",
+        "source_record": "sha256:0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95#record=15362",
+        "subject": "lpsn:67077",
+        "target": "NCBITaxon:707183"
+      },
+      "raw_record_sha256": "74776478f158847711b0e09b7b7bc3157fba1d9148918797bda840d7ef895576"
+    },
+    "20503": {
+      "assembly": {
+        "accession": "GCF_014284275.1",
+        "organism_name": "Affinundibacterium amnicola",
+        "paired": "GCA_014284275.1",
+        "report_sha256": "3b2dec2f211a67ff1fa2b1bd5b804977ddba5d5ab1433b3954f66078df23958b",
+        "strain": "KCTC 52442",
+        "tax_id": 1834038
+      },
+      "assembly_original": {
+        "occurrence_id": "urn:kg-microbe:occurrence:v1:fdb860a1985b4da3d6cc71746b30b631e5addf10cc0052823c0c82980666b4cc",
+        "original_object": "",
+        "predicate": "biolink:close_match",
+        "row_number": "7961832",
+        "row_sha256": "e1b387e610b421cb0f2e647dba864f4892ff2f212647b10d5fefd32d73ed4048",
+        "source_record": "sha256:0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95#record=20503",
+        "subject": "lpsn:70250",
+        "target": "ncbi.assembly:GCF_014284275.1"
+      },
+      "gold_declaration": {
+        "id": "gold:Go0014597",
+        "name": "Salmonella enterica enterica sv. Enteritidis SARB19",
+        "xref": "NCBITaxon:1114951"
+      },
+      "gold_original": {
+        "occurrence_id": "urn:kg-microbe:occurrence:v1:4217c8bb78f64d29cd259ff274643aa392a4c4f2371342e9d4a35d186faf7e4f",
+        "original_object": "",
+        "predicate": "biolink:close_match",
+        "row_number": "7961831",
+        "row_sha256": "ed264e4c44e625dc38bc5eddec739525b4c48574faa20aabc8464b5ccf509686",
+        "source_record": "sha256:0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95#record=20503",
+        "subject": "lpsn:70250",
+        "target": "gold:Go0014597"
+      },
+      "gss_chain": [
+        {
+          "genus_name": "Undibacterium",
+          "record_lnk": "70250",
+          "record_no": "796283",
+          "sp_epithet": "amnicola",
+          "status": "VP; sp. nov.; validly published under the ICNP; synonym",
+          "subsp_epithet": ""
+        },
+        {
+          "genus_name": "Affinundibacterium",
+          "record_lnk": "",
+          "record_no": "70250",
+          "sp_epithet": "amnicola",
+          "status": "VL; comb. nov.; validly published under the ICNP; correct name",
+          "subsp_epithet": ""
+        }
+      ],
+      "native": {
+        "BacDive_ID": "141168",
+        "GOLD_Organism_ID": "Go0014597",
+        "GTDB_ID": "RS_GCF_014284275.1",
+        "LPSN_Genus": "Undibacterium",
+        "LPSN_ID": "796283",
+        "LPSN_Species": "amnicola",
+        "NCBI_Genus": "Salmonella",
+        "NCBI_Species": "Salmonella enterica",
+        "NCBI_Taxonomy_ID": "1114951",
+        "Strain": "BCRC 81009; KCTC 52442; KYPY9; LMG 29730"
+      },
+      "numeric_original": {
+        "occurrence_id": "urn:kg-microbe:occurrence:v1:e97d3a32cc1360953f38522fbbc418f2c05a255584d18fa169b57177e064cfce",
+        "original_object": "",
+        "predicate": "biolink:close_match",
+        "row_number": "7961830",
+        "row_sha256": "b67f1f8f20d75c27bd3389c5708dfb2d87044e5830f978a1070b59a9e3e7c9d0",
+        "source_record": "sha256:0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95#record=20503",
+        "subject": "lpsn:70250",
+        "target": "NCBITaxon:1114951"
+      },
+      "raw_record_sha256": "9a863ddbab56fe8c2f12035dbed3627f3afe8096af86468e49ae33c24be231d8"
+    },
+    "20527": {
+      "assembly": {
+        "accession": "GCF_014636315.1",
+        "organism_name": "Parundibacterium terreum",
+        "paired": "GCA_014636315.1",
+        "report_sha256": "6512cc00920a67749ed1c6a7390aecb3da175a796240ccf7a8e344684c58a1bd",
+        "strain": "CGMCC 1.10998",
+        "tax_id": 1224302
+      },
+      "assembly_original": {
+        "occurrence_id": "urn:kg-microbe:occurrence:v1:26d6c492b22ff3ab0d1115f3d9e48230e4055ba9a1659a08993418101a742f78",
+        "original_object": "",
+        "predicate": "biolink:close_match",
+        "row_number": "7779195",
+        "row_sha256": "2e9765f38079637bed19cfb6aeca4d8c2b66c72057347ba896c9657d078a427d",
+        "source_record": "sha256:0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95#record=20527",
+        "subject": "lpsn:70379",
+        "target": "ncbi.assembly:GCF_014636315.1"
+      },
+      "gold_declaration": {
+        "id": "gold:Go0022704",
+        "name": "Salmonella enterica enterica sv. Mbandaka MH30360",
+        "xref": "NCBITaxon:1192831"
+      },
+      "gold_original": {
+        "occurrence_id": "urn:kg-microbe:occurrence:v1:f11becc50e218bbaea77bebff381bced33c0220c250fe7f170b5f4e0d60a6c40",
+        "original_object": "",
+        "predicate": "biolink:close_match",
+        "row_number": "7779194",
+        "row_sha256": "c4ff8305e5137b1b79f93b04c1ae05e07ff159097e39b2aadeb85886b6a0a26b",
+        "source_record": "sha256:0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95#record=20527",
+        "subject": "lpsn:70379",
+        "target": "gold:Go0022704"
+      },
+      "gss_chain": [
+        {
+          "genus_name": "Undibacterium",
+          "record_lnk": "70379",
+          "record_no": "790841",
+          "sp_epithet": "terreum",
+          "status": "VP; sp. nov.; validly published under the ICNP; synonym",
+          "subsp_epithet": ""
+        },
+        {
+          "genus_name": "Parundibacterium",
+          "record_lnk": "",
+          "record_no": "70379",
+          "sp_epithet": "terreum",
+          "status": "VL; comb. nov.; validly published under the ICNP; correct name",
+          "subsp_epithet": ""
+        }
+      ],
+      "native": {
+        "BacDive_ID": "131260",
+        "GOLD_Organism_ID": "Go0022704",
+        "GTDB_ID": "RS_GCF_014636315.1",
+        "LPSN_Genus": "Undibacterium",
+        "LPSN_ID": "790841",
+        "LPSN_Species": "terreum",
+        "NCBI_Genus": "Salmonella",
+        "NCBI_Species": "Salmonella enterica",
+        "NCBI_Taxonomy_ID": "1192831",
+        "Strain": "C3; CGMCC 1.10998; NBRC 108789"
+      },
+      "numeric_original": {
+        "occurrence_id": "urn:kg-microbe:occurrence:v1:bad487fb7ffb948626a5e7de8bcabf0b5da9d8dfba08deba964ecad3b2d86a53",
+        "original_object": "",
+        "predicate": "biolink:close_match",
+        "row_number": "7779193",
+        "row_sha256": "b8c357b35b7238a01733df9929afe805abe9927a02cd120892a38bdd5bd500e1",
+        "source_record": "sha256:0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95#record=20527",
+        "subject": "lpsn:70379",
+        "target": "NCBITaxon:1192831"
+      },
+      "raw_record_sha256": "ef7d5845b932f66e4e3cc1f37b7f1c0408a1e9407bfe7848681351534a927838"
+    }
+  },
+  "gold_rows_sha256": "3bfd2ec24d7ae2b4f519251f82829c39584efb13fade179486eee33452fd1658",
+  "lpsn_gss_sha256": "31cb2ac2d4eaf965a92a02ad28a39cfece141f703b17815b4223ac091ea603f3",
+  "native_csv_sha256": "0c6ff730a108720a5d6972400f2bccf2eca8621713b62736abdf5df0fb188c95",
+  "released_rows_sha256": "18f84fe22878bfbdaec7e7b28b6768c2bec25f92571e10aefe6cd56c265b59d9"
+}

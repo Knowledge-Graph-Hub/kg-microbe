@@ -134,6 +134,7 @@ from kg_microbe.transform_utils.microbedecoder.chemical_curation import RecordCh
 from kg_microbe.transform_utils.microbedecoder.crosswalk_quarantine import (
     ASSEMBLY_REVIEWS,
     DEFAULT_CROSSWALK_QUARANTINE_POLICY,
+    FOUR_SOURCE_REVIEWS,
     QUARANTINE_REPORT_FIELDS,
     QUARANTINE_REPORT_FILENAME,
     CrosswalkQuarantine,
@@ -259,6 +260,7 @@ class MicrobeDecoderTransform(Transform):
         "mappings/canonical/microbedecoder_crosswalk_quarantine.tsv",
         "mappings/canonical/microbedecoder_crosswalk_quarantine_evidence.json.gz",
         "mappings/canonical/microbedecoder_assembly_crosswalk_reviews.json",
+        "mappings/canonical/microbedecoder_four_source_crosswalk_reviews.json",
         "mappings/canonical/microbedecoder_bacdive_join_dispositions.json",
         "mappings/canonical/microbedecoder_bacdive_join_evidence.json",
     )
@@ -274,6 +276,7 @@ class MicrobeDecoderTransform(Transform):
         "crosswalk_decisions",
         "crosswalk_evidence",
         "crosswalk_assembly_reviews",
+        "crosswalk_four_source_reviews",
         *bacdive_join_dispositions.REQUIRED_INPUTS,
     )
     REQUIRED_AUDIT_FILES = (
@@ -544,9 +547,14 @@ class MicrobeDecoderTransform(Transform):
                     "crosswalk_evidence", self.crosswalk_quarantine_policy.parent / policy.evidence_file
                 ) as evidence,
                 self.consume_input("crosswalk_assembly_reviews", ASSEMBLY_REVIEWS) as assembly_reviews,
+                self.consume_input("crosswalk_four_source_reviews", FOUR_SOURCE_REVIEWS) as four_source_reviews,
             ):
                 self._crosswalk_quarantine = CrosswalkQuarantine(
-                    policy, decisions, evidence, assembly_reviews=assembly_reviews
+                    policy,
+                    decisions,
+                    evidence,
+                    assembly_reviews=assembly_reviews,
+                    four_source_reviews=four_source_reviews,
                 )
             source_fingerprint = self.consumed_input_snapshots["crosswalk_raw"]["sha256"]
             self._crosswalk_quarantine.preflight(raw_snapshot, source_fingerprint, self._accepted_lpsn_records())

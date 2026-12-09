@@ -22,7 +22,7 @@ def publication_doi(value):
     return f"doi:{doi}"
 
 
-def _reference_key(value):
+def reference_key(value):
     """Normalize numeric string/int reference keys without coercing malformed values."""
     if isinstance(value, bool) or not isinstance(value, (str, int)):
         return None
@@ -41,7 +41,7 @@ def reference_dois(record):
     for reference in references:
         if not isinstance(reference, dict):
             continue
-        key = _reference_key(reference.get("@id"))
+        key = reference_key(reference.get("@id"))
         doi = publication_doi(reference.get("doi/url"))
         if key is not None and doi:
             found.setdefault(key, set()).add(doi)
@@ -53,4 +53,4 @@ def item_publications(item, references):
     keys = item.get("@ref")
     if not isinstance(keys, list):
         keys = [keys]
-    return serialize_knowledge_sources([references.get(_reference_key(key)) for key in keys])
+    return serialize_knowledge_sources([references.get(reference_key(key)) for key in keys])

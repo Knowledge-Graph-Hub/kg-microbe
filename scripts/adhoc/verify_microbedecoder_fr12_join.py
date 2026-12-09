@@ -62,6 +62,35 @@ class DigestReader:
         return block
 
 
+def snapshot_witness(ordinal, native_row, subject, audit_path):
+    """Bind the original raw projection and distinguish dependent from independent audit subjects."""
+    source_record = f"sha256:{CSV_SHA}#record={ordinal}"
+    original = joins._snapshot_projection((), source_record, subject, native_row)
+    pairs = sorted([r["source_column"], r["value"]] for r in original)
+    node = joins._snapshot_node(source_record, original)
+    projections = []
+    previous = csv.field_size_limit(max(csv.field_size_limit(), audit_path.stat().st_size))
+    try:
+        audit = authenticated_bytes(audit_path, AUDIT_SHA)
+        for row in csv.DictReader(io.StringIO(audit.decode(), newline=""), delimiter="\t", quoting=csv.QUOTE_NONE):
+            if row["source_record"] != source_record:
+                continue
+            if row["subject"] != subject:
+                raise ValueError("Unexpected original audit subject")
+            if row["source_column"] in BACDIVE_SNAPSHOT_COLUMNS:
+                row["subject"] = node["id"]
+            elif row["source_column"] != "FAPROTAX_Type_of_metabolism":
+                raise ValueError("Unexpected normalization source")
+            projections.append(content_hash(row))
+    finally:
+        csv.field_size_limit(previous)
+    return {
+        "source_values_sha256": content_hash(pairs),
+        "normalization_audit_sha256": AUDIT_SHA,
+        "emitted_audit_row_sha256": sorted(projections),
+    }
+
+
 def main(csv_path, bacdive, paper, gss_path, audit_path):
     """Read original sources and yield the identity summary or its reviewed policy witness."""
     native = {}
@@ -143,26 +172,6 @@ def main(csv_path, bacdive, paper, gss_path, audit_path):
                 gss[row["record_no"]] = content_hash(row)
     if gss != GSS_ROWS:
         raise ValueError("Missing or changed reviewed LPSN records")
-    source_record = f"sha256:{CSV_SHA}#record=1084"
-    original = joins._snapshot_projection((), source_record, "lpsn:8392", selected[1084])
-    pairs = sorted([r["source_column"], r["value"]] for r in original)
-    node = joins._snapshot_node(source_record, original)
-    projections = []
-    previous = csv.field_size_limit(max(csv.field_size_limit(), audit_path.stat().st_size))
-    try:
-        audit = authenticated_bytes(audit_path, AUDIT_SHA)
-        for row in csv.DictReader(io.StringIO(audit.decode(), newline=""), delimiter="\t", quoting=csv.QUOTE_NONE):
-            if row["source_record"] != source_record:
-                continue
-            if row["subject"] != "lpsn:8392":
-                raise ValueError("Unexpected original audit subject")
-            if row["source_column"] in BACDIVE_SNAPSHOT_COLUMNS:
-                row["subject"] = node["id"]
-            elif row["source_column"] != "FAPROTAX_Type_of_metabolism":
-                raise ValueError("Unexpected normalization source")
-            projections.append(content_hash(row))
-    finally:
-        csv.field_size_limit(previous)
     return {
         "decision": {
             "ordinal": 1084,
@@ -180,11 +189,7 @@ def main(csv_path, bacdive, paper, gss_path, audit_path):
             "strain_identity": identity,
             "gss_row_sha256": gss,
             "primary_witness": {"witness_family": "distinct_type_strains", "doi": result["doi"], "pmid": result["id"]},
-            "snapshot_projection": {
-                "source_values_sha256": content_hash(pairs),
-                "normalization_audit_sha256": AUDIT_SHA,
-                "emitted_audit_row_sha256": sorted(projections),
-            },
+            "snapshot_projection": snapshot_witness(1084, selected[1084], "lpsn:8392", audit_path),
         },
     }
 

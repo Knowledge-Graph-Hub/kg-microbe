@@ -35,6 +35,36 @@ def _edge(s, p, o):
 PINNED_MODEL = REPO_ROOT / "data" / "raw" / "biolink-model.yaml"
 
 
+def test_endpoint_diagnostics_count_affected_input_rows(monkeypatch):
+    """Duplicate rows count separately, and a mixed row contributes to both affected populations."""
+    reviewer = _load()
+    predicate = "biolink:subclass_of"
+    strict = "biolink:OntologyClass"
+    taxon = "biolink:OrganismTaxon"
+    monkeypatch.setitem(reviewer.HAND_DOMAIN_RANGE, predicate, ({strict}, {strict}))
+    monkeypatch.setattr(reviewer, "_expand_allowed", set)
+    nodes = [
+        _node("S:taxon", taxon),
+        _node("O:taxon", taxon),
+        _node("X:bad", "biolink:NamedThing"),
+        _node("Y:ok", strict),
+    ]
+    pair = _edge("S:taxon", predicate, "O:taxon")
+    edges = [
+        pair,
+        pair.copy(),
+        _edge("S:taxon", predicate, "X:bad"),
+        _edge("X:bad", predicate, "X:bad"),
+        _edge("Y:ok", predicate, "Y:ok"),
+    ]
+    findings = reviewer.check_domain_range(nodes, edges, verbose=True)
+    allowance, violation = findings
+    assert (allowance.severity, violation.severity) == ("INFO", "WARNING")
+    assert "house allowance counts (edge rows 3, endpoint checks 5, constraint groups 2)" in allowance.message
+    assert "violation counts (edge rows 2, endpoint checks 3, constraint groups 2)" in violation.message
+    assert len(allowance.examples) == len(violation.examples) == 2
+
+
 @unittest.skipUnless(PINNED_MODEL.is_file(), "pinned Biolink model not downloaded")
 class DomainRangeFromTheModelTests(unittest.TestCase):
     """Verdicts come from the pinned model; house rules are visible, not silent."""
@@ -132,6 +162,7 @@ class DomainRangeFromTheModelTests(unittest.TestCase):
         info = [f for f in out.get("INFO", []) if "house allowance" in f.message]
         self.assertEqual(len(info), 1)
         self.assertIn("#643/#1000", info[0].examples[0])
+        self.assertIn("edge rows 1, endpoint checks 2", info[0].message)
 
     def test_a_metpo_predicate_is_judged_by_the_hand_table_and_labelled(self):
         """METPO has no machine-readable domain/range; the table speaks, and says so."""

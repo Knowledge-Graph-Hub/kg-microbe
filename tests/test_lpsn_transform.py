@@ -102,7 +102,7 @@ def test_curated_edge_metadata_is_present_in_output(lpsn_transform):
 
 
 def test_node_fields_are_shaped_correctly(lpsn_transform):
-    """A species row emits id/category/name/description/xref/provided_by."""
+    """LPSN rows emit scientific names at the supplied rank and retain provenance."""
     lpsn_transform.run()
     nodes = {n["id"]: n for n in _read_tsv(lpsn_transform.output_node_file)}
     ecoli = nodes[f"{LPSN_PREFIX}1002"]
@@ -111,6 +111,8 @@ def test_node_fields_are_shaped_correctly(lpsn_transform):
     assert "Migula" in ecoli["description"]
     assert ecoli["xref"].startswith("https://lpsn.dsmz.de/species/")
     assert ecoli["provided_by"] == LPSN_KNOWLEDGE_SOURCE
+    assert nodes[f"{LPSN_PREFIX}1001"]["name"] == "Escherichia"
+    assert nodes[f"{LPSN_PREFIX}1003"]["name"] == "Escherichia coli subsp. inactive"
 
 
 def test_illegitimate_row_is_marked_deprecated(lpsn_transform):

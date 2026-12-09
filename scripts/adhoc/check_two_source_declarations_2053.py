@@ -5,12 +5,15 @@ Input is four original, pre-merge TSVs. Output is a small aggregate JSON receipt
 """
 
 import argparse
+import csv
+import hashlib
+import io
 import json
 from collections import Counter
 from pathlib import Path
 
 from kg_microbe.merge_utils.source_admission import SourceAdmission
-from kg_microbe.utils.source_finalization import SourceFinalizationRequired, graph_rows
+from kg_microbe.utils.source_finalization import SourceFinalizationRequired
 
 PINS = {
     "mediadive_nodes": "52b828d951a4be6c7c733c9de2777d21de70240e7a9376102cd1402600d07948",
@@ -22,25 +25,39 @@ PROTECTED = ("NCBITaxon:", "GO:", "CHEBI:", "MICRO:", "OBI:", "gold:")
 BLOCKER = "CHEBI:60004"
 
 
+def original_rows(guard, path, role):
+    """Read KGX rows from the exact captured bytes whose original SHA-256 was checked."""
+    payload = guard.capture(path, retain=True)
+    if hashlib.sha256(payload).hexdigest() != PINS[role]:
+        raise SourceFinalizationRequired("Different original graph bytes for " + role)
+    with io.TextIOWrapper(io.BytesIO(payload), encoding="utf-8", newline="") as stream:
+        reader = csv.DictReader(stream, delimiter="\t", quoting=csv.QUOTE_NONE)
+        if not reader.fieldnames or len(reader.fieldnames) != len(set(reader.fieldnames)):
+            raise SourceFinalizationRequired(f"{path}: missing or duplicate TSV header")
+        for line, row in enumerate(reader, 2):
+            if None in row or None in row.values():
+                raise SourceFinalizationRequired(f"{path}:{line}: malformed TSV field count")
+            yield row
+
+
 def scan(paths):
     """Count referenced IDs and original declarations cumulatively over the two registered contributors."""
     guard = SourceAdmission()
-    for role, expected in PINS.items():
-        if guard.capture(paths[role])["sha256"] != expected:
-            raise SourceFinalizationRequired("Different original graph bytes for " + role)
     nodes, informative, referenced = set(), set(), set()
     results = {}
     for source in ("mediadive", "chebi"):
         predicates = Counter()
         detail = []
-        for row in graph_rows(paths[source + "_nodes"]):
+        nodes_role = source + "_nodes"
+        for row in original_rows(guard, paths[nodes_role], nodes_role):
             identifier = row["id"]
             nodes.add(identifier)
             if row.get("name") or row.get("category") not in {None, "", "biolink:NamedThing"}:
                 informative.add(identifier)
             if identifier == BLOCKER:
                 detail.append({"name": row["name"], "category": row["category"]})
-        for row in graph_rows(paths[source + "_edges"]):
+        edges_role = source + "_edges"
+        for row in original_rows(guard, paths[edges_role], edges_role):
             endpoints = (row["subject"], row["object"])
             referenced.update(endpoints)
             if BLOCKER in endpoints:

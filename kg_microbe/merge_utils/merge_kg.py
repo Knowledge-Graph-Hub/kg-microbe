@@ -173,6 +173,7 @@ def load_and_merge(
     sources: Optional[List[str]] = None,
     *,
     required_mediadive_ingredient: Optional[str] = None,
+    ingredient_release_gate: Optional[str] = None,
 ) -> nx.MultiDiGraph:
     """
     Load and merge sources defined in the config YAML.
@@ -201,6 +202,15 @@ def load_and_merge(
     _validate_publication_paths(config, Path(yaml_file))
     if sources:
         _assert_sources_exist(yaml_file, sources)
+    candidate_source = None
+    if ingredient_release_gate is not None:
+        from kg_microbe.ingredient_release_acceptance import assess, validate_selection
+
+        candidate_source = validate_selection(config, Path(yaml_file), sources)
+        report, _ = assess(Path(ingredient_release_gate), expected_source=candidate_source)
+        pending = set(report["blockers"]) - {"final_archive_ingredient_occurrences_unverified"}
+        if pending:
+            raise ValueError("Production ingredient acceptance blocked: " + ", ".join(sorted(pending)))
     admission = _assert_sources_finalized(yaml_file, sources)
     if admission is not None:
         # Admission can be expensive. Do not validate destinations from one
@@ -273,6 +283,15 @@ def load_and_merge(
         if registry:
             registry.verify_archive(staged_output)
             admission.verify()
+        if ingredient_release_gate is not None:
+            for destination in staged_destinations.values():
+                report, _ = assess(
+                    Path(ingredient_release_gate),
+                    expected_source=candidate_source,
+                    archive=staged_output / (destination["filename"] + ".tar.gz"),
+                )
+                if not report["production_ready"]:
+                    raise ValueError("Incomplete production ingredient archive: " + ", ".join(report["blockers"]))
         written = _publish_staged_outputs(staged_output, final_output, stats_outputs, failed_stats)
         _warn_about_stale_siblings(final_output, written)
     return merged_graph

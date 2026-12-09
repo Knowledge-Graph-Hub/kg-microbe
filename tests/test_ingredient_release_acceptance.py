@@ -1,0 +1,80 @@
+"""Check occurrence conservation, identity semantics and the ordinary production entry points."""
+
+import io
+import json
+from pathlib import Path
+
+import pytest
+from click.testing import CliRunner
+
+from kg_microbe import ingredient_release_acceptance as gate
+from kg_microbe.merge_utils import merge_kg
+from kg_microbe.run import main
+
+
+def test_approved_source_identity_required_for_each_endpoint():
+    """Bare provider, external, local and permanent identifiers all need reviewed, scope-specific evidence."""
+    owner = gate.jcm.OWNER
+    exact = {(owner, "CHEBI:1234"), (owner, "kgmicrobe.compound:test")}
+    for target in [owner, "CHEBI:1234", "kgmicrobe.compound:test", gate.jcm.SOURCE]:
+        assert gate.identity_status(None, target, exact) == "missing_current_source_identity_review"
+    assert gate.identity_status(owner, owner, exact) == "reviewed_permanent_mim"
+    assert gate.identity_status(owner, "CHEBI:1234", exact) == "reviewed_exact_same_material"
+    assert gate.identity_status(owner, "kgmicrobe.compound:test", exact) == "reviewed_exact_same_material"
+    assert gate.identity_status(owner, "CHEBI:4321", exact) == "endpoint_lacks_reviewed_identity"
+    assert (
+        gate.identity_status(owner, gate.jcm.SOURCE, {(owner, gate.jcm.SOURCE)}) == "endpoint_lacks_reviewed_identity"
+    )
+
+
+def test_graph_edges_cannot_hide_or_relabel_original_occurrences():
+    """Validate each physical location and complete source record independently from its endpoint."""
+    locator, parent = "mediadive.solution:1#recipe/1", "mediadive.solution:1"
+    raw = {"compound_id": 1855, "compound": "test stock"}
+    original = {locator: raw}
+    header = "subject\tpredicate\tobject\tsource_assertion_id\tsource_record\n"
+    row = "\t".join((parent, "biolink:has_part", gate.jcm.OWNER, locator, json.dumps(raw))) + "\n"
+    assert gate.endpoints(io.StringIO(header + row), original) == {locator: gate.jcm.OWNER}
+    for changed in (
+        "",
+        row + row,
+        row.replace("#recipe/1", "#recipe/2"),
+        row.replace("test stock", "different stock"),
+        row.replace("biolink:has_part", "biolink:related_to"),
+        row.replace(parent, "mediadive.solution:2", 1),
+    ):
+        with pytest.raises(ValueError):
+            gate.endpoints(io.StringIO(header + changed), original)
+
+
+def test_preflight_reports_block_and_diagnostic_merge_remains_independent(tmp_path, monkeypatch):
+    """An explicitly selected production profile blocks before KGX; the diagnostic CLI reports the reason."""
+    select = tmp_path / "selector.json"
+    select.write_text("{}")
+    blockers = ["unverified_ingredient_occurrence_identities"]
+    monkeypatch.setattr(gate, "assess", lambda *args, **kwargs: ({"production_ready": False, "blockers": blockers}, []))
+    run = CliRunner().invoke(main, ["check-ingredient-release", str(select), "--show-rows"])
+    assert run.exit_code == 2 and json.loads(run.output)["blockers"] == blockers
+    config = {
+        "configuration": {"output_directory": str(tmp_path / "output")},
+        "merged_graph": {
+            "source": {
+                "mediadive": {
+                    "input": {
+                        "format": "tsv",
+                        "filename": ["data/transformed/mediadive/nodes.tsv", "data/transformed/mediadive/edges.tsv"],
+                    }
+                }
+            },
+            "destination": {"graph": {"format": "tsv", "compression": "tar.gz", "filename": "merged-kg"}},
+        },
+    }
+    monkeypatch.setattr(merge_kg, "parse_load_config", lambda path: config)
+    monkeypatch.setattr(merge_kg, "_validate_publication_paths", lambda *args, **kwargs: None)
+    with pytest.raises(ValueError, match="Production ingredient acceptance blocked"):
+        merge_kg.load_and_merge(str(select), ingredient_release_gate=str(select))
+    with pytest.raises(ValueError, match="complete strict merge"):
+        gate.validate_selection(config, Path(select), ["mediadive"])
+    config["configuration"]["allow_unfinalized_sources"] = True
+    with pytest.raises(ValueError, match="complete strict merge"):
+        gate.validate_selection(config, Path(select), None)

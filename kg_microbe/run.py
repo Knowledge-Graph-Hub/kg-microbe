@@ -119,7 +119,14 @@ def transform(*args, **kwargs) -> None:
     type=click.Choice(["mediadive-1855-source-v2"]),
     help="Require the selected MediaDive source qualification before merging.",
 )
-def merge(yaml: str, processes: int, sources: tuple, require_reviewed_mediadive_ingredient=None) -> None:
+@click.option(
+    "--ingredient-release-gate",
+    type=click.Path(exists=True, dir_okay=False),
+    help="Require production ingredient identity evidence throughout this merge.",
+)
+def merge(
+    yaml: str, processes: int, sources: tuple, require_reviewed_mediadive_ingredient=None, ingredient_release_gate=None
+) -> None:
     """
     Use KGX to load subgraphs to create a merged graph.
 
@@ -140,7 +147,30 @@ def merge(yaml: str, processes: int, sources: tuple, require_reviewed_mediadive_
         if require_reviewed_mediadive_ingredient
         else {}
     )
+    if ingredient_release_gate is not None:
+        selected["ingredient_release_gate"] = ingredient_release_gate
     load_and_merge(yaml, processes, list(sources) or None, **selected)
+
+
+@main.command(name="check-ingredient-release")
+@click.argument("selection", type=click.Path(exists=True, dir_okay=False))
+@click.option("--archive", type=click.Path(exists=True, dir_okay=False))
+@click.option(
+    "--show-rows", is_flag=True, help="Include the occurrence counts and evidence status for each provider endpoint."
+)
+def check_ingredient_release(selection, archive, show_rows):
+    """Audit the selected ingredient release and exit nonzero when production requirements remain open."""
+    import json
+    from pathlib import Path
+
+    from kg_microbe.ingredient_release_acceptance import assess
+
+    report, rows = assess(Path(selection), archive=Path(archive) if archive else None)
+    if show_rows:
+        report["curation_rows"] = rows
+    click.echo(json.dumps(report, indent=2, sort_keys=True))
+    if not report["production_ready"]:
+        raise click.exceptions.Exit(2)
 
 
 @main.command(name="query-organism")

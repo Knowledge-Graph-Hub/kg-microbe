@@ -28,6 +28,7 @@ SOURCE_FIELDS = ("CHEBI_ID", "substrate", "KEGG_ID", "CAS_RN_ID", "EC_ID", "enzy
 POLICY_FIELDS = SOURCE_FIELDS + (
     "correction_id",
     "corrected_chebi_id",
+    "corrected_substrate",
     "withheld_source_fields",
     "reason",
     "evidence_uri",
@@ -53,13 +54,13 @@ def _rows(stream, *, policy=False):
     """Reject ambiguous TSV shape while retaining literal source values and physical ordinals."""
     reader = csv.reader(stream, delimiter="\t")
     header = next(reader, None)
-    required = set(POLICY_FIELDS if policy else ("CHEBI_ID", "EC_ID", "substrate"))
+    required = set(POLICY_FIELDS) - {"corrected_substrate"} if policy else {"CHEBI_ID", "EC_ID", "substrate"}
     if (
         not header
         or len(set(header)) != len(header)
         or any(not value for value in header)
         or not required <= set(header)
-        or (policy and set(header) != required)
+        or (policy and not set(header) <= set(POLICY_FIELDS))
     ):
         raise ValueError("Invalid EC substrate correction policy/source header")
     previous_line = reader.line_num
@@ -76,6 +77,7 @@ def load_policy(stream):
     policies = []
     seen_ids, seen_rows, seen_assays = set(), set(), set()
     for _, rule in _rows(stream, policy=True):
+        label = rule.get("corrected_substrate", "")
         original = {key: rule[key] for key in SOURCE_FIELDS}
         identity = tuple(original.values())
         if (
@@ -83,6 +85,8 @@ def load_policy(stream):
             or not re.fullmatch(r"CHEBI:[1-9][0-9]*", rule["CHEBI_ID"])
             or not re.fullmatch(r"CHEBI:[1-9][0-9]*", rule["corrected_chebi_id"])
             or rule["corrected_chebi_id"] == rule["CHEBI_ID"]
+            or label != label.strip()
+            or any(character in label for character in "\t\r\n")
             or rule["withheld_source_fields"] not in ("", "KEGG_ID")
             or (rule["withheld_source_fields"] and not rule["KEGG_ID"])
             or not re.fullmatch(r"EC:[0-9]+(?:\.[0-9-]+){3}", rule["EC_ID"])
@@ -143,6 +147,8 @@ def apply_corrections(source_rows, policies, *, knowledge_source):
             original = {key: rule[key] for key in SOURCE_FIELDS}
             target_corrected = {**original, "CHEBI_ID": rule["corrected_chebi_id"]}
             expected = dict(target_corrected)
+            if rule.get("corrected_substrate"):
+                expected["substrate"] = rule["corrected_substrate"]
             if rule["withheld_source_fields"]:
                 expected[rule["withheld_source_fields"]] = ""
             if row in (original, target_corrected, expected):

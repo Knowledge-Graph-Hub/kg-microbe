@@ -58,7 +58,12 @@ from kg_microbe.transform_utils.bacdive.emission import (
     resolution_asserts_a_parent,
 )
 from kg_microbe.transform_utils.bacdive.emission import StrainProvenanceWriter as _StrainProvenanceWriter
-from kg_microbe.transform_utils.bacdive.references import item_publications, reference_dois
+from kg_microbe.transform_utils.bacdive.references import (
+    item_publications,
+    publication_doi,
+    reference_dois,
+    reference_key,
+)
 from kg_microbe.transform_utils.constants import (
     ACTIVITY_KEY,
     AGENT_TYPE_COLUMN,
@@ -1715,20 +1720,21 @@ class BacDiveTransform(Transform):
             references = [references]
         if not isinstance(references, list):
             return record
-        owners = [r for r in references if isinstance(r, dict) and str(r.get("@id")) == "43764"]
-        if len(owners) != 1 or reference_dois({"Reference": owners}).get("43764") != "doi:10.1099/ijsem.0.000818":
+        owners = [r for r in references if isinstance(r, dict) and reference_key(r.get("@id")) == "43764"]
+        if len(owners) != 1 or publication_doi(owners[0].get("doi/url")) != "doi:10.1099/ijsem.0.000818":
             return record
         morphology = record.get("Morphology")
         if not isinstance(morphology, dict) or "cell morphology" not in morphology:
             return record
 
         def reviewed_owner(item):
+            """Preserve other fields and any independently referenced morphology observations."""
             if isinstance(item, list):
                 return [reviewed_owner(member) for member in item]
             if isinstance(item, dict) and item.get("cell shape") == "coccus-shaped":
                 refs = item.get("@ref")
                 refs = refs if isinstance(refs, list) else [refs]
-                if [str(k) for k in refs] == ["43764"]:
+                if len(refs) == 1 and reference_key(refs[0]) == "43764":
                     # The paper's formal description supports METPO:1000688.
                     # This stream represents BacDive assertions, so it must not
                     # emit the paper's different object as a direct observation.

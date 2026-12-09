@@ -15,7 +15,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from kg_microbe.transform_utils.bacdive import bacdive
+from kg_microbe.transform_utils.bacdive import bacdive, references
 from kg_microbe.transform_utils.bacdive.emission import StrainProvenanceWriter
 from kg_microbe.transform_utils.transform import Transform
 
@@ -97,6 +97,7 @@ def replay(raw, scratch, ids):
             "printed_page": 960,
         },
         "producer_module_sha256": sha(Path(bacdive.__file__).read_bytes()),
+        "reference_module_sha256": sha(Path(references.__file__).read_bytes()),
     }
 
 

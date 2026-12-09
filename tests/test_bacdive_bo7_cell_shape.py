@@ -97,3 +97,18 @@ def test_unreviewed_sources_and_terms_stay_unchanged(record, changed):
     else:
         record["Reference"].append(record["Reference"][0].copy())
     assert BacDiveTransform._bo7_shape_projection(record) == record
+
+
+def test_single_normalized_reference_on_both_sides(record, tmp_path):
+    """An unambiguous normalized key identifies the same source on both sides."""
+    record["Reference"][0]["@id"] = " 043764 "
+    record["Morphology"]["cell morphology"]["@ref"] = ["0043764"]
+    assert native_shape_output(record, "132413", tmp_path) == []
+
+
+@pytest.mark.parametrize("duplicate_doi", ["10.1000/other", "10.1099/ijsem.0.000818", None])
+def test_normalized_duplicate_owner_keeps_observation(record, tmp_path, duplicate_doi):
+    """A second reference with the same normalized identity prevents the finite disposition."""
+    record["Reference"].append({"@id": " 043764 ", "doi/url": duplicate_doi})
+    rows = native_shape_output(record, "132413", tmp_path)
+    assert [row[2] for row in rows] == ["METPO:1000668"]

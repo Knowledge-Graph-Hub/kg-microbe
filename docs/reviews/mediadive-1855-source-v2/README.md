@@ -33,3 +33,33 @@ source graph readback from the same successor generation.
 PYTHONPATH=. python -B scripts/adhoc/replay_mediadive_1855_source.py --mim-root "$MIM_ROOT" --package "$MIM_PACKAGE" --python "$MIM_PYTHON" --raw "$MEDIADIVE_RAW" --output "$KGM_CASE"
 PYTHONPATH=. python -B scripts/adhoc/check_ordinary_mediadive_1855.py "$ORDINARY_MEDIADIVE" "$ORDINARY_READBACK" "$KGM_CASE"
 ```
+
+## Ordinary successor source on M5
+
+The ordinary transform at `d21ac8155d52adbcaa11d0309e0a01b75ceb843f`
+selected the original-position ledger and the same successor mapping pair.
+The source run at `31e8004bc06e10be91c1fa116546b1623f88a8de` and a fresh
+run at the corrected revision produced identical graph member hashes. Native source
+finalization succeeded for 32,069 nodes and 114,163 edges. Comparing every
+original ingredient assertion against the preceding ordinary graph found
+35,133 occurrences across 1,214 source IDs. Exactly eleven changed endpoints,
+all from provider 1855 to `MIM.ingredient:0002625`. All 35,122 other
+occurrences and every complete original provider record agree. The number
+of IDs using only the provider endpoint falls from 424 to 423.
+[Identifier counts and physical graph member hashes](ordinary-selected-comparison.json)
+
+```sh
+poetry run kg transform -s mediadive -i "$MEDIADIVE_RAW" -o data/transformed --reviewed-mediadive-ingredient mediadive-1855-source-v2
+PYTHONPATH=. python -B scripts/adhoc/compare_ordinary_jcm_403_graphs.py "$PREVIOUS_MEDIADIVE" data/transformed/mediadive
+poetry run kg merge -p 1 -y merge.yaml --require-reviewed-mediadive-ingredient mediadive-1855-source-v2
+```
+
+The last command stopped before KGX. The retained ontology generation binds
+the UPA policy to its historical checkout. With only MediaDive selected, strict
+freshness also rejected the historical ontology producer directory as an
+upstream of the freshly finalized source. A complete candidate archive therefore
+requires regenerated upstreams, a successful strict merge, and readback of all
+eleven positions from its compressed graph members. The compressed and loose
+publication checks have regression coverage for a changed endpoint.
+[Upstream regeneration](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/1995) ·
+[Complete graph and registry admission](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/1939)

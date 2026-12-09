@@ -3,11 +3,13 @@ Reopen the actual NaCl-only source replay (MIM #1933, 2026-12-09).
 
 Inputs are the original finalized v5 source and the finalized v6 source.
 Output is a material-only aggregate receipt; raw graph rows remain private.
+The producer receipt uses the native declaration and actual Git root (#2122).
 """
 
 import argparse
 import csv
 import json
+import subprocess
 from collections import Counter
 from pathlib import Path
 
@@ -17,6 +19,7 @@ from kg_microbe.transform_utils.mediadive.mediadive import MediaDiveTransform
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.source_finalization import verify_finalized_source_files
 from scripts.adhoc.prepare_nacl_successor_inputs import MARKER, ROLE, V5, require, write
+from scripts.adhoc.stage_nested_stock_successor import candidate_git
 
 CONTROL = "mediadive.solution:171#recipe/3"
 
@@ -83,6 +86,14 @@ def compare(args):
     marker_path = source / "source_finalization.json"
     raw = guard.capture(marker_path, retain=True)
     marker = read_json(raw)
+    producer_root = source.parents[2]
+    producer = marker["producer_code"]
+    require(
+        Path(producer["directory"]) == producer_root / "kg_microbe/transform_utils/mediadive",
+        "different physical producer root",
+    )
+    git = candidate_git(producer_root)
+    revision = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()  # noqa: S603
     verify_finalized_source_files([source / "nodes.tsv", source / "edges.tsv"])
     MediaDiveTransform.verify_recorded_native_inputs(marker, marker_path, admission=guard)
     profile = marker["producer_native_inputs"]["reviewed_ingredient_profile"]
@@ -106,9 +117,14 @@ def compare(args):
             )
         tables[name] = compare_tables(previous, source, name, positions)
     guard.verify()
+    require(
+        subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip() == revision,  # noqa: S603
+        "producer checkout moved during comparison",
+    )
     return {
         "scope": "finalized_mediadive_source_only",
-        "producer_revision": marker.get("producer", {}),
+        "producer_code": producer,
+        "producer_checkout_revision": revision,
         "previous_finalization_sha256": MARKER,
         "source_finalization_sha256": content_sha256(raw),
         "manifest_sha256": args.manifest_sha256,

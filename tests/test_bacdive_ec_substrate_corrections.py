@@ -18,6 +18,16 @@ from tests.test_bacdive_run_references import FIXTURE as RECORDS
 from tests.test_bacdive_run_references import _run_fixture
 
 FIXTURE = Path(__file__).parent / "resources/bacdive_ec_substrate_corrections/authority.json"
+PHOSPHATE = {
+    "CHEBI_ID": "CHEBI:1744",
+    "substrate": "Para-nitrophenylphosphate (4-nitrophenyl phos",
+    "KEGG_ID": "KEGG:C03360",
+    "CAS_RN_ID": "CAS-RN:330-13-2",
+    "EC_ID": "EC:3.1.3.1",
+    "enzyme": "alkaline phosphatase",
+    "pseudo_CURIE": "kgmicrobe.assay:API_NH_PAL",
+    "reaction_name": "Alkaline phosphatase",
+}
 
 
 def _evidence():
@@ -53,7 +63,7 @@ def _write_source(path, rows):
         writer.writerows(row for _, row in rows)
 
 
-def _run(tmp_path, monkeypatch, rows, records=None, during_prepare=None):
+def _run(tmp_path, monkeypatch, rows, records=None, during_prepare=None, policy_path=correction.POLICY_PATH):
     """Run the existing tiny real producer fixture, injecting only its finite legacy source table."""
     real_prepare = correction.prepare_corrections
     captured = []
@@ -62,7 +72,7 @@ def _run(tmp_path, monkeypatch, rows, records=None, during_prepare=None):
         """Use actual snapshots and correction after writing a synthetic source before its read."""
         _write_source(legacy_path, rows)
         captured.append(transform)
-        result = real_prepare(transform, legacy_path)
+        result = real_prepare(transform, legacy_path, policy_path=policy_path)
         if during_prepare:
             during_prepare(transform, legacy_path, result)
         return result
@@ -73,10 +83,11 @@ def _run(tmp_path, monkeypatch, rows, records=None, during_prepare=None):
 
 
 def test_policy_exact_original_cells_and_independent_stereostructures():
-    """Four original rows match four finite rules; the two molecular stereoisomers never collapse."""
+    """Each rule has a complete reviewed source row and the two stereoisomers remain distinct."""
     evidence = _evidence()
+    expected_rows = [row for _, row in _originals()] + [PHOSPHATE]
     assert {tuple(rule[key] for key in correction.SOURCE_FIELDS) for rule in _policy()} == {
-        tuple(row[key] for key in correction.SOURCE_FIELDS) for _, row in _originals()
+        tuple(row[key] for key in correction.SOURCE_FIELDS) for row in expected_rows
     }
     native = {
         item["node"]["id"].rsplit("_", 1)[-1]: item["node"]
@@ -144,11 +155,68 @@ def test_duplicates_and_already_corrected_rows_keep_full_multiplicity():
     assert all(entry["status"] == "already_corrected" for entry in second_audit)
 
 
+def test_api_nh_pal_emits_registry_identity_and_label(tmp_path, monkeypatch):
+    """Read the actual producer files and retain the literal mismatched raw cells in the audit."""
+    transform, edges, nodes = _run(tmp_path, monkeypatch, [(307, PHOSPHATE)])
+    assert [(row["subject"], row["predicate"], row["object"]) for row in edges] == [
+        ("EC:3.1.3.1", "biolink:has_input", "CHEBI:17440")
+    ]
+    assert [(node["id"], node["name"]) for node in nodes] == [("CHEBI:17440", "4-nitrophenyl phosphate")]
+    (entry,) = graph_rows(transform.output_dir / correction.AUDIT_FILE)
+    assert json.loads(entry["source_row_json"]) == PHOSPHATE
+    assert entry["status"] == "corrected"
+    verify_producer_audits(transform)
+
+
+def test_phosphate_rule_preserves_prior_policy_and_unrelated_source_rows(tmp_path, monkeypatch):
+    """Compare the complete mapping and both saved producer graphs against the prior policy schema."""
+    legacy_fields = [field for field in correction.POLICY_FIELDS if field != "corrected_substrate"]
+    prior_policy = tmp_path / "prior.tsv"
+    with prior_policy.open("w", newline="") as prior:
+        writer = csv.DictWriter(prior, fieldnames=legacy_fields, delimiter="\t", extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rule for rule in _policy() if rule["pseudo_CURIE"] != PHOSPHATE["pseudo_CURIE"])
+    legacy_path = Path(producer.__file__).parent / "tmp" / producer.BACDIVE_MAPPING_FILE
+    with legacy_path.open() as source:
+        originals = list(correction._rows(source))
+    with prior_policy.open() as prior:
+        baseline, old_audit = _apply(originals, correction.load_policy(prior))
+    corrected, new_audit = _apply(originals)
+    differences = [(old, new) for old, new in zip(baseline, corrected, strict=True) if old != new]
+    expected = {**PHOSPHATE, "CHEBI_ID": "CHEBI:17440", "substrate": "4-nitrophenyl phosphate"}
+    assert differences == [(PHOSPHATE, expected)]
+    (entry,) = [item for item in new_audit if item not in old_audit]
+    assert entry["source_line"] == "307"
+    assert [item for item in new_audit if item != entry] == old_audit
+    before, after = tmp_path / "before", tmp_path / "after"
+    before.mkdir()
+    after.mkdir()
+    _, old_edges, old_nodes = _run(before, monkeypatch, originals, policy_path=prior_policy)
+    _, new_edges, new_nodes = _run(after, monkeypatch, originals)
+    (old_edge,) = [row for row in old_edges if row["object"] == PHOSPHATE["CHEBI_ID"]]
+    (old_node,) = [row for row in old_nodes if row["id"] == PHOSPHATE["CHEBI_ID"]]
+    assert old_edge["subject"] == PHOSPHATE["EC_ID"] and old_node["name"] == PHOSPHATE["substrate"]
+    expected_edge = {**old_edge, "object": expected["CHEBI_ID"]}
+    expected_node = {**old_node, "id": expected["CHEBI_ID"], "name": expected["substrate"]}
+    assert Counter(tuple(r.items()) for r in new_edges) == Counter(
+        tuple((expected_edge if r == old_edge else r).items()) for r in old_edges
+    )
+    assert Counter(tuple(r.items()) for r in new_nodes) == Counter(
+        tuple((expected_node if r == old_node else r).items()) for r in old_nodes
+    )
+    for row in (expected, {**PHOSPHATE, "CHEBI_ID": "CHEBI:17440"}):
+        replay, replay_audit = _apply([(307, row)])
+        assert replay == [expected]
+        assert replay_audit[0]["status"] == ("already_corrected" if row == expected else "corrected")
+
+
 @pytest.mark.parametrize(
     "field,value",
     [
         ("corrected_chebi_id", "CHEBI:54684"),
         ("corrected_chebi_id", "CHEBI:x"),
+        ("corrected_substrate", " "),
+        ("corrected_substrate", "phos\tphate"),
         ("withheld_source_fields", "EC_ID"),
         ("evidence_uri", ""),
         ("reason", ""),

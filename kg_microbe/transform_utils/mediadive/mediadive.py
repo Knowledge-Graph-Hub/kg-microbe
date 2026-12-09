@@ -263,6 +263,7 @@ class MediaDiveTransform(Transform):
         self.reviewed_ingredient_profile = None
         self._reviewed_ingredient_positions = None
         self.reviewed_coordinate_path = None
+        self.reviewed_additional_coordinate_path = None
         self._reviewed_water_positions = None
         # Extend edge schema with `value`/`unit` so solution→ingredient edges
         # can carry the recipe's amount + unit (g/l, mmol/l, ml/l, ...).
@@ -385,7 +386,8 @@ class MediaDiveTransform(Transform):
         snapshots = report["consumed_inputs"]
         selected = report["producer_native_inputs"].get("reviewed_ingredient_profile")
         if "reviewed_ingredient_profile" in report["producer_native_inputs"] or any(
-            role in snapshots for role in (*reviewed_ingredient.FILES, water_coordinates.ROLE)
+            role in snapshots
+            for role in (*reviewed_ingredient.FILES, water_coordinates.ROLE, water_coordinates.ADDITIONAL_ROLE)
         ):
             reviewed_ingredient.require(selected in reviewed_ingredient.PROFILES, "missing or unknown selection")
             reviewed_ingredient.check_inputs(snapshots)
@@ -1297,7 +1299,7 @@ class MediaDiveTransform(Transform):
                 self.reviewed_ingredient_profile in reviewed_ingredient.PROFILES, "unknown selection"
             )
             self._reviewed_ingredient_positions = reviewed_ingredient.load(self)
-            if self.reviewed_ingredient_profile == water_coordinates.PROFILE:
+            if water_coordinates.coverage_roles(self.reviewed_ingredient_profile):
                 self._reviewed_water_positions = water_coordinates.load(self)
         self.verify_consumed_inputs()
 

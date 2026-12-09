@@ -86,6 +86,11 @@ def download(*args, **kwargs) -> None:
     type=click.Path(exists=True, dir_okay=False),
     help="Supply the native MIM source-coordinate-coverage.json for the reviewed water profile.",
 )
+@click.option(
+    "--reviewed-mediadive-additional-coordinate-coverage",
+    type=click.Path(exists=True, dir_okay=False),
+    help="Supply the separate, five-position MIM coverage for the composed water profile.",
+)
 @show_status_option
 def transform(*args, **kwargs) -> None:
     """

@@ -331,6 +331,7 @@ def _run_one(
     *,
     reviewed_mediadive_ingredient: Optional[str] = None,
     reviewed_mediadive_coordinate_coverage: Optional[str] = None,
+    reviewed_mediadive_additional_coordinate_coverage: Optional[str] = None,
 ) -> None:
     """Run one registered source, or one ontology by name, and report what it wrote."""
     if source in DATA_SOURCES:
@@ -338,6 +339,7 @@ def _run_one(
         if reviewed_mediadive_ingredient is not None:
             t.reviewed_ingredient_profile = reviewed_mediadive_ingredient
             t.reviewed_coordinate_path = reviewed_mediadive_coordinate_coverage
+            t.reviewed_additional_coordinate_path = reviewed_mediadive_additional_coordinate_coverage
         _invalidate_fingerprint(t)
         t.run(show_status=show_status)
         _finalize_output(t)
@@ -388,6 +390,7 @@ def transform(
     show_status: bool = True,
     reviewed_mediadive_ingredient: Optional[str] = None,
     reviewed_mediadive_coordinate_coverage: Optional[str] = None,
+    reviewed_mediadive_additional_coordinate_coverage: Optional[str] = None,
 ) -> None:
     """
     Transform based on resource and class declared in DATA_SOURCES.
@@ -422,13 +425,23 @@ def transform(
     withdrawn too. (A Bakta dataset left over inside a later run is #1458.)
     """
     explicit = bool(sources)
-    if reviewed_mediadive_ingredient is not None or reviewed_mediadive_coordinate_coverage is not None:
+    if any(
+        value is not None
+        for value in (
+            reviewed_mediadive_ingredient,
+            reviewed_mediadive_coordinate_coverage,
+            reviewed_mediadive_additional_coordinate_coverage,
+        )
+    ):
         from kg_microbe.transform_utils.mediadive import reviewed_ingredient, water_coordinates
 
         if reviewed_mediadive_ingredient not in reviewed_ingredient.PROFILES or (sources and MEDIADIVE not in sources):
             raise ValueError("Select the enrolled ingredient review with the MediaDive source")
-        if (reviewed_mediadive_ingredient == water_coordinates.PROFILE) != bool(reviewed_mediadive_coordinate_coverage):
+        roles = water_coordinates.coverage_roles(reviewed_mediadive_ingredient)
+        if (water_coordinates.ROLE in roles) != bool(reviewed_mediadive_coordinate_coverage):
             raise ValueError("The reviewed water profile requires its native coordinate coverage file")
+        if (water_coordinates.ADDITIONAL_ROLE in roles) != bool(reviewed_mediadive_additional_coordinate_coverage):
+            raise ValueError("The composed water profile requires its additional native coordinate coverage file")
     if not sources:
         # run all sources
         sources = [source for source in DATA_SOURCES if source not in EXPLICIT_ONLY_SOURCES]
@@ -531,6 +544,10 @@ def transform(
             )
             if selection and reviewed_mediadive_coordinate_coverage is not None:
                 selection["reviewed_mediadive_coordinate_coverage"] = reviewed_mediadive_coordinate_coverage
+            if selection and reviewed_mediadive_additional_coordinate_coverage is not None:
+                selection["reviewed_mediadive_additional_coordinate_coverage"] = (
+                    reviewed_mediadive_additional_coordinate_coverage
+                )
             _run_one(source, input_dir, output_dir, show_status, **selection)
             # Defence in depth with the add below: a failed single ontology marks
             # `ontologies` unavailable, and a later successful ontologies run in

@@ -1,0 +1,15 @@
+{
+  "added_owner_nodes": [],
+  "additional_source_open": 0,
+  "additional_source_positions": 0,
+  "changed_endpoints": {},
+  "graph_edges": 114163,
+  "graph_file_hashes": {
+    "edges.tsv": "7d38734fe9f4970dbd52761491c902e29aeb84dde1e8d50645b3bcbc3e8967f0",
+    "nodes.tsv": "209ed5795d15404924ac4a87458b8dec5425c2aa842370c3a7818be41af13f7b"
+  },
+  "new_graph_nodes": 32071,
+  "new_input_manifest_sha256": "c7cbd0604d3ec2194cb3691e345882b302c1fbfef1f9caa689669363b6e365a2",
+  "old_input_manifest_sha256": "c7cbd0604d3ec2194cb3691e345882b302c1fbfef1f9caa689669363b6e365a2",
+  "previous_graph_nodes": 32071
+}

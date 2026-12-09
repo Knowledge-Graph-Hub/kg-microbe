@@ -152,6 +152,23 @@ def merge(
     load_and_merge(yaml, processes, list(sources) or None, **selected)
 
 
+@main.command(name="inspect-bacdive-materials")
+@click.option("--kg-input", required=True, type=click.Path(exists=True, file_okay=False))
+@click.option("--inventory", required=True, type=click.Path(exists=True, file_okay=False))
+@click.option("--mim-input", required=True, type=click.Path(exists=True, file_okay=False))
+@click.option("--archive", required=True, type=click.Path(exists=True, dir_okay=False))
+@click.option("--source-key", help="Limit readback to one exact enrolled provider key.")
+def inspect_bacdive_materials(kg_input, inventory, mim_input, archive, source_key):
+    """Inspect native BacDive chemical nodes for the frozen December MIM proposals."""
+    import json
+    from pathlib import Path
+
+    from kg_microbe.bacdive_material_review import inspect_materials
+
+    report = inspect_materials(Path(kg_input), Path(inventory), Path(mim_input), Path(archive), source_key)
+    click.echo(json.dumps(report, indent=2, sort_keys=True))
+
+
 @main.command(name="check-ingredient-release")
 @click.argument("selection", type=click.Path(exists=True, dir_okay=False))
 @click.option("--archive", type=click.Path(exists=True, dir_okay=False))

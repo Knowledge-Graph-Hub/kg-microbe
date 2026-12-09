@@ -28,14 +28,18 @@ def original_and_derived():
         "source_assertion_id": locator,
         "source_record": gate.canonical_json(raw).decode(),
     }
+    for column, field in (("value", "amount"), ("unit", "unit"), ("g_l", "g_l"), ("mmol_l", "mmol_l")):
+        if raw.get(field) is not None:
+            native[column] = str(raw[field])
     return positions, originals, native, positions.edge(locator, native["source_record"])
 
 
 def graph_bytes(rows):
     """Produce literal KGX TSV so both physical census entry points read the same cells."""
     output = io.StringIO(newline="")
+    columns = dict.fromkeys(key for row in rows for key in row)
     writer = csv.DictWriter(
-        output, fieldnames=tuple(rows[0]), delimiter="\t", quoting=csv.QUOTE_NONE, quotechar=None, lineterminator="\n"
+        output, fieldnames=columns, delimiter="\t", quoting=csv.QUOTE_NONE, quotechar=None, lineterminator="\n"
     )
     writer.writeheader()
     writer.writerows(rows)

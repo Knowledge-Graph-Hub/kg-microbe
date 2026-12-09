@@ -1590,7 +1590,9 @@ def _chebi_db_release(db_path: str) -> Optional[str]:
     return m.group(1) if m else None
 
 
-def assert_chebi_version_alignment(db_path: str, strict: Optional[bool] = None) -> None:
+def assert_chebi_version_alignment(
+    db_path: str, strict: Optional[bool] = None, *, source_path: Optional[Path] = None
+) -> None:
     """
     Guard that the ChEBI lookup DB matches the transform's OWL release.
 
@@ -1608,14 +1610,16 @@ def assert_chebi_version_alignment(db_path: str, strict: Optional[bool] = None) 
 
     :param db_path: Path to ``chebi.db``.
     :param strict: Override the env var / default strictness.
+    :param source_path: Optional OWL in the producer's selected raw directory.
     :raises RuntimeError: On mismatch when strict.
     """
     from kg_microbe.transform_utils.constants import CHEBI_SOURCE
 
     strict = _version_check_strict("KG_CHEBI_VERSION_CHECK", strict, default_strict=False)
-    if not CHEBI_SOURCE:
+    source_path = source_path if source_path is not None else CHEBI_SOURCE
+    if not source_path:
         return
-    owl_release = _chebi_release_from_owl(Path(CHEBI_SOURCE), prefer_archive=True)
+    owl_release = _chebi_release_from_owl(Path(source_path), prefer_archive=True)
     db_release = _chebi_db_release(db_path)
     if owl_release and db_release and owl_release != db_release:
         msg = (
@@ -2258,7 +2262,7 @@ def _run_semsql_build(
     )
 
 
-def _ensure_chebi_db(db_path: str) -> DbEnsureResult:
+def _ensure_chebi_db(db_path: str, *, source_path: Optional[Path] = None) -> DbEnsureResult:
     """
     Build the ChEBI SemSQL DB from ``chebi.owl``; return True if usable.
 
@@ -2274,12 +2278,13 @@ def _ensure_chebi_db(db_path: str) -> DbEnsureResult:
     unavailable.
 
     :param db_path: Target path for ``chebi.db``.
+    :param source_path: Plain OWL locator in the producer's selected raw directory.
     :return: Whether a usable DB exists at db_path, and whether this call built it.
     """
     from kg_microbe.transform_utils.constants import CHEBI_SOURCE
 
     min_size = _CHEBI_DB_MIN_SIZE
-    owl_source = Path(CHEBI_SOURCE) if CHEBI_SOURCE else None
+    owl_source = source_path or (Path(CHEBI_SOURCE) if CHEBI_SOURCE else None)
     owl_release = _chebi_release_from_owl(owl_source, prefer_archive=True) if owl_source else None
     _note_orphaned_prev(db_path)
     if _servable_db(db_path, min_size, "chebi"):

@@ -11,6 +11,8 @@ from kg_microbe.transform_utils.microbedecoder.crosswalk_quarantine import (
     ASSEMBLY_REVIEWS,
     ASSEMBLY_REVIEWS_SHA256,
     ASSEMBLY_SOURCE_SHA256,
+    FOUR_SOURCE_REVIEWS,
+    FOUR_SOURCE_REVIEWS_SHA256,
     CrosswalkQuarantine,
     QuarantinePolicy,
 )
@@ -48,7 +50,39 @@ def test_substituted_review_rejected_even_for_an_unrelated_fixture_source(tmp_pa
         )
 
 
-def test_supplement_dispatches_both_exact_columns_and_preserves_adjacent_record(tmp_path, monkeypatch):
+def test_four_source_numeric_and_gold_origins_remain_distinct():
+    """Check eight original source occurrences and four separately retained assemblies."""
+    data = FOUR_SOURCE_REVIEWS.read_bytes()
+    assert hashlib.sha256(data).hexdigest() == FOUR_SOURCE_REVIEWS_SHA256
+    cases = json.loads(data)["cases"]
+    expected_originals = {
+        "15348": (7682711, 7682712, 7682713),
+        "15362": (7750708, 7750709, 7750710),
+        "20503": (7961830, 7961831, 7961832),
+        "20527": (7779193, 7779194, 7779195),
+    }
+    assert set(cases) == set(expected_originals)
+    unique = set()
+    for n, (numeric, gold, assembly) in expected_originals.items():
+        case = cases[n]
+        numeric_row, gold_row, assembly_row = [
+            case[k] for k in ("numeric_original", "gold_original", "assembly_original")
+        ]
+        assert tuple(int(r["row_number"]) for r in (numeric_row, gold_row, assembly_row)) == (numeric, gold, assembly)
+        assert (
+            numeric_row["target"]
+            == case["gold_declaration"]["xref"]
+            == "NCBITaxon:" + case["native"]["NCBI_Taxonomy_ID"]
+        )
+        assert (gold_row["original_object"] or gold_row["target"]) == case["gold_declaration"]["id"]
+        assert bool(gold_row["original_object"]) == (n == "15362")
+        assert assembly_row["target"] == "ncbi.assembly:" + case["assembly"]["accession"]
+        unique.update(r["occurrence_id"] for r in (numeric_row, gold_row, assembly_row))
+    assert len(unique) == 12
+
+
+@pytest.mark.parametrize("group", ["2109", "edge-470"])
+def test_supplement_dispatches_both_exact_columns_and_preserves_adjacent_record(tmp_path, monkeypatch, group):
     """Two source tokens dispatch once; the identical neighbor, assembly and BacDive links survive."""
     import csv
 
@@ -71,21 +105,33 @@ def test_supplement_dispatches_both_exact_columns_and_preserves_adjacent_record(
         }
     }
     payload = json.dumps(metadata)
-    supplement_sha = hashlib.sha256(payload.encode()).hexdigest()
-    monkeypatch.setattr(guards, "ASSEMBLY_REVIEWS_SHA256", supplement_sha)
+    empty = '{"cases": {}}'
+    old, new = (payload, empty) if group == "2109" else (empty, payload)
+    monkeypatch.setattr(guards, "ASSEMBLY_REVIEWS_SHA256", hashlib.sha256(old.encode()).hexdigest())
+    monkeypatch.setattr(guards, "FOUR_SOURCE_REVIEWS_SHA256", hashlib.sha256(new.encode()).hexdigest())
     monkeypatch.setattr(guards, "ASSEMBLY_SOURCE_SHA256", source_sha)
+    with pytest.raises(ValueError, match="requires its reviewed assembly crosswalks"):
+        CrosswalkQuarantine(
+            policy,
+            policy_path.with_name(policy.decisions_file),
+            policy_path.with_name(policy.evidence_file),
+            assembly_reviews=io.StringIO(old),
+        )
     guard = CrosswalkQuarantine(
         policy,
         policy_path.with_name(policy.decisions_file),
         policy_path.with_name(policy.evidence_file),
-        assembly_reviews=io.StringIO(payload),
+        assembly_reviews=io.StringIO(old),
+        four_source_reviews=io.StringIO(new),
     )
     with raw.open() as source:
         guard.preflight(source, source_sha, {})
     source_record = f"sha256:{source_sha}#record=1"
     for field, token, target in (("NCBI_Taxonomy_ID", "42", "NCBITaxon:42"), ("GOLD_Organism_ID", "Go77", "gold:Go77")):
         assert guard.match(f"sha256:{source_sha}#record=2", native, "lpsn:1", field, token, target) is None
-        assert guard.match(source_record, native, "lpsn:1", field, token, target).object == target
+        matched = guard.match(source_record, native, "lpsn:1", field, token, target)
+        assert matched.object == target
+        assert matched.witness_id == f"assembly-{group}-1-{field}"
     assert guard.match(source_record, native, "lpsn:1", "BacDive_ID", "14", "kgmicrobe.strain:bacdive_14") is None
     guard.require_complete()
     with pytest.raises(ValueError, match="complete record"):
@@ -117,3 +163,25 @@ def test_alias_reader_consumes_the_exact_authenticated_bytes(tmp_path, monkeypat
     assert declared == {"ncbi.assembly:GCA_000192295.2"}
     with pytest.raises(ValueError, match="Changed native source"):
         replay.checked_assembly_aliases(nodes, tmp_path)
+
+
+def test_four_source_replay_authenticates_the_named_checkout_and_both_live_inputs(tmp_path, monkeypatch):
+    """Reject swapped arms and external file mutation, and bind the immutable bytes supplied to the guard."""
+    from scripts.adhoc import replay_assembly_crosswalk_quarantine_2109 as replay
+
+    for wrong in ("parent", "candidate", "default-master", "reviewed-2109"):
+        with pytest.raises(ValueError, match="explicit arm"):
+            replay.inputs_for_arm("four-source-canary", wrong)
+    original = tmp_path / "four.json"
+    original.write_bytes(FOUR_SOURCE_REVIEWS.read_bytes())
+    monkeypatch.setattr(replay.quarantine, "FOUR_SOURCE_REVIEWS", original)
+    inputs, identities = replay.inputs_for_arm("four-source-controls", "reviewed-four")
+    original.write_bytes(b"{}")
+    assert identities == {
+        "assembly_reviews": ASSEMBLY_REVIEWS_SHA256,
+        "four_source_reviews": FOUR_SOURCE_REVIEWS_SHA256,
+    }
+    for key, stream in inputs.items():
+        assert hashlib.sha256(stream.read().encode()).hexdigest() == identities[key]
+    with pytest.raises(ValueError, match="Changed native source"):
+        replay.inputs_for_arm("four-source-canary", "reviewed-four")

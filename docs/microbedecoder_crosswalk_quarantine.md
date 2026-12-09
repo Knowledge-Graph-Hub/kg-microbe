@@ -110,3 +110,45 @@ python scripts/adhoc/audit_two_microbedecoder_ncbi_source_rows_20261209.py \
 ```
 
 Use `--phase both` to recreate the complete reviewed evidence file. The KG-Microbe environment can separately run `scripts/adhoc/replay_assembly_crosswalk_quarantine_2109.py --data "$KG_DATA" --phase canary --arm candidate`, then `--phase neighbors`. This samples the native crosswalk emitter after complete input preflight. The original September graph still contains these four links. Verifying a successor graph requires a new release artifact.
+
+## Four additional assembly-supported corrections
+
+The frozen September CSV assigns an NCBI taxid and a GOLD organism from a different genus to each of four identified strains. The original GOLD declarations independently match the erroneous taxids. The producer withholds only the two literal source fields of each named record. It retains the source rows, the original GOLD declarations and the four directional assembly-to-taxon assertions. The previously reviewed rules retain their original evidence hashes. [Occurrence and bibliographic evidence](https://github.com/CultureBotAI/EdgeMech/issues/470)
+
+| Native record | Assembly of the identified strain | September numeric / GOLD occurrence | GOLD organism |
+| ---: | --- | --- | --- |
+| 15,348 | GCF_014654535.1 | 7,682,711 / 7,682,712 | Go0009442 |
+| 15,362 | GCF_039539845.1 | 7,750,708 / 7,750,709 | Go0001315 |
+| 20,503 | GCF_014284275.1 | 7,961,830 / 7,961,831 | Go0014597 |
+| 20,527 | GCF_014636315.1 | 7,779,193 / 7,779,194 | Go0022704 |
+
+September occurrence 7,750,709 carries the folded taxid 707183 and the original object `gold:Go0001315`. Its neighboring direct numeric occurrence has an empty original object. The candidate quarantines those sources separately before identifier folding.
+
+Use the EdgeMech environment to reproduce the curated file with `scripts/adhoc/audit_four_native_taxonomy_crosswalks_20261209.py`. Supply the original CSV, GSS, pinned September and GOLD projections and the original NCBI Datasets JSON reports in the table order. Run `--phase canary` with only the first report, reopen its output and verify the two original occurrences and assembly. Then run `--phase four` with all four reports and compare the output with `mappings/canonical/microbedecoder_four_source_crosswalk_reviews.json`.
+
+To compare the actual pre-fold producers, use the launcher from this change for all three runs. Set `MASTER` to a clean checkout of `eea874265`, `PR2111` to the reviewed predecessor `ea26eb780`, and `CANDIDATE` to this correction. Use a KG-Microbe interpreter with the locked dependencies and set `OUT` to a new private directory. Each arm records the original policy hashes and the exact supplementary bytes passed to the guard. The new supplementary digest appears only in the corrected arm. A subsequent published graph requires its own release verification.
+
+```bash
+set -euC
+umask 077
+mkdir -m 700 "$OUT"
+launcher="$CANDIDATE/scripts/adhoc/replay_assembly_crosswalk_quarantine_2109.py"
+for arm in default-master reviewed-2109 reviewed-four; do
+  case "$arm" in
+    default-master) checkout="$MASTER" ;;
+    reviewed-2109) checkout="$PR2111" ;;
+    reviewed-four) checkout="$CANDIDATE" ;;
+  esac
+  for phase in four-source-canary four-source-controls; do
+    PYTHONPATH="$checkout" "$KG_PYTHON" "$launcher" --data "$KG_DATA" \
+      --arm "$arm" --phase "$phase" > "$OUT/$arm-$phase.json"
+    jq -e --arg arm "$arm" --arg phase "$phase" '
+      .arm == $arm and .phase == $phase and
+      ((.records | length) == (if $phase=="four-source-canary" then 1 else 9 end)) and
+      (.records["15348"].claims | any(.subject=="ncbi.assembly:GCF_014654535.1" and .predicate=="biolink:in_taxon")) and
+      ((.records["15348"].refused | map(.source_column) | sort) ==
+        (if $arm=="reviewed-four" then ["GOLD_Organism_ID","NCBI_Taxonomy_ID"] else [] end))
+    ' "$OUT/$arm-$phase.json" >/dev/null
+  done
+done
+```

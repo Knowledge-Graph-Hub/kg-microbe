@@ -146,7 +146,7 @@ def _verify_package(manifest, base, open_member, expected_profile=None):
     provenance = manifest["provenance"]
     require(provenance["source_finalization"] == {"required": True, "diagnostic_opt_out": False}, "unfinalized archive")
     reviews = [
-        item["reviewed_ingredient"]
+        item
         for item in provenance["source_qualifications"]
         if item.get("source") == "mediadive"
         and item.get("participation") == "graph_input"
@@ -154,7 +154,8 @@ def _verify_package(manifest, base, open_member, expected_profile=None):
     ]
     ledger_name = f"{base}_reviewed_mediadive_ingredients.tsv"
     require(len(reviews) == 1, "archive requires one selected review")
-    profile = reviews[0].get("profile")
+    qualification = reviews[0]
+    profile = qualification["reviewed_ingredient"].get("profile")
     require(
         profile in PROFILES and (expected_profile is None or profile == expected_profile),
         "different archived selection",
@@ -162,6 +163,17 @@ def _verify_package(manifest, base, open_member, expected_profile=None):
     expected = {"profile": profile, "ledger": ledger_name, "input_sha256": PINS}
     coordinates = None
     if profile == water.PROFILE:
+        from kg_microbe.merge_utils.artifact_manifest import stream_identity
+        from kg_microbe.merge_utils.source_qualifications import QUALIFICATION_SUFFIX
+
+        audit_name = f"{base}{QUALIFICATION_SUFFIX}"
+        with open_member(audit_name) as stream:
+            audit = stream_identity(stream)
+        require(
+            qualification.get("audit") == {"name": audit_name, **audit}
+            and manifest["members"].get(audit_name) == audit,
+            "endpoint audit identity differs from its physical member",
+        )
         coverage_name = f"{base}_mim_water_coordinate_coverage.json"
         expected["coordinates"] = {
             "file": coverage_name,
@@ -171,7 +183,7 @@ def _verify_package(manifest, base, open_member, expected_profile=None):
         with open_member(coverage_name) as stream:
             coordinates = water.positions(stream.read())
     require(
-        reviews == [expected],
+        qualification["reviewed_ingredient"] == expected,
         "archive lost its selected review",
     )
     with open_member(ledger_name) as ledger_handle:

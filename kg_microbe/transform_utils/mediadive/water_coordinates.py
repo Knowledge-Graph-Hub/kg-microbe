@@ -22,6 +22,10 @@ ORIGINAL_ROLES = {
     "media_detailed": "mediadive_media_detailed",
 }
 EQUIVALENCE = {
+    "owl:sameAs",
+    "owl:equivalentClass",
+    "rdfs:subClassOf",
+    "biolink:subclass_of",
     "skos:exactMatch",
     "skos:closeMatch",
     "skos:broadMatch",
@@ -31,6 +35,19 @@ EQUIVALENCE = {
     "biolink:close_match",
     "biolink:broad_match",
     "biolink:narrow_match",
+}
+_NAMESPACES = {
+    "owl:": "www.w3.org/2002/07/owl#",
+    "skos:": "www.w3.org/2004/02/skos/core#",
+    "rdfs:": "www.w3.org/2000/01/rdf-schema#",
+    "biolink:": "w3id.org/biolink/vocab/",
+}
+EQUIVALENCE = EQUIVALENCE | {
+    f"{scheme}://{iri}{term.removeprefix(prefix)}"
+    for term in EQUIVALENCE
+    for prefix, iri in _NAMESPACES.items()
+    if term.startswith(prefix)
+    for scheme in ("http", "https")
 }
 
 
@@ -129,7 +146,11 @@ def observe_edge(row, coverage, seen):
     """Audit each approved and open graph occurrence without inferring source-wide identity."""
     endpoints = {row["subject"], row["object"]}
     require(
-        not (OWNER in endpoints and endpoints & {SOURCE, HELD} and row["predicate"] in EQUIVALENCE),
+        not (
+            OWNER in endpoints
+            and endpoints & {SOURCE, HELD}
+            and any(row.get(field) in EQUIVALENCE for field in ("predicate", "relation"))
+        ),
         "held material equivalence in graph",
     )
     key = row.get("source_assertion_id", "")

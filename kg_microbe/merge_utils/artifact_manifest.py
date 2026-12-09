@@ -78,9 +78,14 @@ def file_identity(path: Path) -> Dict:
     if path.is_symlink() or not path.is_file():
         raise ValueError(f"Graph member must be a regular file: {path}")
     with path.open("rb") as handle:
-        reader = _CountedReader(handle)
-        while reader.read(1024 * 1024):
-            pass
+        return stream_identity(handle)
+
+
+def stream_identity(handle: BinaryIO) -> Dict:
+    """Measure the exact handle opened from a physical file or selected tar member."""
+    reader = _CountedReader(handle)
+    while reader.read(1024 * 1024):
+        pass
     return reader.summary()
 
 

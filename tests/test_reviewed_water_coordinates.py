@@ -126,15 +126,17 @@ def test_reopen_archive_carries_complete_native_product_and_verifies_every_endpo
     tmp_path, monkeypatch, candidate, compressed
 ):
     """Reopen the graph archive and loose files, including every open coordinate and original coverage byte."""
-    from kg_microbe.merge_utils.artifact_manifest import write_graph_archive, write_loose_manifest
+    from kg_microbe.merge_utils.artifact_manifest import file_identity, write_graph_archive, write_loose_manifest
+    from kg_microbe.merge_utils.source_qualifications import package_qualifications
 
     raw, evidence, _ = candidate
     nodes = tmp_path / "kg_nodes.tsv"
     edges = tmp_path / "kg_edges.tsv"
-    ledger = tmp_path / "kg_reviewed_mediadive_ingredients.tsv"
-    coverage = tmp_path / "kg_mim_water_coordinate_coverage.json"
+    ledger = tmp_path / "jcm-input.tsv"
+    coverage = tmp_path / "water-input.json"
     ledger.write_text("source_assertion_id\tcomplete_source_row_sha256\n")
     monkeypatch.setitem(jcm.PINS, jcm.LEDGER_ROLE, content_sha256(ledger.read_bytes()))
+    monkeypatch.setitem(jcm.FILES, jcm.LEDGER_ROLE, ledger)
     coverage.write_bytes(evidence)
     nodes.write_text(f"id\tname\n{jcm.OWNER}\t{jcm.NAME}\n{water.OWNER}\t{water.NAME}\n")
     positions = water.positions(evidence)
@@ -144,31 +146,54 @@ def test_reopen_archive_carries_complete_native_product_and_verifies_every_endpo
         for key, (_, target) in positions.items()
     ]
     edges.write_text(header + "".join(rows))
-    selected = {
-        "profile": water.PROFILE,
-        "ledger": ledger.name,
-        "input_sha256": jcm.PINS,
-        "coordinates": {
-            "file": coverage.name,
-            "sha256": water.COVERAGE_SHA,
-            "consumer_claims_sha256": water.CLAIMS_SHA,
-        },
+    audit = tmp_path / "endpoint-audit.tsv"
+    audit.write_text("endpoint\tstate\nfixture-endpoint\tnonempty\n")
+    record = {
+        "source": "mediadive",
+        "participation": "graph_input",
+        "reviewed_ingredient_profile": water.PROFILE,
+        "audit": {"path": str(audit), **file_identity(audit)},
+        "summary": {"association_coverage_complete": True},
+        "generation": {},
+        "water_coordinate_coverage": {"path": str(coverage), **file_identity(coverage)},
     }
+    qualification_members, _, portable = package_qualifications([record], tmp_path, "kg")
     provenance = {
         "source_finalization": {"required": True, "diagnostic_opt_out": False},
-        "source_qualifications": [
-            {"source": "mediadive", "participation": "graph_input", "reviewed_ingredient": selected}
-        ],
+        "source_qualifications": portable,
     }
     output = tmp_path / ("kg.tar.gz" if compressed else "kg_manifest.json")
     write = write_graph_archive if compressed else write_loose_manifest
     verify = jcm.verify_archive if compressed else jcm.verify_loose
-    members = [nodes, edges, ledger, coverage]
+    members = [nodes, edges, *qualification_members]
     write(output, members, provenance)
     verify(output, "kg", water.PROFILE)
     with pytest.raises(SourceFinalizationRequired):
         verify(output, "kg", jcm.PROFILE)
+    portable[0]["audit"]["sha256"] = water.COVERAGE_SHA
+    write(output, members, provenance)
+    with pytest.raises(SourceFinalizationRequired, match="endpoint audit identity"):
+        verify(output, "kg", water.PROFILE)
+    portable[0]["audit"]["sha256"] = file_identity(audit)["sha256"]
     edges.write_text(header + "".join(rows[:-1]))
     write(output, members, provenance)
     with pytest.raises(SourceFinalizationRequired):
         verify(output, "kg", water.PROFILE)
+
+
+@pytest.mark.parametrize("field", ["predicate", "relation"])
+@pytest.mark.parametrize(
+    "term",
+    [
+        "owl:sameAs",
+        "http://www.w3.org/2002/07/owl#sameAs",
+        "https://www.w3.org/2004/02/skos/core#exactMatch",
+        "https://w3id.org/biolink/vocab/same_as",
+    ],
+)
+def test_withheld_water_assertion_rejects_predicate_and_relation_spellings(field, term):
+    """Reject both directions of a withheld equivalence in either KGX assertion field."""
+    for left, right in ((water.OWNER, water.HELD), (water.HELD, water.OWNER)):
+        row = {"subject": left, "object": right, "predicate": "biolink:related_to", field: term}
+        with pytest.raises(SourceFinalizationRequired, match="held material"):
+            water.observe_edge(row, {}, set())

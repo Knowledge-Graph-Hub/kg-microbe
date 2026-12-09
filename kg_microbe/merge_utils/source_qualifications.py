@@ -91,16 +91,16 @@ def package_qualifications(records, output_dir, base):
                 coverage = Path(output_dir) / f"{base}_mim_water_coordinate_coverage.json"
                 with coverage.open("xb") as stream:
                     stream.write(raw)
-                identity = file_identity(coverage)
+                coverage_identity = file_identity(coverage)
                 water_coordinates.require(
-                    identity["sha256"] == snapshot["sha256"] == water_coordinates.COVERAGE_SHA,
+                    coverage_identity["sha256"] == snapshot["sha256"] == water_coordinates.COVERAGE_SHA,
                     "physical archive coverage differs",
                 )
                 members.append(coverage)
-                expected[coverage.name] = identity
+                expected[coverage.name] = coverage_identity
                 ingredient["reviewed_ingredient"]["coordinates"] = {
                     "file": coverage.name,
-                    "sha256": identity["sha256"],
+                    "sha256": coverage_identity["sha256"],
                     "consumer_claims_sha256": water_coordinates.CLAIMS_SHA,
                 }
         portable.append(

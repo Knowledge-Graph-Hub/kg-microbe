@@ -108,6 +108,7 @@ def test_alias_reader_consumes_the_exact_authenticated_bytes(tmp_path, monkeypat
     reader = replay.load_assembly_aliases
 
     def change_original_then_read(verified):
+        """Replace the source after authentication, then read the verified copy."""
         nodes.write_bytes(swapped)
         return reader(verified)
 

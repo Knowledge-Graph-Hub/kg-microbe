@@ -36,6 +36,7 @@ def test_verifier_bound_before_ordinary_release_validation(tmp_path, monkeypatch
     monkeypatch.setattr(successor, "__file__", str(verifier))
 
     def validate(*args, **kwargs):
+        """Change the verifier after its first read when exercising the failure path."""
         if change:
             verifier.write_bytes(b"changed after initial verification")
         return {}
@@ -84,9 +85,11 @@ def test_verified_inputs_and_withdrawn_identity_across_positions(fault):
     """An old withdrawal follows its triple even if a producer reorders or edits the current payload."""
 
     def encode(value):
+        """Serialize each archived fixture document consistently."""
         return json.dumps(value, sort_keys=True).encode()
 
     def sha(value):
+        """Digest the exact archived fixture bytes."""
         return hashlib.sha256(value).hexdigest()
 
     source_name = refresh.SOURCE_SSSOM

@@ -1,0 +1,77 @@
+{
+  "profile": "ordinary-ingredient-release-1985/water-ferrous-and-material-coordinates-v1",
+  "production_ready": false,
+  "blockers": [
+    "unverified_ingredient_occurrence_identities",
+    "complete_build_producer_ingredient_role_coverage_unverified",
+    "final_archive_ingredient_occurrences_unverified"
+  ],
+  "archive": "unverified",
+  "archive_sha256": null,
+  "kgm_gate_revision": "aba4b742971aab78c4cfab6a0b41106c2c211ed5",
+  "kgm_producer_checkout_revision": "aba4b742971aab78c4cfab6a0b41106c2c211ed5",
+  "mim_revision": "783620bbf7b891aca8e849891b40f255c98f6e98",
+  "inventory_sha256": {
+    "aggregate.json": "7360f1fed5daee50d0baae54d16ceceeda8ad5fb0f458a9b8713554e2be636cb",
+    "material-source-status.tsv": "762a3c63e0ae63340265da0c0736b14caf10ef8750a1f73c9b9bb2345ede30f4"
+  },
+  "registry_manifest_sha256": "9948440dff7f71e883689d5521186b0cf021de36b53755fff745effbeb00c86a",
+  "release_selection_sha256": "b1ad95d1dd8d45c0309b6a6150a4978d389e9f13923cfbb77f317ebaf0eebe9b",
+  "source_members": {
+    "edges.tsv": {
+      "bytes": 22456793,
+      "sha256": "7d38734fe9f4970dbd52761491c902e29aeb84dde1e8d50645b3bcbc3e8967f0"
+    },
+    "nodes.tsv": {
+      "bytes": 3086733,
+      "sha256": "209ed5795d15404924ac4a87458b8dec5425c2aa842370c3a7818be41af13f7b"
+    }
+  },
+  "source_fingerprint_sha256": "096b75ad87da8ea7ee9e28ee7b67e676ac08465699a65f818d7c9bac5439fb25",
+  "source_finalization_sha256": "ce61d60a68ceddbe6fe02bb46baf53c6b962ccc48bc678a50469b0ef1acd2c14",
+  "occurrence_endpoint_sha256": "377fc331937a8ac3677f5865cd975a8754a96f8301a91efc317c006541cedabe",
+  "mediadive": {
+    "occurrences": 35133,
+    "occurrences_by_emitted_kind": {
+      "external": 25685,
+      "kg_local": 92,
+      "permanent_mim": 161,
+      "provider": 9195
+    },
+    "occurrences_by_identity_evidence": {
+      "missing_current_source_identity_review": 34968,
+      "reviewed_exact_same_material": 4,
+      "reviewed_permanent_mim": 161
+    },
+    "source_ids": 1214,
+    "source_ids_by_emitted_kind": {
+      "external": 749,
+      "kg_local": 41,
+      "permanent_mim": 3,
+      "provider": 423
+    },
+    "source_ids_by_identity_evidence": {
+      "missing_current_source_identity_review": 1213,
+      "reviewed_exact_same_material": 1,
+      "reviewed_permanent_mim": 3
+    },
+    "source_ids_fully_accepted": 1,
+    "source_ids_with_outstanding_occurrences": 1213
+  },
+  "source_16": [
+    {
+      "emitted_kind": "external",
+      "endpoint": "FOODON:03315426",
+      "identity_evidence": "missing_current_source_identity_review",
+      "occurrences": 1849,
+      "source_id": "mediadive.ingredient:16"
+    },
+    {
+      "emitted_kind": "permanent_mim",
+      "endpoint": "MIM.ingredient:0002661",
+      "identity_evidence": "reviewed_permanent_mim",
+      "occurrences": 27,
+      "source_id": "mediadive.ingredient:16"
+    }
+  ]
+}

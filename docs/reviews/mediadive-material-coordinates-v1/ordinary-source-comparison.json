@@ -1,0 +1,18 @@
+{
+  "all_graph_rows": 114163,
+  "claims_sha256": "2aa0c8d8de0ee924ffa59a18b441558740e5c9966834d65131ac1575fa796e92",
+  "coverage_sha256": "05b327d2106fffc6548dd2ad8d7a93a13a45373e46a4f9ce2027606151a7b359",
+  "endpoint_changes": 27,
+  "held": {
+    "disposition": "WITHHOLD",
+    "object": "FOODON:03315426",
+    "position": 2976,
+    "predicate": "skos:exactMatch",
+    "sha256": "9fa0511125ace9b949bbad3529b7333a6337ced4008ccc6e5dcdf46354e40694"
+  },
+  "open": 1849,
+  "scope": "full_physical_source",
+  "selected": 27,
+  "source_id": "mediadive.ingredient:16",
+  "source_positions": 1876
+}

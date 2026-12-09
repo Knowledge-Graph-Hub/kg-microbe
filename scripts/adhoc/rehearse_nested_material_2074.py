@@ -14,14 +14,18 @@ from kg_microbe.utils.ingredient_bundle_contract import content_sha256 as sha
 
 PREVIOUS = "7794f6dbe6db8a5442f04b02b1a365f78cd05ff2bfbdbff1eb11a6e7ed3e4ac6"
 PACKET = "4defd66ae7c1441c1d6b22c6c385c202f3e3b87bcd167af889fec4706f7acf97"
+STOCK_777 = "f00c3a0649b7e537c0372d986bfb9dca7b619fb4b7c7d3f4846afa7d4b1252a4"
+V3 = "053eb2855359a810cefb31f20311f17ccc4e4ae309d11f637a0dc1d9324a5009"
 COMPANION = "a34f256f107a92147cbc081a5dcd2239b514b66be5e8f3541f39aefd1459144c"
 
 
 def register(args):
     """Retain the predecessor version and select the one new reviewed stock from the physical downloads."""
     base, body, companion = (p.read_bytes() for p in (args.previous, args.packet, args.companion))
+    later = args.stock == 777
+    previous_sha, packet_sha = (V3, STOCK_777) if later else (PREVIOUS, PACKET)
     roster.require(
-        (sha(base), sha(body), sha(companion)) == (PREVIOUS, PACKET, COMPANION), "different intake acquisition"
+        (sha(base), sha(body), sha(companion)) == (previous_sha, packet_sha, COMPANION), "different intake acquisition"
     )
     packet = read_json(body)
     owner = packet["owner"]
@@ -30,8 +34,9 @@ def register(args):
         records = csv.DictReader(io.TextIOWrapper(archive.extractfile("mim_nodes.tsv")), delimiter="\t")
         (node,) = (record for record in records if record["id"] == owner["mim_id"])
     roster.require(sha(canonical_json(node)) == owner["ingredient_node_sha256"], "different registered stock node")
-    spec["nested_stock"] = {
-        "role": nested.ROLE,
+    role = nested.ROLE + "_777" if later else nested.ROLE
+    entry = {
+        "role": role,
         "source_id": packet["source_id"],
         "native_owner": owner["mim_id"],
         "owner_sha256": owner["owner_sha256"],
@@ -41,8 +46,13 @@ def register(args):
         "definition_sha256": packet["source_definition_sha256"],
         "companion_sha256": COMPANION,
     }
-    spec["artifacts"][nested.ROLE] = {"filename": "stock-5980-intake.json", "sha256": PACKET}
-    nested.Positions(spec, body)
+    if later:
+        entry.update({key: packet[key] for key in ("same_name_source_ids", "generic_label_disposition")})
+        spec["nested_stocks"] = [spec.pop("nested_stock"), entry]
+    else:
+        spec["nested_stock"] = entry
+    spec["artifacts"][role] = {"filename": f"stock-{args.stock}-intake.json", "sha256": packet_sha}
+    nested.Positions(spec, body, entry)
     return spec
 
 
@@ -55,6 +65,8 @@ def canary(args):
     bodies[roster.ROLE] = args.manifest.read_bytes()
     roster.verify_bodies(bodies)
     positions = nested.from_bodies(bodies)
+    stock = positions.for_source(f"mediadive.solution:{args.stock}")
+    roster.require(stock is not None, "requested stock is outside the selected roster")
     original = Path(snapshots["mediadive_solutions"]["path"]).read_bytes()
     roster.require(sha(original) == snapshots["mediadive_solutions"]["sha256"], "different native solutions")
     data = read_json(original)
@@ -63,7 +75,7 @@ def canary(args):
     roster.require(sha(edges) == marker["members"]["edges.tsv"]["sha256"], "different finalized graph")
     for row in csv.DictReader(io.StringIO(edges.decode()), delimiter="\t", quoting=csv.QUOTE_NONE):
         locator = row.get("source_assertion_id", "")
-        if positions.record_sha(locator) is None:
+        if stock.record_sha(locator) is None or (args.locator is not None and locator != args.locator):
             continue
         parent, pos = locator.split("#recipe/")
         raw = data[parent.split(":")[1]]["recipe"][int(pos) - 1]
@@ -75,9 +87,9 @@ def canary(args):
         roster.require(len(native_seen) == 1 and native_seen == derived_seen, "different test claim")
         return {
             "manifest_sha256": sha(bodies[roster.ROLE]),
-            "packet_sha256": PACKET,
-            "native_child": positions.source_id,
-            "owner": positions.owner,
+            "packet_sha256": stock.packet_sha,
+            "native_child": stock.source_id,
+            "owner": stock.owner,
             "coordinate_sha256": native_seen.pop(),
             "source_record_sha256": sha(canonical_json(raw)),
             "derived_edge": result,
@@ -92,6 +104,9 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     for name, fields in (("register", ("previous", "packet", "companion")), ("canary", ("source", "manifest"))):
         case = sub.add_parser(name)
+        case.add_argument("--stock", type=int, choices=(5980, 777), default=5980)
+        if name == "canary":
+            case.add_argument("--locator")
         for key in (*fields, "output"):
             case.add_argument("--" + key, type=Path, required=True)
     args = parser.parse_args()

@@ -99,10 +99,12 @@ def endpoints(stream, original, nested_positions=None, material_seen=None):
         if nested_positions is not None and nested_positions.observe_material(row, material_seen):
             source_locator = locator.removesuffix(nested_material.SUFFIX)
             raw = original.get(source_locator)
+            stock = nested_positions.for_locator(source_locator)
             require(
                 raw is not None
-                and recipe_identity.nested_identifier(raw) == nested_positions.source_id
-                and content_sha256(canonical_json(raw)) == nested_positions.record_sha(source_locator),
+                and stock is not None
+                and recipe_identity.nested_identifier(raw) == stock.source_id
+                and content_sha256(canonical_json(raw)) == stock.record_sha(source_locator),
                 "Nested material assertion differs from its original ingredient occurrence",
             )
             continue
@@ -130,14 +132,15 @@ def endpoints(stream, original, nested_positions=None, material_seen=None):
         found[locator] = row["object"]
     require(found.keys() == original.keys(), "Missing original ingredient occurrence")
     if nested_positions is not None:
-        enrolled_source = {
-            content_sha256(locator.encode())
-            for locator, raw in original.items()
-            if raw.get("solution_id") is not None
-            and recipe_identity.nested_identifier(raw) == nested_positions.source_id
-        }
+        by_source = {stock.source_id: set() for stock in nested_positions.enrollments()}
+        for locator, raw in original.items():
+            if raw.get("solution_id") is not None:
+                observations = by_source.get(recipe_identity.nested_identifier(raw))
+                if observations is not None:
+                    observations.add(content_sha256(locator.encode()))
         require(
-            native_seen == material_seen == set(nested_positions.keys()) == enrolled_source,
+            native_seen == material_seen == set(nested_positions.keys())
+            and all(stock.keys() == by_source[stock.source_id] for stock in nested_positions.enrollments()),
             "Missing or extra nested material ingredient occurrences",
         )
     return found
@@ -364,27 +367,48 @@ def verify_material_registry(reviewed, owners, registry_receipt, exact, enrollme
 def verify_nested_registry(positions, reviewed, owners, registry_receipt):
     """Check the stock declaration against both selected MIM downloads and the native owner."""
     pair = registry_receipt.get("download_pair") or {}
-    owner = owners.get(positions.native_owner, {})
+    external_subjects = {row["subject_id"] for row in reviewed.disposition_rows}
+    for stock in positions.enrollments():
+        owner = owners.get(stock.native_owner, {})
+        require(
+            pair.get("sssom_sha256") == stock.sssom_sha
+            and pair.get("companion_sha256") == stock.companion_sha
+            and owner.get("ingredient_node") is True
+            and owner.get("source_ingredient_type") == "STOCK_SOLUTION"
+            and owner.get("sha256") == stock.owner_sha
+            and stable_graph_id(stock.native_owner) == stock.owner
+            and stock.native_owner not in external_subjects,
+            "Different nested stock owner, release pair or external assertions",
+        )
+
+
+def nested_manifest_evidence(doc, positions):
+    """Match every stock role and packet to the enrollment, preserving the release's report shape."""
+    entries = input_manifest.nested_entries(doc) if doc else ()
+    require(bool(entries) == (positions is not None), "Nested material selection and native positions disagree")
+    if not entries:
+        return {}, set()
+    roles = {entry["role"] for entry in entries}
     require(
-        pair.get("sssom_sha256") == positions.sssom_sha
-        and pair.get("companion_sha256") == positions.companion_sha
-        and owner.get("ingredient_node") is True
-        and owner.get("source_ingredient_type") == "STOCK_SOLUTION"
-        and owner.get("sha256") == positions.owner_sha
-        and stable_graph_id(positions.native_owner) == positions.owner
-        and all(r["subject_id"] != positions.native_owner for r in reviewed.disposition_rows),
-        "Different nested stock owner, release pair or external assertions",
+        len(positions.enrollments()) == len(entries) == len(roles),
+        "Different nested material roster in selected manifest",
     )
+    for entry in entries:
+        stock = positions.for_source(entry["source_id"])
+        require(
+            stock is not None
+            and entry["native_owner"] == stock.native_owner
+            and entry["role"] == stock.role
+            and doc["artifacts"][stock.role]["sha256"] == stock.packet_sha,
+            "Different nested material source, owner or packet in selected manifest",
+        )
+    return {key: doc[key] for key in ("nested_stock", "nested_stocks") if key in doc}, roles
 
 
 def manifest_evidence(profile, snapshots, guard, reviewed, registry_receipt, positions, nested_positions=None):
     """Match the selected build manifest to the provider, registry and actual consumed ingredient artifacts."""
     doc = input_manifest.read_recorded(profile, snapshots, guard)
-    nested = doc.get("nested_stock") if doc else None
-    require(
-        (nested is not None) == (nested_positions is not None),
-        "Nested material selection and native positions disagree",
-    )
+    nested, nested_roles = nested_manifest_evidence(doc, nested_positions)
     if doc is None:
         return {}
     enrollments = positions.enrollments() if positions is not None else ()
@@ -415,14 +439,7 @@ def manifest_evidence(profile, snapshots, guard, reviewed, registry_receipt, pos
         doc["release"] == actual_release and actual_release["manifest_sha256"] == registry_receipt["release_sha256"],
         "Ingredient input manifest and reopened MIM release or registry disagree",
     )
-    roles = set(water.coverage_roles(profile)) | set(iron.selected_roles(profile, snapshots))
-    if nested_positions is not None:
-        require(
-            nested["source_id"] == nested_positions.source_id
-            and nested["native_owner"] == nested_positions.native_owner,
-            "Different nested material source or owner in selected manifest",
-        )
-        roles.add(nested_material.ROLE)
+    roles = set(water.coverage_roles(profile)) | set(iron.selected_roles(profile, snapshots)) | nested_roles
     for entry in entries:
         roles.update((entry["role"], input_manifest.release_role(entry)))
     require(doc["artifacts"].keys() == roles, "Ingredient input manifest and selected native artifact roster disagree")
@@ -436,7 +453,7 @@ def manifest_evidence(profile, snapshots, guard, reviewed, registry_receipt, pos
             "provider_inputs": doc["provider_inputs"],
             "artifacts": doc["artifacts"],
             "materials": entries,
-            **({"nested_stock": nested} if nested is not None else {}),
+            **nested,
         }
     }
 

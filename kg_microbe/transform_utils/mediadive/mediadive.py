@@ -407,7 +407,9 @@ class MediaDiveTransform(Transform):
         if (
             "reviewed_ingredient_profile" in report["producer_native_inputs"]
             or any(
-                input_manifest.material_role(role) or role.startswith(input_manifest.MATERIAL_RELEASE)
+                input_manifest.material_role(role)
+                or input_manifest.nested_role(role)
+                or role.startswith(input_manifest.MATERIAL_RELEASE)
                 for role in snapshots
             )
             or any(
@@ -1551,7 +1553,7 @@ class MediaDiveTransform(Transform):
                     ingredient_declarations = {}
                     solution_ingredient_edges = []
                     nested = getattr(self, "_reviewed_nested_positions", None)
-                    has_nested_material = False
+                    nested_owners = {}
 
                     for solution_id in solutions_dict.keys():
                         solution_curie = MEDIADIVE_SOLUTION_PREFIX + str(solution_id)
@@ -1571,7 +1573,8 @@ class MediaDiveTransform(Transform):
                                     solution_ingredient_edges.append(
                                         [derived.get(column, "") for column in self.edge_header]
                                     )
-                                    has_nested_material = True
+                                    stock = nested.for_owner(derived[OBJECT_COLUMN])
+                                    nested_owners[stock.owner] = stock
                         solution_ingredient_edges.extend(
                             [
                                 [
@@ -1607,8 +1610,8 @@ class MediaDiveTransform(Transform):
                         )
 
                     ingredient_nodes = []
-                    if has_nested_material:
-                        node = self._create_node_row(nested.owner, "biolink:NamedThing", nested.name)
+                    for stock in nested_owners.values():
+                        node = self._create_node_row(stock.owner, "biolink:NamedThing", stock.name)
                         node[self.node_header.index(PROVIDED_BY_COLUMN)] = nested_material.MIM_KNOWLEDGE_SOURCE
                         ingredient_nodes.append(node)
                     ingredient_subclass_edges = []

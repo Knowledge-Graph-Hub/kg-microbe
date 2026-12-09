@@ -14,6 +14,7 @@ RESOURCE = "reviewed_ingredient_inputs_v1.json"
 INDEX = "reviewed_ingredient_input_versions.json"
 MATERIAL_ROLE = "reviewed_permanent_material_coordinate_coverage"
 MATERIAL_RELEASE = "reviewed_material_mapping_release_"
+NESTED_ROLE = "reviewed_nested_stock_intake"
 SHARED_RELEASE = "reviewed_ferrous_mapping_release"
 FIXED_ROLES = {
     "reviewed_distilled_water_coordinate_coverage",
@@ -26,6 +27,20 @@ FIXED_ROLES = {
 def material_role(role):
     """Recognize only safe member identifiers in the registered permanent-material namespace."""
     return re.fullmatch(MATERIAL_ROLE + r"(?:_[a-z0-9_]+)?", role) is not None
+
+
+def nested_role(role):
+    """Recognize the original or source-qualified nested stock packet role."""
+    return re.fullmatch(NESTED_ROLE + r"(?:_[1-9][0-9]*)?", role) is not None
+
+
+def nested_entries(doc):
+    """Read the separately supported single-stock and multiple-stock selections."""
+    if "nested_stocks" in doc:
+        entries = doc["nested_stocks"]
+        require("nested_stock" not in doc and isinstance(entries, list) and entries, "ambiguous nested stock roster")
+        return tuple(entries)
+    return (doc["nested_stock"],) if "nested_stock" in doc else ()
 
 
 def release_role(entry):
@@ -89,20 +104,25 @@ def document(content):
         owners.add(owner)
         archives.add(archive)
     artifacts = doc["artifacts"]
-    if "nested_stock" in doc:
-        from kg_microbe.transform_utils.mediadive import nested_material
-
-        nested = doc["nested_stock"]
+    nested_sources = set()
+    for index, nested in enumerate(nested_entries(doc)):
+        source = nested["source_id"]
+        owner = nested["native_owner"]
+        role = nested["role"]
         require(
-            nested["role"] == nested_material.ROLE
-            and re.fullmatch(r"mediadive\.solution:[1-9][0-9]*", nested["source_id"])
-            and re.fullmatch(r"MIM:[0-9]{7}", nested["native_owner"])
-            and nested["native_owner"] not in owners
+            re.fullmatch(r"mediadive\.solution:[1-9][0-9]*", source)
+            and role == (NESTED_ROLE if index == 0 else NESTED_ROLE + "_" + source.split(":")[1])
+            and role not in roles
+            and source not in nested_sources
+            and re.fullmatch(r"MIM:[0-9]{7}", owner)
+            and owner not in owners | {"MIM:0000963", "MIM:0001089", "MIM:0002625"}
             and type(nested["positions"]) is int
             and nested["positions"] > 0,
-            "invalid nested stock enrollment",
+            "invalid or duplicated nested stock enrollment",
         )
-        roles.add(nested_material.ROLE)
+        roles.add(role)
+        owners.add(owner)
+        nested_sources.add(source)
     names = [item["filename"] for item in artifacts.values()]
     require(
         set(artifacts) == FIXED_ROLES | roles | archives
@@ -146,7 +166,7 @@ def validate_snapshots(spec, snapshots, digest=None):
     expected[ROLE] = digest or SHA256
 
     def enrolled_role(role):
-        return material_role(role) or role.startswith(MATERIAL_RELEASE) or role == "reviewed_nested_stock_intake"
+        return material_role(role) or role.startswith(MATERIAL_RELEASE) or nested_role(role)
 
     observed = {role for role in snapshots if enrolled_role(role)}
     require(

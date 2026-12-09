@@ -101,6 +101,11 @@ def download(*args, **kwargs) -> None:
     type=click.Path(exists=True, dir_okay=False),
     help="Supply the reviewed MIM SSSOM archive selected by that iron coverage.",
 )
+@click.option(
+    "--reviewed-mediadive-material-coverage",
+    type=click.Path(exists=True, dir_okay=False),
+    help="Supply the enrolled permanent-material coordinate evidence for the selected source profile.",
+)
 @show_status_option
 def transform(*args, **kwargs) -> None:
     """

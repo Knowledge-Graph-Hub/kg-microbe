@@ -14,6 +14,7 @@ INGREDIENT_SNAPSHOTS = {
     "additional_water_coordinate_coverage",
     "iron_coordinate_coverage",
     "iron_mapping_release",
+    "material_coordinate_coverage",
 }
 
 
@@ -63,6 +64,7 @@ def _selected_ingredient_sources(record, output_dir, base):
         )
         bodies[role] = path.read_bytes()
     reviewed_ingredient.coordinate_evidence(bodies)
+    reviewed_ingredient.material_evidence(bodies)
     return [(key, spec, bodies[role]) for role, (_, key, spec) in declarations.items()]
 
 

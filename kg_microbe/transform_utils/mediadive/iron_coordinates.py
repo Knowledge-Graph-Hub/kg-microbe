@@ -7,6 +7,7 @@ from pathlib import Path
 from types import MappingProxyType
 
 from kg_microbe.ingredient_review_profiles import JCM_WATER_AND_IRON as PROFILE
+from kg_microbe.ingredient_review_profiles import JCM_WATER_IRON_AND_MATERIAL
 from kg_microbe.transform_utils.mediadive.water_coordinates import ORIGINAL_ROLES
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired, snapshot_consumed_input
@@ -66,7 +67,7 @@ def verify_exact(supported, withheld, dispositions):
     )
 
 
-def _release(data, final):
+def release_tables(data, final):
     """Read the pinned release in memory and authenticate the supported, held and disposition tables."""
     require(content_sha256(data) == RELEASE_SHA == final["archive_sha256"], "different native mapping archive")
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
@@ -92,7 +93,7 @@ def _release(data, final):
             rows = tuple(reader)
             require(all(None not in row and None not in row.values() for row in rows), "invalid mapping table width")
             tables.append(rows)
-    verify_exact(*tables)
+    return tuple(tables)
 
 
 def positions(coverage_bytes, release_bytes, snapshots=None):
@@ -114,7 +115,7 @@ def positions(coverage_bytes, release_bytes, snapshots=None):
             require(snapshots.get(role, {}).get("sha256") == inputs[original]["sha256"], "changed native input " + role)
         for role, digest in ((ROLE, COVERAGE_SHA), (RELEASE_ROLE, RELEASE_SHA)):
             require(snapshots.get(role, {}).get("sha256") == digest, "changed selected input " + role)
-    _release(release_bytes, final)
+    verify_exact(*release_tables(release_bytes, final))
     claims, result = [], {}
     for row in doc["coverage"]:
         key = row["coordinate"]
@@ -167,7 +168,7 @@ def observe_edge(row, coverage, seen):
 
 def selected_roles(profile, snapshots):
     """Require both iron inputs exactly when the original source profile declares them."""
-    roles = set(PATHS) if profile == PROFILE else set()
+    roles = set(PATHS) if profile in (PROFILE, JCM_WATER_IRON_AND_MATERIAL) else set()
     require(roles == set(PATHS).intersection(snapshots), "selected profile and recorded iron evidence disagree")
     return roles
 

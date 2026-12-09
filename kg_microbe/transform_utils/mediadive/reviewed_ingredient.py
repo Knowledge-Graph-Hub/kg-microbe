@@ -6,8 +6,9 @@ import tarfile
 from contextlib import contextmanager
 from pathlib import Path
 
+from kg_microbe.ingredient_review_profiles import IRON_PROFILES, MATERIAL_PROFILES, PROFILES
 from kg_microbe.ingredient_review_profiles import JCM as PROFILE
-from kg_microbe.ingredient_review_profiles import PROFILES
+from kg_microbe.transform_utils.mediadive import input_manifest
 from kg_microbe.transform_utils.mediadive import iron_coordinates as iron
 from kg_microbe.transform_utils.mediadive import material_coordinates as material
 from kg_microbe.transform_utils.mediadive import water_coordinates as water
@@ -189,7 +190,7 @@ def water_artifacts(profile, base):
 def ingredient_artifacts(profile, base):
     """Describe the native evidence packaged for the selected ordinary source profile."""
     declarations = water_artifacts(profile, base)
-    if profile in {iron.PROFILE, material.PROFILE}:
+    if profile in IRON_PROFILES:
         declarations[iron.ROLE] = (
             "iron_coordinate_coverage",
             "iron_coordinates",
@@ -208,7 +209,7 @@ def ingredient_artifacts(profile, base):
                 "supported_mapping_row_sha256": iron.ROW_SHA,
             },
         )
-    if profile == material.PROFILE:
+    if profile in MATERIAL_PROFILES:
         declarations[material.ROLE] = (
             "material_coordinate_coverage",
             "material_coordinates",
@@ -217,6 +218,12 @@ def ingredient_artifacts(profile, base):
                 "sha256": material.COVERAGE_SHA,
                 "consumer_claims_sha256": material.CLAIMS_SHA,
             },
+        )
+    if profile == input_manifest.PROFILE:
+        declarations[input_manifest.ROLE] = (
+            "ingredient_input_manifest",
+            "ingredient_input_manifest",
+            {"file": f"{base}_mim_material_input_manifest.json", "sha256": input_manifest.SHA256},
         )
     return declarations
 
@@ -249,6 +256,8 @@ def coordinate_evidence(bodies):
 
 def material_evidence(bodies):
     """Read the permanent material coverage against the same archived release and source as the iron selection."""
+    if input_manifest.ROLE in bodies:
+        input_manifest.verify_bodies(bodies)
     if material.ROLE not in bodies:
         return None
     require(iron.ROLE in bodies and iron.RELEASE_ROLE in bodies, "missing shared mapping release or iron coverage")

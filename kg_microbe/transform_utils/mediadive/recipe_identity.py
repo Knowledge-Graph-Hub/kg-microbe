@@ -501,7 +501,7 @@ class RecipeIdentityGuard:
 
 def restore_recipe_checkpoint(transform, report_path):
     """Restore a fresh instance only through public validation and actual immutable rereads."""
-    from kg_microbe.transform_utils.mediadive import iron_coordinates, material_coordinates
+    from kg_microbe.transform_utils.mediadive import input_manifest, iron_coordinates, material_coordinates
     from kg_microbe.transform_utils.mediadive.bulk_inputs import (
         MEDIA_LIST_INPUT,
         load_bulk_payload,
@@ -541,6 +541,7 @@ def restore_recipe_checkpoint(transform, report_path):
     selected = inputs.get("reviewed_ingredient_profile")
     iron_roles = iron_coordinates.selected_roles(selected, snapshots)
     use_material = material_coordinates.selected(selected, snapshots)
+    use_manifest = input_manifest.selected(selected, snapshots)
     requested = getattr(transform, "reviewed_ingredient_profile", None)
     if requested is not None and selected != requested:
         raise SourceFinalizationRequired("Saved MediaDive ingredient selection differs from requested selection")
@@ -589,6 +590,15 @@ def restore_recipe_checkpoint(transform, report_path):
             )
             transform.reviewed_material_coordinate_path = path
             transform._reviewed_material_positions = material_coordinates.load(transform)
+        if use_manifest:
+            path = snapshots[input_manifest.ROLE]["path"]
+            requested_path = getattr(transform, "reviewed_ingredient_manifest_path", None)
+            input_manifest.require(
+                requested_path is None or Path(requested_path).absolute() == Path(path),
+                "requested manifest differs from checkpoint",
+            )
+            transform.reviewed_ingredient_manifest_path = path
+            input_manifest.load(transform)
     # Category/source finalization may have consumed further authority witnesses.
     # Re-read them exactly; do not install a receipt copied from the checkpoint.
     for role, snapshot in snapshots.items():

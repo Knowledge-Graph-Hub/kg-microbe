@@ -15,6 +15,7 @@ INGREDIENT_SNAPSHOTS = {
     "iron_coordinate_coverage",
     "iron_mapping_release",
     "material_coordinate_coverage",
+    "ingredient_input_manifest",
 }
 
 

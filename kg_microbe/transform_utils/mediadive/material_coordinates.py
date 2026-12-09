@@ -4,7 +4,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 
-from kg_microbe.ingredient_review_profiles import JCM_WATER_IRON_AND_MATERIAL as PROFILE
+from kg_microbe.ingredient_review_profiles import JCM_WATER_IRON_AND_MATERIAL, MATERIAL_PROFILES
+from kg_microbe.transform_utils.mediadive import input_manifest
 from kg_microbe.transform_utils.mediadive import iron_coordinates as iron
 from kg_microbe.transform_utils.mediadive.water_coordinates import EQUIVALENCE, ORIGINAL_ROLES
 from kg_microbe.utils.graph_canonicalization import compact_identifier
@@ -13,8 +14,10 @@ from kg_microbe.utils.source_finalization import SourceFinalizationRequired, sna
 from kg_microbe.utils.stable_ingredient_kgx import stable_graph_id, stable_identifier_uri
 
 ROLE = "reviewed_permanent_material_coordinate_coverage"
-COVERAGE_SHA = "05b327d2106fffc6548dd2ad8d7a93a13a45373e46a4f9ce2027606151a7b359"
-CLAIMS_SHA = "2aa0c8d8de0ee924ffa59a18b441558740e5c9966834d65131ac1575fa796e92"
+PROFILE = JCM_WATER_IRON_AND_MATERIAL
+_ENROLLMENT = input_manifest.registered()
+COVERAGE_SHA = _ENROLLMENT["artifacts"][ROLE]["sha256"]
+CLAIMS_SHA = _ENROLLMENT["artifacts"][ROLE]["claims_sha256"]
 
 
 @dataclass(frozen=True)
@@ -42,23 +45,8 @@ class MaterialEnrollment:
         return stable_graph_id(self.native_owner)
 
 
-MATERIAL = MaterialEnrollment(
-    compound_id=16,
-    native_owner="MIM:0002661",
-    name="Yeast extract",
-    owner_sha="4d4ebb3d838185ca291e1a592d5b7aaed05dbf7017320eef060f8466cecf79c2",
-    target_sha="ce251729d76f69f00991237769e7f0121c9dc160ba8541c1ed155185d5e4d0ac",
-    baseline_endpoint="FOODON:03315426",
-    total=1876,
-    selected=27,
-    held={
-        "position": 2976,
-        "sha256": "9fa0511125ace9b949bbad3529b7333a6337ced4008ccc6e5dcdf46354e40694",
-        "predicate": "skos:exactMatch",
-        "object": "FOODON:03315426",
-        "disposition": "WITHHOLD",
-    },
-)
+(_MAT,) = _ENROLLMENT["materials"]
+MATERIAL = MaterialEnrollment(**{key: value for key, value in _MAT.items() if key != "role"})
 
 
 def require(ok, message):
@@ -237,7 +225,7 @@ def positions(coverage_bytes, release_bytes, snapshots=None):
 
 def selected(profile, snapshots):
     """Check that the requested material enrollment agrees with the persisted input declaration."""
-    active = profile == PROFILE
+    active = profile in MATERIAL_PROFILES
     require(active == (ROLE in snapshots), "different selected source profile or material evidence")
     return active
 

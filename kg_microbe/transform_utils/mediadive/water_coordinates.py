@@ -3,18 +3,20 @@
 from pathlib import Path
 from types import MappingProxyType
 
+from kg_microbe.ingredient_review_profiles import IRON_PROFILES
 from kg_microbe.ingredient_review_profiles import JCM_AND_COMPOSED_WATER as COMBINED_PROFILE
 from kg_microbe.ingredient_review_profiles import JCM_AND_WATER as PROFILE
-from kg_microbe.ingredient_review_profiles import JCM_WATER_AND_IRON, JCM_WATER_IRON_AND_MATERIAL
+from kg_microbe.transform_utils.mediadive import input_manifest
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired
 
 ROLE = "reviewed_distilled_water_coordinate_coverage"
 ADDITIONAL_ROLE = "reviewed_distilled_water_additional_coordinate_coverage"
-COVERAGE_SHA = "4f34c75a1c8fa92aba53da9778d2d44ba8b16f5c5765d9d3cd8aae7eaebf1f7c"
-CLAIMS_SHA = "adc5c99ce54814e707569934b66b9e5d51fa47664ed705c0ba04604db031a51b"
-ADDITIONAL_COVERAGE_SHA = "c15ac0bf55948cf3d0fab8ccbfbc0668aec7516fc111624039ad7426de85355c"
-ADDITIONAL_CLAIMS_SHA = "e6ac2e0f135994c7d908dc1d72f6912bef8ae5d9b3e3f8929b74600021c436a6"
+_ARTIFACTS = input_manifest.registered()["artifacts"]
+COVERAGE_SHA = _ARTIFACTS[ROLE]["sha256"]
+CLAIMS_SHA = _ARTIFACTS[ROLE]["claims_sha256"]
+ADDITIONAL_COVERAGE_SHA = _ARTIFACTS[ADDITIONAL_ROLE]["sha256"]
+ADDITIONAL_CLAIMS_SHA = _ARTIFACTS[ADDITIONAL_ROLE]["claims_sha256"]
 NATIVE_OWNER = "MIM:0000963"
 OWNER = "MIM.ingredient:0000963"
 OWNER_SHA = "30756e9f8b487208580935713a6b5dc42318379e75e39300fa2bf6e700405234"
@@ -64,7 +66,7 @@ def require(condition, reason):
 
 def coverage_roles(profile):
     """Return the ordered, independently enrolled native inputs for the selected profile."""
-    if profile in (COMBINED_PROFILE, JCM_WATER_AND_IRON, JCM_WATER_IRON_AND_MATERIAL):
+    if profile in (COMBINED_PROFILE, *IRON_PROFILES):
         return (ROLE, ADDITIONAL_ROLE)
     return (ROLE,) if profile == PROFILE else ()
 

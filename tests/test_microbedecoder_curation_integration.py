@@ -7,6 +7,7 @@ from collections import Counter
 
 import pytest
 
+from kg_microbe.transform_utils.microbedecoder.crosswalk_quarantine import ASSEMBLY_REVIEWS_SHA256
 from kg_microbe.transform_utils.microbedecoder.curation import DEFAULT_PROCESS_MAPPINGS
 from kg_microbe.transform_utils.microbedecoder.microbedecoder import MicrobeDecoderTransform
 from kg_microbe.transform_utils.microbedecoder.phenotype_curation import DEFAULT_PHENOTYPE_MAPPINGS
@@ -88,10 +89,12 @@ def test_real_mapping_retains_source_evidence_and_has_no_ontology_stubs(monkeypa
         "crosswalk_policy",
         "crosswalk_decisions",
         "crosswalk_evidence",
+        "crosswalk_assembly_reviews",
         "bacdive_join_policy",
         "bacdive_join_evidence",
         "bacdive_join_lpsn_gss",
     }
+    assert transform.consumed_input_snapshots["crosswalk_assembly_reviews"]["sha256"] == ASSEMBLY_REVIEWS_SHA256
 
 
 def test_missing_report_is_preserved_without_a_chemical_or_negative_assertion(monkeypatch, tmp_path):

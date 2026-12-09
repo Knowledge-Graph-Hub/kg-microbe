@@ -132,6 +132,7 @@ from kg_microbe.transform_utils.microbedecoder import (
 )
 from kg_microbe.transform_utils.microbedecoder.chemical_curation import RecordChemicalCuration
 from kg_microbe.transform_utils.microbedecoder.crosswalk_quarantine import (
+    ASSEMBLY_REVIEWS,
     DEFAULT_CROSSWALK_QUARANTINE_POLICY,
     QUARANTINE_REPORT_FIELDS,
     QUARANTINE_REPORT_FILENAME,
@@ -257,6 +258,7 @@ class MicrobeDecoderTransform(Transform):
         "mappings/canonical/microbedecoder_crosswalk_quarantine.json",
         "mappings/canonical/microbedecoder_crosswalk_quarantine.tsv",
         "mappings/canonical/microbedecoder_crosswalk_quarantine_evidence.json.gz",
+        "mappings/canonical/microbedecoder_assembly_crosswalk_reviews.json",
         "mappings/canonical/microbedecoder_bacdive_join_dispositions.json",
         "mappings/canonical/microbedecoder_bacdive_join_evidence.json",
     )
@@ -271,6 +273,7 @@ class MicrobeDecoderTransform(Transform):
         "crosswalk_policy",
         "crosswalk_decisions",
         "crosswalk_evidence",
+        "crosswalk_assembly_reviews",
         *bacdive_join_dispositions.REQUIRED_INPUTS,
     )
     REQUIRED_AUDIT_FILES = (
@@ -540,8 +543,11 @@ class MicrobeDecoderTransform(Transform):
                 self.consume_input(
                     "crosswalk_evidence", self.crosswalk_quarantine_policy.parent / policy.evidence_file
                 ) as evidence,
+                self.consume_input("crosswalk_assembly_reviews", ASSEMBLY_REVIEWS) as assembly_reviews,
             ):
-                self._crosswalk_quarantine = CrosswalkQuarantine(policy, decisions, evidence)
+                self._crosswalk_quarantine = CrosswalkQuarantine(
+                    policy, decisions, evidence, assembly_reviews=assembly_reviews
+                )
             source_fingerprint = self.consumed_input_snapshots["crosswalk_raw"]["sha256"]
             self._crosswalk_quarantine.preflight(raw_snapshot, source_fingerprint, self._accepted_lpsn_records())
             raw_snapshot.seek(0)

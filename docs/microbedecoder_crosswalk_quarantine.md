@@ -91,3 +91,22 @@ Focused coverage is in `test_microbedecoder_crosswalk_quarantine.py`,
 `test_producer_audit_lifecycle.py`. New production acceptance still requires a
 fresh producer run, finalization, guarded merge, and graph/model/path reviews;
 passing these hermetic tests does not certify an existing release artifact.
+
+## Four assembly-corroborated source joins
+
+For two native records, the September admission inventory held the NCBI and GOLD tokens at its LPSN status check. The GSS terminal says “correct name, recommended for medical use”. The independently identified assemblies establish a different genus from the NCBI and GOLD targets on both records. The producer now consumes a separate hash-bound four-occurrence evidence file and uses the existing pre-fold quarantine, including its original-claim audit and exactly-once dispatch check. The original 10,066 decision and witness files retain their original bytes. [Source issue and assembly accessions](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/2109)
+
+| Native record | Strain and reported assembly | Original September occurrences withheld |
+| --- | --- | --- |
+| 19969 | JW 200, GCA_000192295.2 | 7,773,542 (NCBI) and 7,773,543 (GOLD folded to the same NCBI taxid) |
+| 19976 | SR4, GCF_000262445.1 | 7,773,541 (NCBI) and 7,773,544 (GOLD) |
+
+The evidence file contains four eligible September occurrence IDs, exact row digests, the finalized producer rows, and the two original NCBI report digests with paired accession versions. On M1 the original-release audit can be reproduced with the EdgeMech environment's maintained occurrence ID function. Run one JW 200 case before checking both.
+
+```sh
+python scripts/adhoc/audit_two_microbedecoder_ncbi_source_rows_20261209.py \
+  --data "$KG_DATA" --scope "$EDGE_ELIGIBILITY" \
+  --jw200-report "$JW200_NCBI_JSON" --sr4-report "$SR4_NCBI_JSON" --phase canary
+```
+
+Use `--phase both` to recreate the complete reviewed evidence file. The KG-Microbe environment can separately run `scripts/adhoc/replay_assembly_crosswalk_quarantine_2109.py --data "$KG_DATA" --phase canary --arm candidate`, then `--phase neighbors`. This samples the native crosswalk emitter after complete input preflight. The original September graph still contains these four links. Verifying a successor graph requires a new release artifact.

@@ -1,0 +1,23 @@
+{
+  "complete_ordinary_graph": false,
+  "native_finalization_sha256": "5237dcdb14ed90b9f165149c18ac929b6c7f095f6e9760813192a3c743b08bbf",
+  "ordinary_declarations": [
+    {
+      "id": "mediadive.ingredient:1855",
+      "name": "Vitamin solution see Medium No. 403",
+      "synonym": "",
+      "xref": ""
+    }
+  ],
+  "ordinary_endpoint_counts": {
+    "mediadive.ingredient:1855": 11
+  },
+  "ordinary_graph_readback_sha256": "91593ce9fd29e442d2d47d8e57ceae203f4ae7c02b0d3a6001f7200067752a9d",
+  "ordinary_positions_at_reviewed_owner": 0,
+  "ordinary_revision": "5d731c0c55fb0061a9a3c3fe7d4a0648f2e15c66",
+  "production_authorized": false,
+  "reviewed_owner": "MIM.ingredient:0002625",
+  "reviewed_positions": 11,
+  "source_id": "mediadive.ingredient:1855",
+  "source_ledger_sha256": "f4f27b7cb36ccb73dee15ca10e999f8db82d05be1ae869ec70b251b21ff9da68"
+}

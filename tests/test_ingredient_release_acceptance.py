@@ -14,6 +14,24 @@ from kg_microbe.merge_utils import merge_kg
 from kg_microbe.run import main
 
 
+@pytest.mark.parametrize(
+    "target",
+    [
+        "kgmicrobe.ingredient:cholesterol_lipid_concentrate",
+        "unknown:123",
+        "pubchem.compound:123",
+        "CHEBI:",
+        "CHEBI:123|456",
+        "CHEBI:123 456",
+        "CHEBI:123:456",
+    ],
+)
+def test_supported_exact_mapping_to_evidence_only_target_is_unresolved(target):
+    """Only an active external target may stand in for an enrolled permanent material."""
+    owner = "MIM.ingredient:0000687"
+    assert gate.identity_status(owner, target, {(owner, target)}, {owner}) == "endpoint_lacks_reviewed_identity"
+
+
 def test_approved_source_identity_required_for_each_endpoint():
     """Bare provider, external, local and permanent identifiers all need reviewed, scope-specific evidence."""
     owner = gate.jcm.OWNER
@@ -22,7 +40,7 @@ def test_approved_source_identity_required_for_each_endpoint():
         assert gate.identity_status(None, target, exact) == "missing_current_source_identity_review"
     assert gate.identity_status(owner, owner, exact) == "reviewed_permanent_mim"
     assert gate.identity_status(owner, "CHEBI:1234", exact) == "reviewed_exact_same_material"
-    assert gate.identity_status(owner, "kgmicrobe.compound:test", exact) == "reviewed_exact_same_material"
+    assert gate.identity_status(owner, "kgmicrobe.compound:test", exact) == "endpoint_lacks_reviewed_identity"
     assert gate.identity_status(owner, "CHEBI:4321", exact) == "endpoint_lacks_reviewed_identity"
     assert (
         gate.identity_status(owner, gate.jcm.SOURCE, {(owner, gate.jcm.SOURCE)}) == "endpoint_lacks_reviewed_identity"

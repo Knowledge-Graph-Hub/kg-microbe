@@ -26,8 +26,6 @@ def _ingredient_snapshots(record):
 
 def admitted_ingredient_selection(records):
     """Retain the source-selected identity independently of every generated loose or compressed archive."""
-    from kg_microbe.transform_utils.mediadive import input_manifest
-
     sources = [
         record
         for record in records
@@ -35,9 +33,11 @@ def admitted_ingredient_selection(records):
         and record.get("participation") == "graph_input"
         and record.get("reviewed_ingredient_profile")
     ]
-    input_manifest.require(len(sources) <= 1, "multiple ingredient selections admit the same graph")
     if not sources:
         return None, None
+    from kg_microbe.transform_utils.mediadive import input_manifest
+
+    input_manifest.require(len(sources) == 1, "multiple ingredient selections admit the same graph")
     selected = sources[0]
     profile = selected["reviewed_ingredient_profile"]
     if profile != input_manifest.PROFILE:

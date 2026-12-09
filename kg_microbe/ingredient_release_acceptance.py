@@ -16,6 +16,7 @@ from kg_microbe.transform_utils.mediadive import iron_coordinates as iron
 from kg_microbe.transform_utils.mediadive import material_coordinates as material
 from kg_microbe.transform_utils.mediadive import reviewed_ingredient as jcm
 from kg_microbe.transform_utils.mediadive import water_coordinates as water
+from kg_microbe.transform_utils.mim_registry.graph import external_target
 from kg_microbe.transform_utils.mim_registry.registry import LIFECYCLE, REGISTRY, load_registry_release, require
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.stable_ingredient_kgx import stable_graph_id
@@ -146,7 +147,7 @@ def nested_mixture_summary(records, actual):
 
 
 def endpoint_kind(target):
-    """Keep a provider ID, graph-local target and permanent owner distinct from external endpoints."""
+    """Describe the emitted identifier independently of its eligibility for identity credit."""
     if target.startswith("mediadive.ingredient:"):
         return "provider"
     if target.startswith(("kgmicrobe.compound:", "kgmicrobe.ingredient:")):
@@ -164,7 +165,7 @@ def identity_status(source_review, target, exact, eligible_owners=None):
         return "reviewed_owner_outside_ingredient_roster"
     if target == source_review:
         return "reviewed_permanent_mim"
-    if (source_review, target) in exact and endpoint_kind(target) in {"external", "kg_local"}:
+    if (source_review, target) in exact and external_target(target):
         return "reviewed_exact_same_material"
     return "endpoint_lacks_reviewed_identity"
 

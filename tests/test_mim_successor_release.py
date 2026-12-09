@@ -23,6 +23,41 @@ def test_pinned_successor_is_opt_in():
     assert pin["manifest_sha256"] == "9948440dff7f71e883689d5521186b0cf021de36b53755fff745effbeb00c86a"
 
 
+@pytest.mark.parametrize("change", [False, True])
+def test_verifier_bound_before_ordinary_release_validation(tmp_path, monkeypatch, change):
+    """Record the verifier read by the first stage and reject drift before downstream construction."""
+    from pathlib import Path
+
+    from scripts import mim_conservative_refresh
+
+    root = Path(__file__).resolve().parents[1]
+    verifier = tmp_path / "verifier.py"
+    verifier.write_bytes(b"initial verifier")
+    monkeypatch.setattr(successor, "__file__", str(verifier))
+
+    def validate(*args, **kwargs):
+        if change:
+            verifier.write_bytes(b"changed after initial verification")
+        return {}
+
+    monkeypatch.setattr(refresh, "validate_immutable_export", validate)
+    monkeypatch.setattr(mim_conservative_refresh, "build_conservative_candidate", lambda **kwargs: kwargs)
+    options = dict(
+        repo_root=root,
+        data_root=tmp_path,
+        release_directory=tmp_path,
+        output_directory=tmp_path / "output",
+        source_archive=tmp_path / "source.tar.gz",
+        pin_file=refresh.SUCCESSOR_PIN_FILE,
+    )
+    if change:
+        with pytest.raises(ValueError, match="Successor verifier changed"):
+            refresh.build_candidate(**options)
+    else:
+        result = refresh.build_candidate(**options)
+        assert result["provenance_inputs"][verifier] == hashlib.sha256(b"initial verifier").hexdigest()
+
+
 def _table(rows, fields):
     output = io.StringIO(newline="")
     writer = csv.DictWriter(output, fieldnames=fields, delimiter="\t", lineterminator="\n")
@@ -57,10 +92,11 @@ def test_verified_inputs_and_withdrawn_identity_across_positions(fault):
     source_name = refresh.SOURCE_SSSOM
     evidence_name, claims_name, owner = "reports/evidence.json", "reports/claims.json", "data/ingredients/mapped/a.yaml"
     row = {"subject_id": "MIM:0000001", "predicate_id": "skos:exactMatch", "object_id": "CHEBI:1"}
-    source = _table([row], row)
+    canonical = {**row, "comment": "Reviewed name on the first line.\n# Original identifier on the second line."}
+    source = b"# predicate_semantics: skos\n" + _table([canonical], canonical)
     decision = {
         "source_position": 1,
-        "row_sha256": bundle.row_sha256(row),
+        "row_sha256": bundle.row_sha256(canonical),
         "owner_record": owner,
         "review_reason": "Full fixture reviewed.",
         "review_evidence": evidence_name,

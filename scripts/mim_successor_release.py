@@ -1,6 +1,7 @@
 """Authenticate a current MIM mapping and companion review against the December release."""
 
 import json
+from itertools import dropwhile
 
 from scripts.mim_reviewed_release import DISPOSITION_FIELDS, _safe_relative, _sha256, _table, _unique_object, row_sha256
 
@@ -98,7 +99,8 @@ def verify_selection(manifest, documents, archive_digests, dispositions):
     _require(mapping["inputs"].get("MAPPING_SEMANTICS.md") == policy["current_policy_sha256"], "mapping policy differs")
 
     source = documents[manifest["source_sssom"]].decode("utf-8")
-    _, rows = _table("".join(line for line in source.splitlines(keepends=True) if not line.startswith("#")), "source")
+    body = dropwhile(lambda line: line.startswith("#"), source.splitlines(keepends=True))
+    _, rows = _table("".join(body), "source")
     _require(len(rows) == len(dispositions) == len(mapping["decisions"]), "incomplete current dispositions")
     for position, (row, decision, emitted) in enumerate(zip(rows, mapping["decisions"], dispositions, strict=True), 1):
         owner = decision["owner_record"]

@@ -368,12 +368,18 @@ def build_candidate(
     provenance = {"pin": pin}
     owner_documents = {}
     if pin["schema_version"] == 2:
+        verifier = None
+        if pin["export_recipe"]["id"] == successor.RECIPE:
+            verifier = Path(successor.__file__).resolve()
+            provenance_inputs[verifier] = _file_hash(verifier)
         capture = (
             {"owner_documents": owner_documents}
             if pin["export_recipe"]["id"] in (STABLE_RECIPE, successor.RECIPE)
             else {}
         )
         provenance.update(validate_immutable_export(pin, source_archive, release_directory, **capture))
+        if verifier is not None and _file_hash(verifier) != provenance_inputs[verifier]:
+            raise ValueError("Successor verifier changed while authenticating the release")
         provenance_inputs[Path(source_archive).resolve()] = pin["source_archive"]["sha256"]
     elif source_archive is not None:
         raise ValueError("--source-archive is only valid for an immutable commit export pin")

@@ -60,6 +60,18 @@ def normalized(label):
     return " ".join(unicodedata.normalize("NFC", label).casefold().split())
 
 
+def owner_agreement(exact, primary, preferred, authority):
+    """Check each line of corroboration against the nominated supported exact owner IDs."""
+    nominated = set(exact)
+    return {
+        "exact_owner_is_sole_primary": len(nominated) == 1 and nominated == set(primary),
+        "exact_owner_is_sole_preferred_name": len(nominated) == 1 and nominated == set(preferred),
+        "catalogue_exact_supported_owner_overlap": sorted(nominated & authority["SUPPORTED"]),
+        "catalogue_exact_held_owner_overlap": sorted(nominated & authority["WITHHOLD"]),
+        "catalogue_other_supported_owners": sorted(authority["SUPPORTED"] - nominated),
+    }
+
+
 def owner_records(root):
     """Read the original Git objects, independent of working-tree edits or untracked records."""
     archive = subprocess.run(  # noqa: S603 - fixed command and immutable revision, no shell.
@@ -229,7 +241,7 @@ def inspect(inputs, mim_root, canary=False):
         names = sorted(by_label[normalized(source["name"])])
         identifiers = sorted(by_identifier[endpoint])
         prior = statuses[provider]
-        owner_set = set(supported + held + other + names + identifiers)
+        owner_set = set(supported)
         forms = sorted({owners[o][2].get("ingredient_type") or "UNSPECIFIED" for o in owner_set})
         authority = sorted(k for k in ("ChEBI", "PubChem", "CAS-RN") if source.get(k))
         authority_owners = defaultdict(set)
@@ -262,9 +274,7 @@ def inspect(inputs, mim_root, canary=False):
                 ),
                 "owner_types": forms,
                 "catalogue_authority_fields": authority,
-                "catalogue_exact_supported_owner_overlap": sorted(owner_set & authority_owners["SUPPORTED"]),
-                "catalogue_exact_held_owner_overlap": sorted(owner_set & authority_owners["WITHHOLD"]),
-                "catalogue_other_supported_owners": sorted(authority_owners["SUPPORTED"] - owner_set),
+                **owner_agreement(supported, identifiers, names, authority_owners),
                 "prior_source_decision": prior["build_source_decision"],
                 "prior_source_owner": prior["build_source_mim_id"],
                 "source_package_decision": source_case.get("disposition", ""),
@@ -295,8 +305,8 @@ def main():
         "no_supported_exact_local_owner": sum(not r["supported_exact_owners"] for r in rows),
         "multiple_supported_exact_local_owners": sum(len(r["supported_exact_owners"]) > 1 for r in rows),
         "withheld_local_target": sum(bool(r["held_target_owners"]) for r in rows),
-        "original_preferred_name_match": sum(bool(r["preferred_label_owners"]) for r in rows),
-        "native_primary_equals_local_endpoint": sum(bool(r["native_identifier_owners"]) for r in rows),
+        "exact_owner_is_sole_preferred_name": sum(r["exact_owner_is_sole_preferred_name"] for r in rows),
+        "exact_owner_is_sole_primary": sum(r["exact_owner_is_sole_primary"] for r in rows),
         "with_migrated_owner": sum(bool(r["migrated_owners"]) for r in rows),
         "registry_evidence_only_local_target_pairs": len(
             {(r["endpoint"], owner) for r in rows for owner in r["supported_exact_owners"]}

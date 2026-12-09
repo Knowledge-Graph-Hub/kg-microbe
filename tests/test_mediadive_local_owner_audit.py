@@ -6,7 +6,7 @@ import tarfile
 
 import pytest
 
-from scripts.adhoc.audit_mediadive_local_mim_owners import check_originals, digest, registry_rows
+from scripts.adhoc.audit_mediadive_local_mim_owners import check_originals, digest, owner_agreement, registry_rows
 
 
 def registry_fixture(active=False):
@@ -64,3 +64,18 @@ def test_original_provider_occurrence_must_survive_finalization():
         check_originals(
             inputs, {"mediadive.ingredient:11": {"occurrences": "1", "ordinary_candidate_endpoints": "example"}}
         )
+
+
+def test_other_owner_authority_and_name_do_not_corroborate_the_exact_nominee():
+    """A different permanent owner can carry a catalogue annotation or name without resolving the source."""
+    evidence = owner_agreement(
+        ["MIM:0000001"],
+        ["MIM:0000002"],
+        ["MIM:0000001", "MIM:0000002"],
+        {"SUPPORTED": {"MIM:0000002"}, "WITHHOLD": {"MIM:0000001"}},
+    )
+    assert not evidence["exact_owner_is_sole_primary"]
+    assert not evidence["exact_owner_is_sole_preferred_name"]
+    assert evidence["catalogue_exact_supported_owner_overlap"] == []
+    assert evidence["catalogue_exact_held_owner_overlap"] == ["MIM:0000001"]
+    assert evidence["catalogue_other_supported_owners"] == ["MIM:0000002"]

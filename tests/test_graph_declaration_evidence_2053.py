@@ -2,6 +2,9 @@
 
 import hashlib
 
+import pytest
+
+from scripts.adhoc import check_chebi_only_archive_2053 as archive
 from scripts.adhoc import check_two_source_declarations_2053 as evidence
 
 
@@ -42,3 +45,15 @@ def test_nodes_link_substituted_only_during_read(tmp_path, monkeypatch):
     source = evidence.scan(paths)["by_added_graph_source"]
     assert source["mediadive"]["first_cumulative_unresolved"] == ["CHEBI:60004"]
     assert source["chebi"]["first_cumulative_unresolved"] == []
+
+
+def test_identify_exact_native_reference_check():
+    """A different passing check with the same graph totals does not verify native endpoint closure."""
+    header = b"check\tstatus\tnodes\tedges\taudited_native_nameless_nodes\n"
+    check = b"canonical_representation_and_endpoint_closure_no_semantic_rewrites"
+    values = b"\tpass\t2\t1\t0\n"
+    measured = {archive.NODES: {"rows": 2}, archive.EDGES: {"rows": 1}}
+    assert archive.reference_resolution(header + check + values, measured)["check"] == check.decode()
+    for raw in (header + b"some_other_check" + values, b"check\t" + header + b"unrelated\t" + check + values):
+        with pytest.raises(ValueError, match="Native reference resolution differs"):
+            archive.reference_resolution(raw, measured)

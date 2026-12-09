@@ -38,6 +38,20 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def reference_resolution(raw, measured):
+    """Require the exact successful native reference-resolution check on the measured graph members."""
+    expected = {
+        "check": "canonical_representation_and_endpoint_closure_no_semantic_rewrites",
+        "status": "pass",
+        "nodes": str(measured[NODES]["rows"]),
+        "edges": str(measured[EDGES]["rows"]),
+        "audited_native_nameless_nodes": "0",
+    }
+    rows = csv.DictReader(io.StringIO(raw.decode(), newline=""), delimiter="\t")
+    require(rows.fieldnames == list(expected) and list(rows) == [expected], "Native reference resolution differs")
+    return expected
+
+
 def readback(source, result):
     """Compare the complete physical archive against its three members and original ChEBI tables."""
     guard = SourceAdmission()
@@ -83,15 +97,7 @@ def readback(source, result):
     rows = csv.DictReader(io.StringIO(files[NODES].decode(), newline=""), delimiter="\t", quoting=csv.QUOTE_NONE)
     mixture = [(r["id"], r["name"], r["category"]) for r in rows if r["id"] == "CHEBI:60004"]
     require(mixture == [("CHEBI:60004", "mixture", "biolink:ChemicalEntity")], "Mixture declaration differs")
-    validation = list(csv.DictReader(io.StringIO(files[RESOLUTION].decode()), delimiter="\t"))
-    require(
-        len(validation) == 1
-        and validation[0]["status"] == "pass"
-        and int(validation[0]["nodes"]) == measured[NODES]["rows"]
-        and int(validation[0]["edges"]) == measured[EDGES]["rows"]
-        and validation[0]["audited_native_nameless_nodes"] == "0",
-        "Native reference resolution differs",
-    )
+    validation = reference_resolution(files[RESOLUTION], measured)
     guard.verify()
     return {
         "selected_sources": ["chebi"],
@@ -105,7 +111,7 @@ def readback(source, result):
         "manifest_sha256": sha(manifest_raw),
         "members": measured,
         "source_finalization": provenance["source_finalization"],
-        "reference_resolution": validation[0],
+        "reference_resolution": validation,
         "mixture": {"id": mixture[0][0], "name": mixture[0][1], "category": mixture[0][2]},
         "original_node_bytes_reproduced": True,
         "original_edge_row_multiset_reproduced": True,

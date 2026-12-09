@@ -234,10 +234,12 @@ def test_paired_merge_binds_the_registry_selection_through_final_publication(tmp
     output = tmp_path / "merged-kg.tar.gz"
     output.write_bytes(b"previous archive")
 
-    def assess(selection, *, archive=None, expected_source=None):
+    def assess(selection, *, archive=None, expected_source=None, staged_build_manifest=None):
         """Independently inspect the archived selection at the final gate."""
         selected = dict(pair)
         if archive is not None:
+            staged, published = staged_build_manifest
+            assert staged.parent == archive.parent and published.name == staged.name
             with tarfile.open(archive, "r:gz") as tar:
                 assert json.load(tar.extractfile(MANIFEST_MEMBER))["provenance"]["mim_download_pair"] == pair
             if changed_selection:

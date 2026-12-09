@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "profile": "mediadive-reviewed-ingredient-inputs-v1",
+  "source": "mediadive",
+  "provider_inputs": {
+    "compounds": "5401db0bc697249c9b2b0ad0b950fd3c2b7629f0cdd10c7feaf1e40b0a3a4729",
+    "media_detailed": "82a7d02a5a85378d6acaa535c5d4e07a2fe3ede5c5cb743bee0892eed738bb81",
+    "solutions": "5b136571fa52fb2a698069d6ce7117717bb6eb4c572fa3b9a6af167e7d054e63"
+  },
+  "release": {
+    "mim_revision": "783620bbf7b891aca8e849891b40f255c98f6e98",
+    "manifest_sha256": "9948440dff7f71e883689d5521186b0cf021de36b53755fff745effbeb00c86a",
+    "archive_sha256": "1e5357160774064ae652e6494dbc20cc3906a70117019b8be526053847c16ea9",
+    "source_archive_sha256": "6d2bd025582b894e0db3bfcadc6ac7a6f8b6c83403daa0ae7a41e46978f04260",
+    "registry_sha256": "94e49af49d351825ac47cf2f42cf3104138a1bbcd9d21791b77dd3b1b359dee7",
+    "lifecycle_sha256": "58a6eea78d16f130cb66a8340970a314bfacee2ab7d2c7e05da38e41398aadb2",
+    "canonical_sha256": "915cc2362ccbcc698bba5b69d819d4b19ccb3c5823b28250a5e266d24a2a775e",
+    "mapping_review_sha256": "6374af91fe7d9243923b0b46e6b4c6d3328682826766b07d22b27bdbeb6adea2"
+  },
+  "artifacts": {
+    "reviewed_distilled_water_coordinate_coverage": {
+      "filename": "water-118.json",
+      "source_archive_sha256": "4094cbd487e9bf4eb286430e9524063e5b26eddafd45aedf632a9b49d823bb1d",
+      "sha256": "4f34c75a1c8fa92aba53da9778d2d44ba8b16f5c5765d9d3cd8aae7eaebf1f7c",
+      "claims_sha256": "adc5c99ce54814e707569934b66b9e5d51fa47664ed705c0ba04604db031a51b"
+    },
+    "reviewed_distilled_water_additional_coordinate_coverage": {
+      "filename": "water-5.json",
+      "source_archive_sha256": "4094cbd487e9bf4eb286430e9524063e5b26eddafd45aedf632a9b49d823bb1d",
+      "sha256": "c15ac0bf55948cf3d0fab8ccbfbc0668aec7516fc111624039ad7426de85355c",
+      "claims_sha256": "e6ac2e0f135994c7d908dc1d72f6912bef8ae5d9b3e3f8929b74600021c436a6"
+    },
+    "reviewed_ferrous_coordinate_coverage": {
+      "filename": "iron.json",
+      "source_archive_sha256": "1e5357160774064ae652e6494dbc20cc3906a70117019b8be526053847c16ea9",
+      "sha256": "7a0de1a316c4fd7d5280281444b438e6169c090b901e5df28e9e2cc9a6861313",
+      "claims_sha256": "186a5a058de32bb8eefed46180cc35972741141a4cf6fce0d5e8591f1669af02"
+    },
+    "reviewed_ferrous_mapping_release": {
+      "filename": "mim-reviewed-sssom.tar.gz",
+      "sha256": "1e5357160774064ae652e6494dbc20cc3906a70117019b8be526053847c16ea9"
+    },
+    "reviewed_permanent_material_coordinate_coverage": {
+      "filename": "material.json",
+      "source_archive_sha256": "1e5357160774064ae652e6494dbc20cc3906a70117019b8be526053847c16ea9",
+      "sha256": "05b327d2106fffc6548dd2ad8d7a93a13a45373e46a4f9ce2027606151a7b359",
+      "claims_sha256": "2aa0c8d8de0ee924ffa59a18b441558740e5c9966834d65131ac1575fa796e92"
+    },
+    "reviewed_permanent_material_coordinate_coverage_nacl": {
+      "filename": "nacl.json",
+      "source_archive_sha256": "1e5357160774064ae652e6494dbc20cc3906a70117019b8be526053847c16ea9",
+      "sha256": "16e93d0c27ca8e52ae13e44678153ee037351e8230861f22f8c6c5a4421c749d",
+      "claims_sha256": "bfb8058e8b39df1c5b8ce22520a9db4414ea2c1adff2a92a88cea1020b84257c"
+    },
+    "reviewed_nested_stock_intake": {
+      "filename": "stock-5980-intake.json",
+      "sha256": "4defd66ae7c1441c1d6b22c6c385c202f3e3b87bcd167af889fec4706f7acf97"
+    }
+  },
+  "materials": [
+    {
+      "role": "reviewed_permanent_material_coordinate_coverage",
+      "compound_id": 16,
+      "native_owner": "MIM:0002661",
+      "name": "Yeast extract",
+      "owner_sha": "4d4ebb3d838185ca291e1a592d5b7aaed05dbf7017320eef060f8466cecf79c2",
+      "target_sha": "ce251729d76f69f00991237769e7f0121c9dc160ba8541c1ed155185d5e4d0ac",
+      "baseline_endpoint": "FOODON:03315426",
+      "total": 1876,
+      "selected": 27,
+      "held": {
+        "position": 2976,
+        "sha256": "9fa0511125ace9b949bbad3529b7333a6337ced4008ccc6e5dcdf46354e40694",
+        "predicate": "skos:exactMatch",
+        "object": "FOODON:03315426",
+        "disposition": "WITHHOLD"
+      }
+    },
+    {
+      "role": "reviewed_permanent_material_coordinate_coverage_nacl",
+      "compound_id": 43,
+      "native_owner": "MIM:0001837",
+      "name": "NaCl",
+      "owner_sha": "cb0278d64ef3218f5ee194f0f3e5cbc50b9bfd1245bf8271406f059c2b3db438",
+      "target_sha": "e61c8636be511f328009ad47205523999a96f3498bd0287451f77ab030dab0b4",
+      "baseline_endpoint": "CHEBI:26710",
+      "total": 1654,
+      "selected": 1,
+      "held": {
+        "position": 2048,
+        "sha256": "0c8769ed4b891e7f340c435a7fd0b1dc9b34d7cffefb2be3c69ab82c5ffe16b1",
+        "predicate": "skos:exactMatch",
+        "object": "CHEBI:26710",
+        "disposition": "WITHHOLD"
+      }
+    }
+  ],
+  "nested_stock": {
+    "role": "reviewed_nested_stock_intake",
+    "source_id": "mediadive.solution:5980",
+    "native_owner": "MIM:0002997",
+    "owner_sha256": "4144014788e64526a4f17239854549a54e2a8002904a8faf7bc4e2b574446b37",
+    "owner_name": "DSMZ solution 5980 Wolin's vitamin solution (10x)",
+    "positions": 308,
+    "coordinate_set_sha256": "638c62588ac5de5f895b6cbeb7ea736fa6a2cff5a34e632e24ef6e8614342f1e",
+    "definition_sha256": "d607fbd038e0cf27c29f58962570590f8df7e8e1b4f94892ed53eb113d697baa",
+    "companion_sha256": "a34f256f107a92147cbc081a5dcd2239b514b66be5e8f3541f39aefd1459144c"
+  }
+}

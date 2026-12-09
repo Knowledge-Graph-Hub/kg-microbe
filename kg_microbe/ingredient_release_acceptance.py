@@ -11,7 +11,7 @@ import yaml
 
 from kg_microbe.merge_utils.source_admission import SourceAdmission
 from kg_microbe.transform_utils.constants import HAS_PART, MEDIADIVE, PRIMARY_KNOWLEDGE_SOURCE_COLUMN, RELATION_COLUMN
-from kg_microbe.transform_utils.mediadive import input_manifest, recipe_identity
+from kg_microbe.transform_utils.mediadive import input_manifest, nested_material, recipe_identity
 from kg_microbe.transform_utils.mediadive import iron_coordinates as iron
 from kg_microbe.transform_utils.mediadive import material_coordinates as material
 from kg_microbe.transform_utils.mediadive import reviewed_ingredient as jcm
@@ -88,11 +88,28 @@ def original_occurrences(guard, marker):
     return index["occurrences"]
 
 
-def endpoints(stream, original):
+def endpoints(stream, original, nested_positions=None, material_seen=None):
     """Match every ingredient edge by original location, subject and complete source record."""
     found = {}
+    native_seen = set()
+    material_seen = set() if material_seen is None else material_seen
+    require(not material_seen, "Nested material census must start from an empty observation set")
     for row in csv.DictReader(stream, delimiter="\t", quoting=csv.QUOTE_NONE):
         locator = row.get("source_assertion_id", "")
+        if nested_positions is not None and nested_positions.observe_material(row, material_seen):
+            source_locator = locator.removesuffix(nested_material.SUFFIX)
+            raw = original.get(source_locator)
+            require(
+                raw is not None
+                and recipe_identity.nested_identifier(raw) == nested_positions.source_id
+                and content_sha256(canonical_json(raw)) == nested_positions.record_sha(source_locator),
+                "Nested material assertion differs from its original ingredient occurrence",
+            )
+            continue
+        if nested_positions is None:
+            nested_material.reject_unselected(row)
+        else:
+            nested_positions.observe_native(row, native_seen)
         ingredient = row["subject"].startswith("mediadive.solution:") and row["predicate"] == "biolink:has_part"
         if locator not in original and not ingredient:
             continue
@@ -112,25 +129,55 @@ def endpoints(stream, original):
         )
         found[locator] = row["object"]
     require(found.keys() == original.keys(), "Missing original ingredient occurrence")
+    if nested_positions is not None:
+        enrolled_source = {
+            content_sha256(locator.encode())
+            for locator, raw in original.items()
+            if raw.get("solution_id") is not None
+            and recipe_identity.nested_identifier(raw) == nested_positions.source_id
+        }
+        require(
+            native_seen == material_seen == set(nested_positions.keys()) == enrolled_source,
+            "Missing or extra nested material ingredient occurrences",
+        )
     return found
 
 
-def nested_mixture_summary(records, actual):
-    """Account for native child recipe identities pending reviewed whole-material bindings."""
+def checked_endpoints(raw, expected, original, nested_positions, material_seen=None):
+    """Verify the physical graph bytes during the same pass that credits ingredient positions."""
+    with jcm._GraphBytes(raw) as binary, io.TextIOWrapper(binary, encoding="utf-8", newline="") as stream:
+        actual = endpoints(stream, original, nested_positions, material_seen)
+        observed = binary.counted.summary()
+        require(
+            expected.get("sha256") == observed["sha256"]
+            and expected.get("bytes") == observed["bytes"]
+            and all(observed.get(key) == value for key, value in expected.items()),
+            "Changed physical ingredient census edge input",
+        )
+    return actual
+
+
+def nested_mixture_summary(records, actual, material_seen=()):
+    """Count original child references and their independently observed whole-material assertions."""
     children = Counter()
     parents = set()
     missing = set()
     endpoints_by_position = {}
+    reviewed = Counter()
     for locator, item in records.items():
         if item["cohort"] != "nested":
             continue
         child = item["target"]
         require(actual[locator] == child, "Nested ingredient endpoint differs from original solution identity")
         endpoints_by_position[locator] = child
+        if material_seen and content_sha256(locator.encode()) in material_seen:
+            require(item["child_status"] == "present", "Nested material references a missing child definition")
+            reviewed[child] += 1
         children[child] += 1
         parents.add(item["parent"])
         if item["child_status"] == "missing":
             missing.add(child)
+    require(sum(reviewed.values()) == len(material_seen), "Nested material observation has no original position")
     return {
         "source_solution_ids": len(children),
         "referencing_parent_solution_ids": len(parents),
@@ -138,9 +185,9 @@ def nested_mixture_summary(records, actual):
         "source_solution_ids_with_definition": len(children) - len(missing),
         "missing_child_ids": sorted(missing),
         "missing_child_occurrences": sum(children[child] for child in missing),
-        # All enrolled profiles preserve nested recipe IDs and supply material reviews for direct compounds only.
-        "reviewed_whole_material_occurrences": 0,
-        "unverified_whole_material_occurrences": len(endpoints_by_position),
+        "reviewed_whole_material_occurrences": len(material_seen),
+        "unverified_whole_material_occurrences": len(endpoints_by_position) - len(material_seen),
+        **({"reviewed_occurrences_by_source_solution": dict(sorted(reviewed.items()))} if reviewed else {}),
         "occurrences_by_source_solution": dict(sorted(children.items())),
         "occurrence_endpoint_sha256": content_sha256(canonical_json(sorted(endpoints_by_position.items()))),
     }
@@ -245,7 +292,14 @@ def summarize(
 
 
 def archive_result(
-    path, original, actual, expected_profile=jcm.PROFILE, ingredient_manifest_sha=None, *, download_pair=None
+    path,
+    original,
+    actual,
+    expected_profile=jcm.PROFILE,
+    ingredient_manifest_sha=None,
+    *,
+    download_pair=None,
+    nested_positions=None,
 ):
     """Check the physical archive's original-key/endpoint table without inferring other producers' coverage."""
     if path is None:
@@ -283,8 +337,13 @@ def archive_result(
                 content_sha256(raw_manifest) == ingredient_manifest_sha, "Changed physical ingredient input manifest"
             )
             input_manifest.document(raw_manifest)
-        with io.TextIOWrapper(archive.extractfile(names[0]), encoding="utf-8", newline="") as stream:
-            require(endpoints(stream, original) == actual, "Archived ingredient endpoints differ from source")
+        with archive.extractfile(names[0]) as raw:
+            if nested_positions is not None:
+                observed = checked_endpoints(raw, manifest["members"][names[0]], original, nested_positions)
+            else:
+                with io.TextIOWrapper(raw, encoding="utf-8", newline="") as stream:
+                    observed = endpoints(stream, original)
+            require(observed == actual, "Archived ingredient endpoints differ from source")
     jcm.verify_archive(path, names[0].removesuffix("_edges.tsv"), expected_profile, ingredient_manifest_sha)
     return "mediadive_occurrences_match"
 
@@ -302,9 +361,30 @@ def verify_material_registry(reviewed, owners, registry_receipt, exact, enrollme
     material.verify_held(reviewed.supported_rows, reviewed.withheld_rows, reviewed.disposition_rows, enrollment)
 
 
-def manifest_evidence(profile, snapshots, guard, reviewed, registry_receipt, positions):
+def verify_nested_registry(positions, reviewed, owners, registry_receipt):
+    """Check the stock declaration against both selected MIM downloads and the native owner."""
+    pair = registry_receipt.get("download_pair") or {}
+    owner = owners.get(positions.native_owner, {})
+    require(
+        pair.get("sssom_sha256") == positions.sssom_sha
+        and pair.get("companion_sha256") == positions.companion_sha
+        and owner.get("ingredient_node") is True
+        and owner.get("source_ingredient_type") == "STOCK_SOLUTION"
+        and owner.get("sha256") == positions.owner_sha
+        and stable_graph_id(positions.native_owner) == positions.owner
+        and all(r["subject_id"] != positions.native_owner for r in reviewed.disposition_rows),
+        "Different nested stock owner, release pair or external assertions",
+    )
+
+
+def manifest_evidence(profile, snapshots, guard, reviewed, registry_receipt, positions, nested_positions=None):
     """Match the selected build manifest to the provider, registry and actual consumed ingredient artifacts."""
     doc = input_manifest.read_recorded(profile, snapshots, guard)
+    nested = doc.get("nested_stock") if doc else None
+    require(
+        (nested is not None) == (nested_positions is not None),
+        "Nested material selection and native positions disagree",
+    )
     if doc is None:
         return {}
     enrollments = positions.enrollments() if positions is not None else ()
@@ -336,6 +416,13 @@ def manifest_evidence(profile, snapshots, guard, reviewed, registry_receipt, pos
         "Ingredient input manifest and reopened MIM release or registry disagree",
     )
     roles = set(water.coverage_roles(profile)) | set(iron.selected_roles(profile, snapshots))
+    if nested_positions is not None:
+        require(
+            nested["source_id"] == nested_positions.source_id
+            and nested["native_owner"] == nested_positions.native_owner,
+            "Different nested material source or owner in selected manifest",
+        )
+        roles.add(nested_material.ROLE)
     for entry in entries:
         roles.update((entry["role"], input_manifest.release_role(entry)))
     require(doc["artifacts"].keys() == roles, "Ingredient input manifest and selected native artifact roster disagree")
@@ -349,6 +436,7 @@ def manifest_evidence(profile, snapshots, guard, reviewed, registry_receipt, pos
             "provider_inputs": doc["provider_inputs"],
             "artifacts": doc["artifacts"],
             "materials": entries,
+            **({"nested_stock": nested} if nested is not None else {}),
         }
     }
 
@@ -425,12 +513,16 @@ def assess(selection_path, *, archive=None, expected_source=None):
     coordinates = water.read_recorded(source_profile, report["consumed_inputs"], guard)
     iron_positions = iron.read_recorded(source_profile, report["consumed_inputs"], guard)
     material_positions = material.read_recorded(source_profile, report["consumed_inputs"], guard)
-    jcm.verify_directory(source, ledger, coordinates, iron_positions, material_positions)
+    nested_positions = nested_material.read_recorded(source_profile, report["consumed_inputs"], guard)
+    jcm.verify_directory(source, ledger, coordinates, iron_positions, material_positions, nested_positions)
     records = original_occurrences(guard, report)
     all_original = {loc: item["raw"] for loc, item in records.items()}
-    with (source / "edges.tsv").open(encoding="utf-8", newline="") as handle:
-        all_actual = endpoints(handle, all_original)
-    nested = nested_mixture_summary(records, all_actual)
+    material_seen = set()
+    with (source / "edges.tsv").open("rb") as raw:
+        all_actual = checked_endpoints(
+            raw, report["members"]["edges.tsv"], all_original, nested_positions, material_seen
+        )
+    nested = nested_mixture_summary(records, all_actual, material_seen)
     original = {loc: raw for loc, raw in all_original.items() if raw.get("compound_id") is not None}
     actual = {loc: all_actual[loc] for loc in original}
     require(
@@ -470,8 +562,16 @@ def assess(selection_path, *, archive=None, expected_source=None):
     if material_positions is not None:
         for enrollment in material_positions.enrollments():
             verify_material_registry(reviewed, owners, registry_receipt, exact, enrollment)
+    if nested_positions is not None:
+        verify_nested_registry(nested_positions, reviewed, owners, registry_receipt)
     input_evidence = manifest_evidence(
-        source_profile, report["consumed_inputs"], guard, reviewed, registry_receipt, material_positions
+        source_profile,
+        report["consumed_inputs"],
+        guard,
+        reviewed,
+        registry_receipt,
+        material_positions,
+        nested_positions,
     )
     selected_manifest_sha = selector.get("ingredient_input_manifest_sha256")
     if input_evidence:
@@ -505,7 +605,13 @@ def assess(selection_path, *, archive=None, expected_source=None):
     )
     archive_sha = guard.capture(archive)["sha256"] if archive else None
     archived = archive_result(
-        archive, all_original, all_actual, source_profile, selected_manifest_sha, download_pair=download_pair
+        archive,
+        all_original,
+        all_actual,
+        source_profile,
+        selected_manifest_sha,
+        download_pair=download_pair,
+        nested_positions=nested_positions,
     )
     blockers = []
     if summary["source_ids_with_outstanding_occurrences"]:

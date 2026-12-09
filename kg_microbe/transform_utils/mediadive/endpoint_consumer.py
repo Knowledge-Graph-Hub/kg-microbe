@@ -309,8 +309,10 @@ def register_qualification(report_path, view):
         if input_manifest.selected(value["reviewed_ingredient_profile"], report["consumed_inputs"]):
             value["ingredient_input_manifest"] = dict(report["consumed_inputs"][input_manifest.ROLE])
             for role, snapshot in report["consumed_inputs"].items():
-                if (input_manifest.material_role(role) and role != material_coordinates.ROLE) or role.startswith(
-                    input_manifest.MATERIAL_RELEASE
+                if (
+                    role == "reviewed_nested_stock_intake"
+                    or (input_manifest.material_role(role) and role != material_coordinates.ROLE)
+                    or role.startswith(input_manifest.MATERIAL_RELEASE)
                 ):
                     value["material_member_" + role] = dict(snapshot)
     if not hasattr(guard, "source_qualifications"):

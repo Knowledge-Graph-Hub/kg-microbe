@@ -131,6 +131,7 @@ from kg_microbe.transform_utils.mediadive import (
     input_manifest,
     iron_coordinates,
     material_coordinates,
+    nested_material,
     reviewed_ingredient,
     water_coordinates,
 )
@@ -277,6 +278,7 @@ class MediaDiveTransform(Transform):
         self.reviewed_material_coordinate_path = None
         self.reviewed_ingredient_manifest_path = None
         self._reviewed_material_positions = None
+        self._reviewed_nested_positions = None
         # Extend edge schema with `value`/`unit` so solution→ingredient edges
         # can carry the recipe's amount + unit (g/l, mmol/l, ml/l, ...).
         # Other edge sites in this transform leave both columns empty.
@@ -390,6 +392,7 @@ class MediaDiveTransform(Transform):
                 self._reviewed_water_positions,
                 self._reviewed_iron_positions,
                 self._reviewed_material_positions,
+                getattr(self, "_reviewed_nested_positions", None),
             )
 
     @classmethod
@@ -416,6 +419,7 @@ class MediaDiveTransform(Transform):
                     *iron_coordinates.PATHS,
                     material_coordinates.ROLE,
                     input_manifest.ROLE,
+                    nested_material.ROLE,
                 )
             )
         ):
@@ -425,9 +429,9 @@ class MediaDiveTransform(Transform):
             coordinates = water_coordinates.read_recorded(selected, snapshots, guard)
             iron = iron_coordinates.read_recorded(selected, snapshots, guard)
             material = material_coordinates.read_recorded(selected, snapshots, guard)
-            input_manifest.read_recorded(selected, snapshots, guard)
+            nested = nested_material.read_recorded(selected, snapshots, guard)
             reviewed_ingredient.verify_directory(
-                Path(report_path).parent, reviewed_ingredient.positions(ledger), coordinates, iron, material
+                Path(report_path).parent, reviewed_ingredient.positions(ledger), coordinates, iron, material, nested
             )
         verify_recorded_material_inputs(report, report_path)
         verify_recorded_recipe_identity(report, report_path, admission=guard)
@@ -1348,6 +1352,8 @@ class MediaDiveTransform(Transform):
                 self._reviewed_material_positions = material_coordinates.load(self)
             if self.reviewed_ingredient_profile == input_manifest.PROFILE:
                 input_manifest.load(self)
+                if self._reviewed_nested_positions is not None:
+                    self._reviewed_nested_positions.check_definition(self.solutions_data)
         self.verify_consumed_inputs()
 
         # Create dictionary lookup for O(1) access instead of O(n) DataFrame filtering
@@ -1544,6 +1550,8 @@ class MediaDiveTransform(Transform):
                     ingredient_occurrences = []
                     ingredient_declarations = {}
                     solution_ingredient_edges = []
+                    nested = getattr(self, "_reviewed_nested_positions", None)
+                    has_nested_material = False
 
                     for solution_id in solutions_dict.keys():
                         solution_curie = MEDIADIVE_SOLUTION_PREFIX + str(solution_id)
@@ -1555,6 +1563,15 @@ class MediaDiveTransform(Transform):
                         ingredient_occurrences.extend(solution_ingredients)
                         for occurrence in solution_ingredients:
                             ingredient_declarations[(occurrence[ID_COLUMN], occurrence[NAME_COLUMN])] = occurrence
+                            if nested is not None and occurrence[ID_COLUMN].startswith(MEDIADIVE_SOLUTION_PREFIX):
+                                derived = nested.edge(
+                                    occurrence[SOURCE_ASSERTION_ID_COLUMN], occurrence[SOURCE_RECORD_COLUMN]
+                                )
+                                if derived is not None:
+                                    solution_ingredient_edges.append(
+                                        [derived.get(column, "") for column in self.edge_header]
+                                    )
+                                    has_nested_material = True
                         solution_ingredient_edges.extend(
                             [
                                 [
@@ -1590,6 +1607,10 @@ class MediaDiveTransform(Transform):
                         )
 
                     ingredient_nodes = []
+                    if has_nested_material:
+                        node = self._create_node_row(nested.owner, "biolink:NamedThing", nested.name)
+                        node[self.node_header.index(PROVIDED_BY_COLUMN)] = nested_material.MIM_KNOWLEDGE_SOURCE
+                        ingredient_nodes.append(node)
                     ingredient_subclass_edges = []
                     for (_, k), v in ingredient_declarations.items():
                         ingredient_id = v[ID_COLUMN]

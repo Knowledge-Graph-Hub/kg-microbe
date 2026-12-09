@@ -89,6 +89,20 @@ def document(content):
         owners.add(owner)
         archives.add(archive)
     artifacts = doc["artifacts"]
+    if "nested_stock" in doc:
+        from kg_microbe.transform_utils.mediadive import nested_material
+
+        nested = doc["nested_stock"]
+        require(
+            nested["role"] == nested_material.ROLE
+            and re.fullmatch(r"mediadive\.solution:[1-9][0-9]*", nested["source_id"])
+            and re.fullmatch(r"MIM:[0-9]{7}", nested["native_owner"])
+            and nested["native_owner"] not in owners
+            and type(nested["positions"]) is int
+            and nested["positions"] > 0,
+            "invalid nested stock enrollment",
+        )
+        roles.add(nested_material.ROLE)
     names = [item["filename"] for item in artifacts.values()]
     require(
         set(artifacts) == FIXED_ROLES | roles | archives
@@ -130,9 +144,13 @@ def validate_snapshots(spec, snapshots, digest=None):
     expected = {role: entry["sha256"] for role, entry in spec["artifacts"].items()}
     expected.update({"mediadive_" + role: digest for role, digest in spec["provider_inputs"].items()})
     expected[ROLE] = digest or SHA256
-    observed = {role for role in snapshots if material_role(role) or role.startswith(MATERIAL_RELEASE)}
+
+    def enrolled_role(role):
+        return material_role(role) or role.startswith(MATERIAL_RELEASE) or role == "reviewed_nested_stock_intake"
+
+    observed = {role for role in snapshots if enrolled_role(role)}
     require(
-        observed == {role for role in spec["artifacts"] if material_role(role) or role.startswith(MATERIAL_RELEASE)},
+        observed == {role for role in spec["artifacts"] if enrolled_role(role)},
         "native material roster differs",
     )
     for role, digest in expected.items():

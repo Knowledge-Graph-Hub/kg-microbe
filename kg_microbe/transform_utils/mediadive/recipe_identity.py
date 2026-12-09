@@ -34,6 +34,7 @@ from kg_microbe.transform_utils.constants import (
     SUBJECT_COLUMN,
     TRANSLATION_TABLE_FOR_LABELS,
 )
+from kg_microbe.transform_utils.mediadive import nested_material
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired
 from kg_microbe.utils.tsv_io import tsv_dict_writer
 
@@ -268,9 +269,18 @@ def _quantity(actual, expected):
     return actual == str(expected)
 
 
-def _verify_graph(index, directory, members, *, canonical):
+def original_measurements_match(row, original):
+    """Check each original provider measurement against its ordinary graph column."""
+    return all(
+        _quantity(row.get(column, ""), original.get(source))
+        for column, source in (("value", "amount"), ("unit", "unit"), ("g_l", "g_l"), ("mmol_l", "mmol_l"))
+    )
+
+
+def _verify_graph(index, directory, members, *, canonical, nested=None):
     """Conserve actual recipe assertions and protected endpoints, not merely audit counts."""
     seen, missing_nodes, material_nodes = Counter(), {}, {}
+    nested_native_seen, nested_material_seen = set(), set()
     expected = index["occurrences"]
     materials = {}
     translation = str.maketrans(TRANSLATION_TABLE_FOR_LABELS)
@@ -286,6 +296,12 @@ def _verify_graph(index, directory, members, *, canonical):
         PUBLICATIONS_COLUMN: "",
     }
     for row in _read_rows(directory / members["edges"], canonical=canonical):
+        if nested is None:
+            nested_material.reject_unselected(row)
+        else:
+            if nested.observe_material(row, nested_material_seen):
+                continue
+            nested.observe_native(row, nested_native_seen)
         assertion = row.get(SOURCE_ASSERTION_ID_COLUMN, "")
         if assertion:
             require(assertion in expected, "graph contains an unknown native recipe assertion")
@@ -302,12 +318,13 @@ def _verify_graph(index, directory, members, *, canonical):
             )
             if item["target"] is not None:
                 require(row[OBJECT_COLUMN] == item["target"], "source identity substitution escaped")
-            for output, native in (("value", "amount"), ("unit", "unit"), ("g_l", "g_l"), ("mmol_l", "mmol_l")):
-                require(_quantity(row.get(output, ""), item["raw"].get(native)), "native recipe quantity changed")
+            require(original_measurements_match(row, item["raw"]), "native recipe quantity changed")
             seen[assertion] += 1
         if row.get(SUBJECT_COLUMN) in index["missing"] or row.get(SUBJECT_COLUMN) in materials:
             require(False, "source-owned unresolved reference gained unsupported outgoing claims")
     require(seen == Counter({key: 1 for key in expected}), "native recipe occurrences missing or duplicated")
+    if nested is not None:
+        require(nested_native_seen == nested_material_seen == nested.keys(), "nested stock role or original missing")
     for row in _read_rows(directory / members["nodes"], canonical=canonical):
         identifier = row.get(ID_COLUMN)
         if identifier in index["missing"] or identifier in materials:
@@ -465,7 +482,13 @@ class RecipeIdentityGuard:
             # written, writer-quoted TSVs until finalization replaces it.
             report = _report_identity(directory)
             canonical = output_dir is not None or (report is not None and report != self._prior_report)
-            _verify_graph(self.index, directory, self.members, canonical=canonical)
+            _verify_graph(
+                self.index,
+                directory,
+                self.members,
+                canonical=canonical,
+                nested=getattr(self.transform, "_reviewed_nested_positions", None),
+            )
             _check_audits(directory, self.rows)
 
     def write(self):
@@ -476,7 +499,13 @@ class RecipeIdentityGuard:
             set(self.observed) == set(self.index["occurrences"]),
             "producer did not observe every native recipe occurrence",
         )
-        _verify_graph(self.index, self.transform.output_dir, self.members, canonical=False)
+        _verify_graph(
+            self.index,
+            self.transform.output_dir,
+            self.members,
+            canonical=False,
+            nested=getattr(self.transform, "_reviewed_nested_positions", None),
+        )
         for cohort, name in AUDITS.items():
             path = self.transform.output_dir / name
             require(not path.is_symlink(), "audit output is a symlink")
@@ -493,7 +522,13 @@ class RecipeIdentityGuard:
         require(
             recorded == {**self._contract, "sealed": True}, "checkpoint recipe evidence differs from actual rereads"
         )
-        _verify_graph(self.index, self.transform.output_dir, self.members, canonical=True)
+        _verify_graph(
+            self.index,
+            self.transform.output_dir,
+            self.members,
+            canonical=True,
+            nested=getattr(self.transform, "_reviewed_nested_positions", None),
+        )
         _check_audits(self.transform.output_dir, self.rows)
         self._sealed = True
         self.verify()
@@ -600,6 +635,8 @@ def restore_recipe_checkpoint(transform, report_path):
             transform.reviewed_ingredient_manifest_path = path
             transform._reviewed_material_positions = material_coordinates.load(transform)
             input_manifest.load(transform)
+            if transform._reviewed_nested_positions is not None:
+                transform._reviewed_nested_positions.check_definition(transform.solutions_data)
     # Category/source finalization may have consumed further authority witnesses.
     # Re-read them exactly; do not install a receipt copied from the checkpoint.
     for role, snapshot in snapshots.items():
@@ -665,7 +702,15 @@ def verify_recorded_recipe_identity(report, report_path, *, admission):
     directory = Path(report_path).parent
     for name in (*members.values(), *AUDITS.values()):
         admission.capture(directory / name)
-    _verify_graph(index, directory, members, canonical=True)
+    nested = nested_material.read_recorded(
+        report["producer_native_inputs"].get("reviewed_ingredient_profile"), snapshots, admission
+    )
+    if nested is not None:
+        nested.check_definition(inputs["mediadive_solutions"])
+        require(
+            nested.catalogue_sha == snapshots["mediadive_media_list"]["sha256"], "nested provider catalogue differs"
+        )
+    _verify_graph(index, directory, members, canonical=True, nested=nested)
     _check_audits(directory, rows)
     admission.verify(metadata_only=True)
     return admission

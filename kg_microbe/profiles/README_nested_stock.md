@@ -1,0 +1,7 @@
+# Reviewed stock at a nested ingredient position
+
+The December `reviewed_ingredient_inputs_v3.json` version adds one stock to the v2 roster. It selects the reviewed MediaDive solution 5980 and the permanent whole-material owner MIM:0002997 at 308 original positions. The two original scientific assessments and both release assets are pinned by the [MIM source packet](https://github.com/CultureBotAI/MediaIngredientMech/pull/1885).
+
+For the ordinary producer, place the existing v2 input files and the MIM `stock-5980-intake.json` beside the v3 manifest. Pass that manifest to `kg transform -s mediadive --reviewed-ingredient-manifest PATH` with the frozen native input and output directories. The selected version digest is `053eb2855359a810cefb31f20311f17ccc4e4ae309d11f637a0dc1d9324a5009`. The ordinary ingredient census takes the same digest and the paired MIM registry selection.
+
+Each original provider observation retains its recipe reference, source row, amount and unit. When the intake selects that position, the producer writes an additional `biolink:has_part` assertion to the permanent material owner. Its assertion ID appends `#whole-material` to the original locator. The assertion identifies MIM as its source and records the original coordinate, complete provider-row digest, stock ID, owner and reviewed packet digest. Quantities belong to the original observation. The package and census require both assertions for every selected position before awarding material identity credit.

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from kg_microbe.ingredient_review_profiles import IRON_PROFILES, PROFILES
 from kg_microbe.ingredient_review_profiles import JCM as PROFILE
-from kg_microbe.transform_utils.mediadive import input_manifest
+from kg_microbe.transform_utils.mediadive import input_manifest, nested_material
 from kg_microbe.transform_utils.mediadive import iron_coordinates as iron
 from kg_microbe.transform_utils.mediadive import material_coordinates as material
 from kg_microbe.transform_utils.mediadive import water_coordinates as water
@@ -80,7 +80,9 @@ def verify_occurrence(ledger, locator, original):
     )
 
 
-def verify_members(nodes, edges, ledger, coordinates=None, iron_positions=None, material_positions=None):
+def verify_members(
+    nodes, edges, ledger, coordinates=None, iron_positions=None, material_positions=None, nested_positions=None
+):
     """Check the emitted owner and every original position in ordinary graph members."""
     owner_rows = 0
     water_owners = 0
@@ -94,7 +96,12 @@ def verify_members(nodes, edges, ledger, coordinates=None, iron_positions=None, 
             "material coordinate overlaps another reviewed input",
         )
     material_seen = set()
+    nested_owner_rows = 0
+    native_stock_seen = set()
+    material_stock_seen = set()
     for row in nodes:
+        if nested_positions is not None:
+            nested_owner_rows += nested_positions.observe_node(row)
         if coordinates is not None:
             water_owners += water.observe_node(row)
         if material_positions is not None:
@@ -115,6 +122,11 @@ def verify_members(nodes, edges, ledger, coordinates=None, iron_positions=None, 
     require(owner_rows == 1, "missing or duplicate qualified owner")
     seen = set()
     for row in edges:
+        if nested_positions is None:
+            nested_material.reject_unselected(row)
+        else:
+            nested_positions.observe_native(row, native_stock_seen)
+            nested_positions.observe_material(row, material_stock_seen)
         if coordinates is not None:
             water.observe_edge(row, coordinates, water_seen)
         if iron_positions is not None:
@@ -145,6 +157,10 @@ def verify_members(nodes, edges, ledger, coordinates=None, iron_positions=None, 
         verify_occurrence(ledger, locator, read_json(row["source_record"].encode()))
         seen.add(locator)
     require(seen == set(ledger), "missing a reviewed graph occurrence")
+    if nested_positions is not None:
+        require(nested_owner_rows == 1, "missing or duplicate nested stock owner")
+        require(native_stock_seen == nested_positions.keys(), "incomplete native nested stock references")
+        require(material_stock_seen == nested_positions.keys(), "incomplete reviewed nested stock assertions")
     if coordinates is not None:
         water.require(
             water_owners == 1 and water_seen == coordinates.keys(), "incomplete water owner or coordinate coverage"
@@ -159,16 +175,27 @@ def verify_members(nodes, edges, ledger, coordinates=None, iron_positions=None, 
         )
 
 
-def verify_directory(directory, ledger, coordinates=None, iron_positions=None, material_positions=None):
+def _graph_rows(stream):
+    """Reject ambiguous column names before selecting graph evidence by field."""
+    rows = csv.DictReader(stream, delimiter="\t", quoting=csv.QUOTE_NONE)
+    header = rows.fieldnames or ()
+    require(header and len(header) == len(set(header)), "missing or duplicate graph header")
+    return rows
+
+
+def verify_directory(
+    directory, ledger, coordinates=None, iron_positions=None, material_positions=None, nested_positions=None
+):
     """Read the physical finalized TSV pair and check its ingredient declarations and occurrences."""
     with (directory / "nodes.tsv").open(newline="") as nodes, (directory / "edges.tsv").open(newline="") as edges:
         verify_members(
-            csv.DictReader(nodes, delimiter="\t", quoting=csv.QUOTE_NONE),
-            csv.DictReader(edges, delimiter="\t", quoting=csv.QUOTE_NONE),
+            _graph_rows(nodes),
+            _graph_rows(edges),
             ledger,
             coordinates,
             iron_positions,
             material_positions,
+            nested_positions,
         )
 
 
@@ -231,6 +258,13 @@ def ingredient_artifacts(profile, base, manifest_sha=None):
     if profile == input_manifest.PROFILE:
         digest = manifest_sha or input_manifest.SHA256
         roster = input_manifest.registered(digest)
+        if "nested_stock" in roster:
+            role = nested_material.ROLE
+            declarations[role] = (
+                "material_member_" + role,
+                "nested_stock",
+                {"file": f"{base}_mim_nested_stock_intake.json", "sha256": roster["artifacts"][role]["sha256"]},
+            )
         for role, artifact in roster["artifacts"].items():
             if not (input_manifest.material_role(role) or role.startswith(input_manifest.MATERIAL_RELEASE)):
                 continue
@@ -322,7 +356,7 @@ def _graph_member(open_member, members, name):
     """Verify the identity of every byte while consuming the graph rows once."""
     with open_member(name) as raw, _GraphBytes(raw) as binary:
         with io.TextIOWrapper(binary, encoding="utf-8", newline="") as text:
-            yield csv.DictReader(text, delimiter="\t", quoting=csv.QUOTE_NONE)
+            yield _graph_rows(text)
             require(members.get(name) == binary.counted.summary(), "physical member identity differs: " + name)
 
 
@@ -367,6 +401,7 @@ def _verify_package(manifest, base, open_member, physical_names, expected_profil
             if (name.startswith(base + "_mim_water_") and name.endswith(".json"))
             or name.startswith(base + "_mim_iron_")
             or name.startswith(base + "_mim_material_")
+            or name.startswith(base + "_mim_nested_stock_")
         }
         require(found == coordinate_names, "archive ingredient evidence members differ from the selected profile")
     bodies = {}
@@ -394,6 +429,7 @@ def _verify_package(manifest, base, open_member, physical_names, expected_profil
             bodies[role] = body
     coordinates, iron_positions = coordinate_evidence(bodies)
     material_positions = material_evidence(bodies)
+    nested_positions = nested_material.from_bodies(bodies)
     require(
         qualification["reviewed_ingredient"] == expected,
         "archive lost its selected review",
@@ -410,7 +446,7 @@ def _verify_package(manifest, base, open_member, physical_names, expected_profil
         _graph_member(open_member, members, f"{base}_nodes.tsv") as nodes,
         _graph_member(open_member, members, f"{base}_edges.tsv") as edges,
     ):
-        verify_members(nodes, edges, ledger, coordinates, iron_positions, material_positions)
+        verify_members(nodes, edges, ledger, coordinates, iron_positions, material_positions, nested_positions)
 
 
 def verify_archive(path, base, expected_profile=None, expected_manifest_sha=None):

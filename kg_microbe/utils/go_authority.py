@@ -455,7 +455,7 @@ def _authority_fingerprint(authority):
     return {
         "path": authority.authority_path,
         "sha256": authority.authority_sha256,
-        "graph_history_authority": GO_DATABASE_MEMBER,
+        "graph_history_authority": {"file": GO_DATABASE_MEMBER, "version": 2},
         "metadata_sha256": digest.hexdigest(),
         "structural_edges_sha256": structural_digest,
         "structural_policy_version": _STRUCTURAL_POLICY_VERSION,
@@ -465,7 +465,7 @@ def _authority_fingerprint(authority):
     }
 
 
-def portable_graph_row(row):
+def portable_graph_row(row, authority):
     """Publish the GO artifact name and the digest recorded for each individual replacement."""
     raw = row.get(GO_REFERENCE_CONTEXT_COLUMN)
     if not raw:
@@ -476,12 +476,16 @@ def portable_graph_row(row):
     changed = False
     for event in history:
         locator = event.get("authority")
-        if not isinstance(locator, str) or locator == GO_DATABASE_MEMBER or Path(locator).name != GO_DATABASE_MEMBER:
+        if not isinstance(locator, str) or not locator:
             continue
-        if not re.fullmatch(r"[0-9a-f]{64}", event.get("authority_sha256") or ""):
+        if locator != authority.authority_path and Path(locator).name != GO_DATABASE_MEMBER:
+            continue
+        digest = event.get("authority_sha256")
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
             raise GoReferenceError("Cannot publish a GO database path without its original digest")
-        event["authority"] = GO_DATABASE_MEMBER
-        changed = True
+        if locator != GO_DATABASE_MEMBER:
+            event["authority"] = GO_DATABASE_MEMBER
+            changed = True
     if changed:
         return {
             **row,
@@ -830,7 +834,7 @@ def normalize_go_bundle(
                                 counts["quarantined_structural_edges"] += 1
                                 continue
                             counts["supported_replacement_structural_edges"] += 1
-                        output.writerow(portable_graph_row(row))
+                        output.writerow(portable_graph_row(row, authority))
                 replacements.append((target, path))
             for identifier, result in resolutions.items():
                 record("", "resolution", identifier)

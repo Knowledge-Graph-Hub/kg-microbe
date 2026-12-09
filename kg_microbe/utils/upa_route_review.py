@@ -825,7 +825,7 @@ def verify_audit_bindings(directory, snapshots, *, members, raw_dir, admission=N
         if actual_counter not in (
             _row_counter(prior),
             _row_counter(projected),
-            _row_counter(portable_graph_row(row) for row in projected),
+            _row_counter(portable_graph_row(row, authority) for row in projected),
         ):
             raise SourceFinalizationRequired("UPA current graph differs from its original/identity-only projected rows")
     expected = [{"record_kind": "candidate", "evidence_json": canonical(row)} for row in candidates]

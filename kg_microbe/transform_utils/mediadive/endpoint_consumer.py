@@ -284,7 +284,7 @@ def register_qualification(report_path, view):
     }
     if "reviewed_ingredient_profile" in report.get("producer_native_inputs", {}):
         value["reviewed_ingredient_profile"] = report["producer_native_inputs"]["reviewed_ingredient_profile"]
-        from kg_microbe.transform_utils.mediadive import water_coordinates
+        from kg_microbe.transform_utils.mediadive import iron_coordinates, water_coordinates
 
         roles = water_coordinates.coverage_roles(value["reviewed_ingredient_profile"])
         if water_coordinates.ROLE in roles:
@@ -293,6 +293,9 @@ def register_qualification(report_path, view):
             value["additional_water_coordinate_coverage"] = dict(
                 report["consumed_inputs"][water_coordinates.ADDITIONAL_ROLE]
             )
+        if iron_coordinates.selected_roles(value["reviewed_ingredient_profile"], report["consumed_inputs"]):
+            value["iron_coordinate_coverage"] = dict(report["consumed_inputs"][iron_coordinates.ROLE])
+            value["iron_mapping_release"] = dict(report["consumed_inputs"][iron_coordinates.RELEASE_ROLE])
     if not hasattr(guard, "source_qualifications"):
         guard.source_qualifications = {}
     previous = guard.source_qualifications.setdefault(str(path), value)

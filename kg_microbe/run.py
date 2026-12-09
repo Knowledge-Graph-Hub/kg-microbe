@@ -91,6 +91,16 @@ def download(*args, **kwargs) -> None:
     type=click.Path(exists=True, dir_okay=False),
     help="Supply the separate, five-position MIM coverage for the composed water profile.",
 )
+@click.option(
+    "--reviewed-mediadive-iron-coverage",
+    type=click.Path(exists=True, dir_okay=False),
+    help="Supply the native four-position ferrous sulfate heptahydrate MIM coverage.",
+)
+@click.option(
+    "--reviewed-mediadive-iron-release",
+    type=click.Path(exists=True, dir_okay=False),
+    help="Supply the reviewed MIM SSSOM archive selected by that iron coverage.",
+)
 @show_status_option
 def transform(*args, **kwargs) -> None:
     """

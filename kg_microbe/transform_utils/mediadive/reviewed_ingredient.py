@@ -2,18 +2,22 @@
 
 import csv
 import io
+import re
 import tarfile
 from contextlib import contextmanager
 from pathlib import Path
 
 from kg_microbe.ingredient_review_profiles import IRON_PROFILES, PROFILES
 from kg_microbe.ingredient_review_profiles import JCM as PROFILE
+from kg_microbe.transform_utils.constants import HAS_PART, HAS_PART_PREDICATE
 from kg_microbe.transform_utils.mediadive import input_manifest, nested_material
 from kg_microbe.transform_utils.mediadive import iron_coordinates as iron
 from kg_microbe.transform_utils.mediadive import material_coordinates as material
 from kg_microbe.transform_utils.mediadive import water_coordinates as water
+from kg_microbe.utils.graph_canonicalization import compact_identifier
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired
+from kg_microbe.utils.stable_ingredient_kgx import STABLE_PREFIX
 
 SOURCE = "mediadive.ingredient:1855"
 OWNER = "MIM.ingredient:0002625"
@@ -29,6 +33,12 @@ PINS = {
     NATIVE_ROLE: "ba87b536fff82ef5afef5c79e94b2b0f114e92a2eef87803778a5e72f40809d0",
 }
 FILES = {LEDGER_ROLE: EVIDENCE / "source-ledger.tsv", NATIVE_ROLE: EVIDENCE / "native-readback.json"}
+RECIPE_HAS_PART = {
+    HAS_PART,
+    HAS_PART_PREDICATE,
+    "http://w3id.org/biolink/vocab/has_part",
+    "https://w3id.org/biolink/vocab/has_part",
+}
 
 
 def require(condition, reason):
@@ -80,6 +90,20 @@ def verify_occurrence(ledger, locator, original):
     )
 
 
+def permanent_recipe_ingredient(row):
+    """Recognize permanent MIM endpoints in MediaDive recipe assertions, including expanded identifiers."""
+    endpoint = row["object"]
+    if not (endpoint.startswith(("MIM.ingredient:", STABLE_PREFIX)) or re.fullmatch(r"MIM:[0-9]{7}", endpoint)):
+        return False
+    subject = row["subject"]
+    if not (
+        subject.startswith("https://mediadive.dsmz.de/rest/solution/")
+        or compact_identifier(subject).startswith("mediadive.solution:")
+    ):
+        return False
+    return any(compact_identifier(row.get(field) or "") in RECIPE_HAS_PART for field in ("predicate", "relation"))
+
+
 def verify_members(
     nodes, edges, ledger, coordinates=None, iron_positions=None, material_positions=None, nested_positions=None
 ):
@@ -122,11 +146,15 @@ def verify_members(
     require(owner_rows == 1, "missing or duplicate qualified owner")
     seen = set()
     for row in edges:
+        permanent = permanent_recipe_ingredient(row)
+        if permanent:
+            require(row.get("source_record"), "permanent recipe ingredient lacks its original position evidence")
+        reviewed_stock = False
         if nested_positions is None:
             nested_material.reject_unselected(row)
         else:
             nested_positions.observe_native(row, native_stock_seen)
-            nested_positions.observe_material(row, material_stock_seen)
+            reviewed_stock = nested_positions.observe_material(row, material_stock_seen)
         if coordinates is not None:
             water.observe_edge(row, coordinates, water_seen)
         if iron_positions is not None:
@@ -144,6 +172,11 @@ def verify_members(
             )
         locator = row.get("source_assertion_id", "")
         recipe_ingredient = row["predicate"] == "biolink:has_part" and row["subject"].startswith("mediadive.solution:")
+        if permanent:
+            require(
+                reviewed_stock or locator in water_seen or locator in material_seen or locator in ledger,
+                "permanent recipe ingredient has no enrolled coordinate and owner",
+            )
         if locator not in ledger and not (recipe_ingredient and row["object"] in {SOURCE, OWNER}):
             continue
         require(

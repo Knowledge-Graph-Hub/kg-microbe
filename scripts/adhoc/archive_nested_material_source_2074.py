@@ -109,6 +109,18 @@ def package(args):
     }
 
 
+def stage_admitted_graph_member(guard, source, destination):
+    """Bind the staged graph bytes to the original admission snapshot before packaging."""
+    admitted = guard.capture(source)
+    shutil.copyfile(source, destination)
+    staged = file_identity(destination)
+    input_manifest.require(
+        all(staged[key] == value for key, value in admitted.items()),
+        "staged graph differs from the admitted source bytes",
+    )
+    return staged
+
+
 def write_source_package(guard, paths, claims, marker_sha, version, output, *, download_pair=None):
     """Write the selected MediaDive members and reopen their loose and archive qualifications."""
     with tempfile.TemporaryDirectory(dir=output.parent) as directory:
@@ -116,9 +128,7 @@ def write_source_package(guard, paths, claims, marker_sha, version, output, *, d
         members, expected, portable = package_qualifications(claims, stage, BASE)
         for src in paths:
             dest = stage / f"{BASE}_{src.name}"
-            shutil.copyfile(src, dest)
-            expected[dest.name] = file_identity(src)
-            input_manifest.require(file_identity(dest) == expected[dest.name], "staged graph differs from source")
+            expected[dest.name] = stage_admitted_graph_member(guard, src, dest)
             members.append(dest)
         provenance = {
             "scope": "finalized_mediadive_source_only",

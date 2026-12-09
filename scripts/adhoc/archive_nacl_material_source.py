@@ -15,8 +15,9 @@ import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from archive_nested_material_source_2074 import write_source_package
+from archive_nested_material_source_2074 import BASE, write_source_package
 
+from kg_microbe.merge_utils.artifact_manifest import stream_identity
 from kg_microbe.merge_utils.source_admission import SourceAdmission
 from kg_microbe.merge_utils.source_qualifications import admitted_ingredient_selection, selected_qualifications
 from kg_microbe.transform_utils.mediadive import input_manifest
@@ -95,6 +96,14 @@ def rehearse(selection, census_path, output, reader):
         )
         with tarfile.open(archive, "r:gz") as tar:
             member_count = len(tar.getnames())
+            for path in paths:
+                with tar.extractfile(f"{BASE}_{path.name}") as member:
+                    measured = stream_identity(member)
+                require(
+                    measured == receipt["source_graph"][path.name]
+                    and all(measured[k] == v for k, v in reference["source_members"][path.name].items()),
+                    "physical archive graph member differs from the frozen census",
+                )
         guard.verify()
         os.link(archive, output)
     require(guard.capture(output)["sha256"] == checked["archive_sha256"], "persisted source archive differs")

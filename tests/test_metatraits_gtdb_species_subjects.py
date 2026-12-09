@@ -74,3 +74,26 @@ def test_conflicting_parent_and_changed_species_pick(tmp_path):
         transform._search_ncbitaxon_by_label(NAME)
     transform.gtdb_preferred_ncbi[NAME] = "NCBITaxon:536018"
     assert transform._search_ncbitaxon_by_label(NAME) == "NCBITaxon:536018"
+
+
+@pytest.mark.parametrize(
+    "second_name,other_id,parent",
+    [
+        (NAME, "9999999", "9999999"),
+        ("Other species", "754035", "536018"),
+        (NAME, "754035", ""),
+        (NAME, "", "536018"),
+    ],
+)
+def test_all_declarations_of_the_reviewed_accession_must_agree(tmp_path, second_name, other_id, parent):
+    """Even a row outside the selected species or member must agree on its exact assembly."""
+    transform = resolver(tmp_path, [(MEMBER, NAME, "754035", "536018"), (MEMBER, second_name, other_id, parent)])
+    with pytest.raises(ValueError, match="member/parent evidence changed"):
+        transform._search_ncbitaxon_by_label(NAME)
+
+
+def test_identical_declarations_of_the_versioned_accession_are_consistent(tmp_path):
+    """Multiplicity of the same identity preserves the reviewed source scope."""
+    row = (MEMBER, NAME, "754035", "536018")
+    transform = resolver(tmp_path, [row, row])
+    assert transform._search_ncbitaxon_by_label(NAME) == SOURCE

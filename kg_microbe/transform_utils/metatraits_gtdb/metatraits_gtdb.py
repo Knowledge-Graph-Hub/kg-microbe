@@ -240,6 +240,7 @@ class MetaTraitsGTDBTransform(MetaTraitsTransform):
         self.accession_ncbi_conflicts = {}
         rules = getattr(self, "species_subject_rules", {})
         reviewed_members = defaultdict(set)
+        accession_identities = {rule["assembly_accession"]: set() for rule in rules.values()}
 
         # Process both bacterial and archaeal metadata
         for metadata_file in ["bac120_metadata.tsv.gz", "ar53_metadata.tsv.gz"]:
@@ -262,12 +263,24 @@ class MetaTraitsGTDBTransform(MetaTraitsTransform):
                     taxid_idx = header.index("ncbi_taxid")
                 except ValueError as e:
                     print(f"  Error: Could not find required columns in {metadata_file}: {e}")
+                    for line in f:
+                        accession = line.split("\t", 1)[0].rstrip("\r\n")
+                        if accession in accession_identities:
+                            accession_identities[accession].add(None)
                     continue
 
                 for line in f:
-                    parts = line.strip().split("\t")
+                    parts = line.rstrip("\r\n").split("\t")
+                    accession = parts[accession_idx]
+                    if accession in accession_identities:
+                        taxonomy = parts[taxonomy_idx].split(";") if taxonomy_idx < len(parts) else []
+                        observed = (
+                            taxonomy[6] if len(taxonomy) >= 7 else "",
+                            parts[taxid_idx] if taxid_idx < len(parts) else "",
+                            parts[parent_idx] if parent_idx is not None and parent_idx < len(parts) else "",
+                        )
+                        accession_identities[accession].add(observed)
                     if len(parts) > max(taxonomy_idx, taxid_idx):
-                        accession = parts[accession_idx]
                         gtdb_taxonomy = parts[taxonomy_idx]
                         ncbi_taxid = parts[taxid_idx]
                         # Retirement precedes genome majority/label selection,
@@ -328,7 +341,8 @@ class MetaTraitsGTDBTransform(MetaTraitsTransform):
             parent = rule["ncbi_species_taxid"]
             seen = reviewed_members[name]
             subject = None
-            if (rule["assembly_accession"], parent) in seen and all(p == parent for _, p in seen):
+            anchor = accession_identities[rule["assembly_accession"]]
+            if anchor == {("s__" + name, member.split(":")[1], parent)} and all(p == parent for _, p in seen):
                 subject = GTDB_PREFIX + clean_taxon_name("s__" + name)
             self.reviewed_species_subjects[name, member] = subject
 

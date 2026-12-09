@@ -174,7 +174,8 @@ def test_registered_finalization_preserves_faprotax_evidence(tmp_path, mapped):
     from kg_microbe.transform_utils.gold.gold import GOLDTransform
     from kg_microbe.utils.transform_fingerprint import SHARED_DATA_INPUTS
 
-    for relative in (*SHARED_DATA_INPUTS, *GOLDTransform.DATA_INPUTS):
+    reviews = [path for path in MicrobeDecoderTransform.DATA_INPUTS if path.endswith("_crosswalk_reviews.json")]
+    for relative in (*SHARED_DATA_INPUTS, *GOLDTransform.DATA_INPUTS, *reviews):
         target = root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / relative, target)

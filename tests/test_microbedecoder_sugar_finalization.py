@@ -203,10 +203,12 @@ def test_registered_sugar_finalization_preserves_full_observations(tmp_path):
     shutil.copytree(ROOT / "tests/resources/microbedecoder", root / "tests/resources/microbedecoder")
     shutil.copytree(ROOT / "tests/resources/gold_abscess", root / "tests/resources/gold_abscess")
     from kg_microbe.transform_utils.gold.gold import GOLDTransform
+    from kg_microbe.transform_utils.microbedecoder.microbedecoder import MicrobeDecoderTransform
     from kg_microbe.utils.transform_fingerprint import SHARED_DATA_INPUTS
     from tests.taxdump_controls import stage_no_retirements_taxdump
 
-    for relative in (*SHARED_DATA_INPUTS, *GOLDTransform.DATA_INPUTS):
+    reviews = [path for path in MicrobeDecoderTransform.DATA_INPUTS if path.endswith("_crosswalk_reviews.json")]
+    for relative in (*SHARED_DATA_INPUTS, *GOLDTransform.DATA_INPUTS, *reviews):
         destination = root / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / relative, destination)

@@ -1,12 +1,14 @@
 """Compose distinct reviewed stock packets while preserving their original coordinate identities."""
 
 from copy import deepcopy
+from types import SimpleNamespace
 
 import pytest
 
 from kg_microbe.transform_utils.mediadive import input_manifest, nested_material
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired
+from scripts.adhoc.rehearse_nested_material_2074 import canary
 from tests.test_nested_material_identity import nested_fixture
 
 
@@ -73,3 +75,18 @@ def test_two_stock_roles_keep_their_own_positions_and_owners():
     assert seen == stocks.keys()
     with pytest.raises(SourceFinalizationRequired, match="packets"):
         nested_material._selection(spec, {nested_material.ROLE: bodies[nested_material.ROLE]})
+
+
+def test_777_canary_rejects_alternative_consistent_marker(tmp_path):
+    """Refuse a different source marker even if its provider and graph hashes agree with its inputs."""
+    for name in ("solutions.json", "edges.tsv"):
+        (tmp_path / name).write_bytes(b"unrelated physical fixture")
+    target = tmp_path / "solutions.json"
+    digest = content_sha256(target.read_bytes())
+    marker = {
+        "consumed_inputs": {"mediadive_solutions": {"path": str(target), "sha256": digest}},
+        "members": {"edges.tsv": {"sha256": digest}},
+    }
+    (tmp_path / "source_finalization.json").write_bytes(canonical_json(marker))
+    with pytest.raises(SourceFinalizationRequired, match="different finalized 5980"):
+        canary(SimpleNamespace(source=tmp_path, stock=777))

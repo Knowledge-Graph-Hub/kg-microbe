@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import io
 import json
 import os
 import shutil
@@ -25,18 +26,20 @@ from kg_microbe.utils.source_finalization import verify_finalized_source_files
 
 PREVIOUS = "218599298216017b9ed25b5f31a6e5a969ff76a88373c431e5de604c0e73e149"
 VERSION = "053eb2855359a810cefb31f20311f17ccc4e4ae309d11f637a0dc1d9324a5009"
+V3_MARKER = "163a8e723fb1784bc036444d53946903d6209d947fba4e28ddd162bfa376a5f7"
+V4 = "6b50e9e1374aef6f0e5fcaf7db47c3481cb78e04a9eb8b92edb80f8f70d5c63a"
 BASE = "mediadive_source"
 
 
 def delta(before, after, name, stock):
     """Independently reconcile each physical source member and every added row without publishing raw recipes."""
-    with before.open(encoding="utf-8", newline="") as stream:
+    with io.TextIOWrapper(io.BytesIO(before), encoding="utf-8", newline="") as stream:
         prior = csv.DictReader(stream, delimiter="\t", quoting=csv.QUOTE_NONE)
         columns = prior.fieldnames
         baseline = Counter(content_sha256(canonical_json(row)) for row in prior)
     count = baseline.total()
     additions = set()
-    with after.open(encoding="utf-8", newline="") as stream:
+    with io.TextIOWrapper(io.BytesIO(after), encoding="utf-8", newline="") as stream:
         current = csv.DictReader(stream, delimiter="\t", quoting=csv.QUOTE_NONE)
         input_manifest.require(current.fieldnames == columns, "changed original graph columns")
         for row in current:
@@ -58,8 +61,9 @@ def package(args):
     source = args.source.resolve(strict=True)
     previous = args.previous.resolve(strict=True)
     guard = SourceAdmission()
+    predecessor, version = (V3_MARKER, V4) if args.stock == 777 else (PREVIOUS, VERSION)
     old_marker = guard.capture(previous / "source_finalization.json", retain=True)
-    input_manifest.require(content_sha256(old_marker) == PREVIOUS, "different predecessor graph")
+    input_manifest.require(content_sha256(old_marker) == predecessor, "different predecessor graph")
     marker_path = source / "source_finalization.json"
     raw = guard.capture(marker_path, retain=True)
     marker = read_json(raw)
@@ -68,20 +72,25 @@ def package(args):
     MediaDiveTransform.verify_recorded_native_inputs(marker, marker_path, admission=guard)
     claims = selected_qualifications(guard, paths)
     input_manifest.require(
-        admitted_ingredient_selection(claims) == (input_manifest.PROFILE, VERSION),
-        "source did not select the registered v3 packet",
+        admitted_ingredient_selection(claims) == (input_manifest.PROFILE, version),
+        "source did not select the registered stock profile",
     )
     stock = nested_material.read_recorded(input_manifest.PROFILE, marker["consumed_inputs"], guard)
+    newly_selected = stock.for_source(f"mediadive.solution:{args.stock}")
+    input_manifest.require(newly_selected is not None, "new stock is missing from source")
     old = read_json(old_marker)
     comparison = {}
     for path in paths:
         name = path.name
+        tables = []
         for original, report in ((previous / name, old), (path, marker)):
+            table = guard.capture(original, retain=True)
             input_manifest.require(
-                guard.capture(original)["sha256"] == report["members"][name]["sha256"],
+                content_sha256(table) == report["members"][name]["sha256"],
                 "graph differs from its real source marker",
             )
-        comparison[name] = delta(previous / name, path, name, stock)
+            tables.append(table)
+        comparison[name] = delta(*tables, name, newly_selected)
     with tempfile.TemporaryDirectory(dir=args.output.parent) as directory:
         stage = Path(directory)
         members, expected, portable = package_qualifications(claims, stage, BASE)
@@ -98,19 +107,19 @@ def package(args):
             "source_finalization": {"required": True, "diagnostic_opt_out": False},
             "source_qualifications": portable,
             "original_source_finalization_sha256": content_sha256(raw),
-            "reviewed_input_manifest_sha256": VERSION,
+            "reviewed_input_manifest_sha256": version,
         }
         loose, archive = stage / "loose.json", stage / "candidate.tar.gz"
         write_loose_manifest(loose, members, provenance, expected_members=expected)
-        reviewed_ingredient.verify_loose(loose, BASE, input_manifest.PROFILE, VERSION)
+        reviewed_ingredient.verify_loose(loose, BASE, input_manifest.PROFILE, version)
         write_graph_archive(archive, members, provenance, expected_members=expected)
-        reviewed_ingredient.verify_archive(archive, BASE, input_manifest.PROFILE, VERSION)
+        reviewed_ingredient.verify_archive(archive, BASE, input_manifest.PROFILE, version)
         receipt = {
             "scope": provenance["scope"],
             "kgx_merge_performed": False,
             "source_finalization_sha256": content_sha256(raw),
-            "previous_finalization_sha256": PREVIOUS,
-            "v3_sha256": VERSION,
+            "previous_finalization_sha256": predecessor,
+            ("v4_sha256" if args.stock == 777 else "v3_sha256"): version,
             "physical_comparison": comparison,
             "source_graph": {p.name: expected[f"{BASE}_{p.name}"] for p in paths},
             "physical_source_archive_sha256": guard.capture(archive)["sha256"],
@@ -128,6 +137,7 @@ def package(args):
 def main():
     """Create an exclusive private source archive and emit its aggregate readback receipt."""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stock", type=int, choices=(5980, 777), default=5980)
     for key in ("source", "previous", "output"):
         parser.add_argument("--" + key, type=Path, required=True)
     args = parser.parse_args()

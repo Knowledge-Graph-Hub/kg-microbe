@@ -16,6 +16,7 @@ PREVIOUS = "7794f6dbe6db8a5442f04b02b1a365f78cd05ff2bfbdbff1eb11a6e7ed3e4ac6"
 PACKET = "4defd66ae7c1441c1d6b22c6c385c202f3e3b87bcd167af889fec4706f7acf97"
 STOCK_777 = "f00c3a0649b7e537c0372d986bfb9dca7b619fb4b7c7d3f4846afa7d4b1252a4"
 V3 = "053eb2855359a810cefb31f20311f17ccc4e4ae309d11f637a0dc1d9324a5009"
+V3_MARKER = "163a8e723fb1784bc036444d53946903d6209d947fba4e28ddd162bfa376a5f7"
 COMPANION = "a34f256f107a92147cbc081a5dcd2239b514b66be5e8f3541f39aefd1459144c"
 
 
@@ -58,7 +59,10 @@ def register(args):
 
 def canary(args):
     """Read the authentic original and persist one pair of role assertions checked by ordinary source readers."""
-    marker = read_json((args.source / "source_finalization.json").read_bytes())
+    marker_bytes = (args.source / "source_finalization.json").read_bytes()
+    if args.stock == 777:
+        roster.require(sha(marker_bytes) == V3_MARKER, "different finalized 5980 source canary baseline")
+    marker = read_json(marker_bytes)
     snapshots = marker["consumed_inputs"]
     roles = roster.artifact_paths(args.manifest)
     bodies = {role: path.read_bytes() for role, path in roles.items()}
@@ -68,7 +72,12 @@ def canary(args):
     stock = positions.for_source(f"mediadive.solution:{args.stock}")
     roster.require(stock is not None, "requested stock is outside the selected roster")
     original = Path(snapshots["mediadive_solutions"]["path"]).read_bytes()
-    roster.require(sha(original) == snapshots["mediadive_solutions"]["sha256"], "different native solutions")
+    roster.require(
+        sha(original)
+        == snapshots["mediadive_solutions"]["sha256"]
+        == read_json(bodies[roster.ROLE])["provider_inputs"]["solutions"],
+        "different native solutions",
+    )
     data = read_json(original)
     positions.check_definition(data)
     edges = (args.source / "edges.tsv").read_bytes()

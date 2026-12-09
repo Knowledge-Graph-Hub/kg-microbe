@@ -1,0 +1,11 @@
+# Source and registry readback for MediaDive stock 777
+
+KG-Microbe operator `60692066bde3fea4510bce742c5a628db2fc9b84` added the permanent stock owner `MIM:0003232` at all 178 reviewed source positions. Each earlier node and edge survived, including the 308 material assertions for stock 5980 and their separate native recipe references. The resulting MediaDive source has 32,074 nodes and 114,649 edges. [Source archive comparison](source-archive.json)
+
+The v4 manifest adds a separate stock-777 packet to the original intake for stock 5980. The native reviews qualify the numeric source ID and its original positions. Seven source definitions share a literal name. The generic label retains its rejected-alias disposition and each definition keeps its own ID. The first readback used the original coordinate `mediadive.solution:1007#recipe/9`. [One-position canary](canary.json) · [MIM source packet](https://github.com/CultureBotAI/MediaIngredientMech/pull/1892) · [Scientific assessments](https://github.com/CultureBotAI/MediaIngredientMech/pull/1889)
+
+The ordinary paired-registry census verifies 486 of 4,821 nested recipe positions. It also verifies 166 of 35,133 direct ingredient positions, including 162 permanent ingredient endpoints and four exact external endpoints. The remaining populations are 4,335 nested and 34,967 direct positions. Its full private output has SHA-256 `7a04255dc497ae20ec68ef2f1f5d978e0dc7db936a8be0a33bd3db4a84d18c19`. [Aggregate census](source-registry-census-summary.json)
+
+The final MediaDive source-only tar has SHA-256 `45192468ddacbfa094c5a592ef0b9df0051cb6d25938cafeb478f2bd2c14a12b`. The loose and tar readers checked each selected stock packet and physical graph member. Complete KG archive and production admission remain pending.
+
+Place the stock-777 packet beside the pre-existing v3 input files and the packaged v4 manifest. The ordinary source and census commands are `kg transform -s mediadive --reviewed-ingredient-manifest PATH` and `kg check-ingredient-release SELECTION`. Select digest `6b50e9e1374aef6f0e5fcaf7db47c3481cb78e04a9eb8b92edb80f8f70d5c63a` in the census. The source-only archive rehearsal takes `--stock 777`, the prior and new finalized source directories and a fresh output path. [Archive rehearsal](../../../scripts/adhoc/archive_nested_material_source_2074.py)

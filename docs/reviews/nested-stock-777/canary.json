@@ -1,0 +1,20 @@
+{
+  "manifest_sha256": "6b50e9e1374aef6f0e5fcaf7db47c3481cb78e04a9eb8b92edb80f8f70d5c63a",
+  "packet_sha256": "f00c3a0649b7e537c0372d986bfb9dca7b619fb4b7c7d3f4846afa7d4b1252a4",
+  "native_child": "mediadive.solution:777",
+  "owner": "MIM.ingredient:0003232",
+  "coordinate_sha256": "05e5857f34e0976c724f3133a4340765b63a2079ee0cc0b990e6bf9fce9f1ee9",
+  "source_record_sha256": "234a98b34cd140eaa1f8353032801ab73a88fc9e2a020c052d1b86e3905acead",
+  "derived_edge": {
+    "subject": "mediadive.solution:1007",
+    "predicate": "biolink:has_part",
+    "object": "MIM.ingredient:0003232",
+    "relation": "BFO:0000051",
+    "primary_knowledge_source": "infores:mediaingredientmech",
+    "knowledge_level": "knowledge_assertion",
+    "agent_type": "automated_agent",
+    "source_assertion_id": "mediadive.solution:1007#recipe/9#whole-material",
+    "source_record": "{\"mim_id\":\"MIM:0003232\",\"packet_sha256\":\"f00c3a0649b7e537c0372d986bfb9dca7b619fb4b7c7d3f4846afa7d4b1252a4\",\"source_assertion_id\":\"mediadive.solution:1007#recipe/9\",\"source_id\":\"mediadive.solution:777\",\"source_record_sha256\":\"234a98b34cd140eaa1f8353032801ab73a88fc9e2a020c052d1b86e3905acead\"}"
+  },
+  "graph_positions_admitted": 0
+}

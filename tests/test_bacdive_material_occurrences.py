@@ -128,6 +128,7 @@ def test_source_emitter_observes_only_a_completed_material_write(monkeypatch):
         material.writer_report(seen * 2)
 
     def fail_write(*args, **kwargs):
+        """Simulate a failed edge write before the observation can be recorded."""
         raise OSError("test writer failed")
 
     monkeypatch.setattr(edges, "writerow", fail_write)
@@ -188,6 +189,7 @@ def test_probe_parses_exact_captured_routing_despite_selector_change(tmp_path, m
     capture = guard.capture
 
     def change_selector_after_read(path, **kwargs):
+        """Change the template directory after capturing the original routing bytes."""
         value = capture(path, **kwargs)
         monkeypatch.setenv("KG_MICROBE_METPO_TEMPLATE_DIR", str(second))
         return value

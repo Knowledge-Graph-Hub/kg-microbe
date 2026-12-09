@@ -460,6 +460,11 @@ class OntologiesTransform(Transform):
         source_name = ONTOLOGIES
         super().__init__(source_name, input_dir, output_dir)
 
+    def begin_consumed_inputs(self):
+        """Start a fresh native ChEBI acquisition with the other producer inputs."""
+        super().begin_consumed_inputs()
+        self._chebi_category_admission = None
+
     @property
     def producer_native_inputs(self):
         """Expose the versioned audit-driven native contract for source finalization."""
@@ -542,11 +547,14 @@ class OntologiesTransform(Transform):
         self._finalization_members = tuple(sorted(names))
 
     def verify_native_inputs(self, *, byte_verified=False, output_dir=None):
-        """Preserve native RO role identities after run completion and during finalization."""
+        """Preserve selected ChEBI and native relation authorities through finalization."""
         from kg_microbe.transform_utils.ontologies.chebi_input import verify_bindings as verify_chebi_bindings
         from kg_microbe.utils import native_ro_retention
         from kg_microbe.utils.source_finalization import SourceFinalizationRequired
 
+        chebi_admission = getattr(self, "_chebi_category_admission", None)
+        if chebi_admission is not None:
+            chebi_admission.verify(metadata_only=True)
         verify_chebi_bindings(
             self.input_base_dir,
             self.consumed_input_snapshots,
@@ -776,6 +784,10 @@ class OntologiesTransform(Transform):
         :param source: Source name.
         :return: None.
         """
+        if name == "chebi" and data_file.name in {"chebi.owl", "chebi.owl.gz"}:
+            from kg_microbe.transform_utils.ontologies.chebi_input import bind_graph_source
+
+            bind_graph_source(self, data_file)
         if not data_file.suffix == ".json":
             if data_file.suffixes == [".owl", ".gz"]:
                 # if NCBITAXON_PREFIX.strip(":").lower() in str(data_file):

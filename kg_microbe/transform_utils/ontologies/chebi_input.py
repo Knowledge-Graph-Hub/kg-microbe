@@ -17,10 +17,33 @@ def selected_owl(raw):
     return plain if plain.is_file() and not archive.is_file() else archive
 
 
+def _raw_directory(transform):
+    """Return the producer's selected lexical raw directory."""
+    return Path(transform.input_base_dir).absolute()
+
+
+def _admit_owl(transform):
+    """Keep the first source resolution and physical OWL observation for this producer."""
+    guard = getattr(transform, "_chebi_category_admission", None)
+    if guard is None:
+        guard = transform._chebi_category_admission = SourceAdmission()
+        guard.bind_path(guard.capture_resolution(_raw_directory, transform))
+    guard.verify(metadata_only=True)
+    owl = guard.capture_resolution(selected_owl, _raw_directory(transform))
+    return guard, owl, guard.capture(owl, optional=True)
+
+
+def bind_graph_source(transform, source):
+    """Observe an explicit graph OWL before conversion or reuse of its derived JSON."""
+    guard, _, _ = _admit_owl(transform)
+    guard.capture(source)
+
+
 def registered_filename(transform, filename):
     """Select the ChEBI graph source using the same precedence as its category lookup."""
     if filename == "chebi.owl.gz":
-        return selected_owl(Path(transform.input_base_dir)).name
+        _, owl, _ = _admit_owl(transform)
+        return owl.name
     return filename
 
 
@@ -41,9 +64,9 @@ def selected_adapter(transform):
     from kg_microbe.utils import ontology_utils as ontology
 
     raw = Path(transform.input_base_dir).absolute()
-    guard = SourceAdmission()
-    owl = guard.capture_resolution(selected_owl, raw)
-    owl_pin = guard.capture(owl)
+    guard, owl, owl_pin = _admit_owl(transform)
+    if owl_pin is None:
+        raise SourceFinalizationRequired(f"Selected ChEBI category OWL is missing: {owl}")
     db = raw / "chebi.db"
     # The existing builder needs the plain source name even when it will decompress the selected archive.
     with ontology._adapter_lock("chebi"):

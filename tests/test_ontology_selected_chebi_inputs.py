@@ -89,9 +89,19 @@ def test_strict_selected_release_mismatch_is_fatal(tmp_path, monkeypatch):
     assert chebi_input.DB_ROLE not in transform.consumed_input_snapshots
 
 
-@pytest.mark.parametrize("source", ["chebi", "ontologies"])
-def test_cold_registered_dispatch_converts_selected_plain_owl(tmp_path, monkeypatch, source):
-    """Run named and whole-source dispatch from plain OWL through original finalization."""
+@pytest.mark.parametrize(
+    "source,change",
+    [
+        ("chebi", None),
+        ("ontologies", None),
+        ("chebi", "replace_owl"),
+        ("ontologies", "prefer_archive"),
+        ("chebi", "replace_after_lookup"),
+        ("chebi", "switch_raw_after_lookup"),
+    ],
+)
+def test_cold_registered_dispatch_converts_selected_plain_owl(tmp_path, monkeypatch, source, change):
+    """Run both ordinary selectors and refuse a ChEBI refresh between graph and category reads."""
     from kg_microbe.transform import _run_one
     from kg_microbe.transform_utils.ontologies import ontologies_transform as module
 
@@ -137,11 +147,41 @@ def test_cold_registered_dispatch_converts_selected_plain_owl(tmp_path, monkeypa
             ],
         }
         (raw / "chebi.json").write_text(json.dumps({"graphs": [graph]}))
+        if change in {"replace_owl", "prefer_archive"}:
+            replacement = selected_bytes.replace(b"/249/", b"/250/")
+            if change == "replace_owl":
+                owl.write_bytes(replacement)
+            else:
+                (raw / "chebi.owl.gz").write_bytes(gzip.compress(replacement))
+            with sqlite3.connect(db) as conn:
+                conn.execute("UPDATE statements SET value='250' WHERE predicate='owl:versionInfo'")
 
     monkeypatch.setattr(module, "convert_to_json", convert)
-    _run_one(source, raw, tmp_path / "transformed", False)
+    if change in {"replace_after_lookup", "switch_raw_after_lookup"}:
+        finalize = module.OntologiesTransform.finalize
+
+        def replace_then_finalize(transform, **kwargs):
+            """Change the selected source after category lookup and before publication."""
+            assert chebi_input.DB_ROLE in transform.consumed_input_snapshots
+            if change == "replace_after_lookup":
+                replacement = raw / "other.owl"
+                replacement.write_bytes(selected_bytes)
+                replacement.replace(owl)
+            else:
+                alias = tmp_path / "other-raw"
+                alias.symlink_to(raw, target_is_directory=True)
+                transform.input_base_dir = alias
+            return finalize(transform, **kwargs)
+
+        monkeypatch.setattr(module.OntologiesTransform, "finalize", replace_then_finalize)
     directory = tmp_path / "transformed/ontologies"
     name = "chebi_source_finalization.json" if source == "chebi" else "source_finalization.json"
+    if change:
+        with pytest.raises(SourceFinalizationRequired, match="Merge admitted (file|input resolution) changed"):
+            _run_one(source, raw, tmp_path / "transformed", False)
+        assert not (directory / name).exists()
+        return
+    _run_one(source, raw, tmp_path / "transformed", False)
     receipt = json.loads((directory / name).read_bytes())
     assert receipt["consumed_inputs"][chebi_input.OWL_ROLE]["path"] == str(owl.resolve())
     assert receipt["consumed_inputs"][chebi_input.DB_ROLE]["path"] == str((raw / "chebi.db").resolve())

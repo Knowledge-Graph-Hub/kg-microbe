@@ -13,7 +13,15 @@ OWL_ROLE = "chebi_category_owl"
 def selected_owl(raw):
     """Prefer the archive refreshed by the downloader, with the plain OWL as fallback."""
     archive = raw / "chebi.owl.gz"
-    return archive if archive.is_file() else raw / "chebi.owl"
+    plain = raw / "chebi.owl"
+    return plain if plain.is_file() and not archive.is_file() else archive
+
+
+def registered_filename(transform, filename):
+    """Select the ChEBI graph source using the same precedence as its category lookup."""
+    if filename == "chebi.owl.gz":
+        return selected_owl(Path(transform.input_base_dir)).name
+    return filename
 
 
 def _bind_standalone_database(db, guard):

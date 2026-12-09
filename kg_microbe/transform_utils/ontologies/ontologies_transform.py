@@ -703,6 +703,7 @@ class OntologiesTransform(Transform):
         # ontologies, including a single --data-file run. Per-file reports are
         # retained for inspection, but this producer-bound copy is the evidence
         # that finalization and admission must preserve, even when it is empty.
+        from kg_microbe.transform_utils.ontologies.chebi_input import registered_filename
         from kg_microbe.utils.foodon_kernel_producer import FoodonKernelQuarantine
         from kg_microbe.utils.foodon_kernel_quarantine import AUDIT_FILE as KERNEL_AUDIT
         from kg_microbe.utils.native_ro_retention import AUDIT_FILE, NativeROPredicateRetention
@@ -749,7 +750,7 @@ class OntologiesTransform(Transform):
                     # The selected module set is unchanged.
                     ordered = sorted(ONTOLOGIES_MAP.items(), key=lambda item: item[0] != "ro")
                     for k, filename in ordered:
-                        self.parse(k, self.input_base_dir / filename, k)
+                        self.parse(k, self.input_base_dir / registered_filename(self, filename), k)
                 self._native_relation_authority.verify_complete()
                 self._foodon_kernel_authority.verify_complete()
                 self._ontology_parent_authority.verify_complete()
@@ -1305,13 +1306,14 @@ class OntologiesTransform(Transform):
 
             from kg_microbe.transform_utils.ontologies.chebi_input import selected_adapter
 
-            chebi_rows = df[ID_COLUMN].astype("string").str.startswith(CHEBI_PREFIX, na=False)
+            category_ids = df[ID_COLUMN].astype(str).map(compact_identifier)
+            chebi_rows = category_ids.str.startswith(CHEBI_PREFIX)
             df.loc[~chebi_rows, CATEGORY_COLUMN] = (
                 df.loc[~chebi_rows, CATEGORY_COLUMN].astype(str).map(replace_deprecated_categories)
             )
             if chebi_rows.any():
                 with selected_adapter(self) as chebi_adapter:
-                    df.loc[chebi_rows, CATEGORY_COLUMN] = df.loc[chebi_rows, ID_COLUMN].map(
+                    df.loc[chebi_rows, CATEGORY_COLUMN] = category_ids[chebi_rows].map(
                         lambda identifier: get_chebi_category(identifier, chebi_adapter)
                     )
 

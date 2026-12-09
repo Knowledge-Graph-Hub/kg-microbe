@@ -87,3 +87,63 @@ def test_strict_selected_release_mismatch_is_fatal(tmp_path, monkeypatch):
         with chebi_input.selected_adapter(transform):
             pytest.fail("Selected source mismatch yielded a category adapter")
     assert chebi_input.DB_ROLE not in transform.consumed_input_snapshots
+
+
+@pytest.mark.parametrize("source", ["chebi", "ontologies"])
+def test_cold_registered_dispatch_converts_selected_plain_owl(tmp_path, monkeypatch, source):
+    """Run named and whole-source dispatch from plain OWL through original finalization."""
+    from kg_microbe.transform import _run_one
+    from kg_microbe.transform_utils.ontologies import ontologies_transform as module
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    owl = raw / "chebi.owl"
+    selected_bytes = b"""<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+      xmlns:owl="http://www.w3.org/2002/07/owl#" xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#">
+      <owl:Ontology rdf:about="http://purl.obolibrary.org/obo/chebi.owl">
+        <owl:versionIRI rdf:resource="http://purl.obolibrary.org/obo/chebi/249/chebi.owl"/>
+      </owl:Ontology>
+      <owl:Class rdf:about="http://purl.obolibrary.org/obo/CHEBI_24432">
+        <rdfs:label>biological role</rdfs:label>
+        <rdfs:subClassOf rdf:resource="http://purl.obolibrary.org/obo/CHEBI_50906"/>
+      </owl:Class>
+      <owl:Class rdf:about="http://purl.obolibrary.org/obo/CHEBI_50906">
+        <rdfs:label>role</rdfs:label>
+      </owl:Class>
+    </rdf:RDF>"""
+    owl.write_bytes(selected_bytes)
+    db = _make_db(raw, "249")
+    with sqlite3.connect(db) as conn:
+        conn.execute("INSERT INTO entailed_edge VALUES ('CHEBI:24432', 'rdfs:subClassOf', 'CHEBI:50906')")
+    hold_semsql_toolchain(monkeypatch)
+    monkeypatch.setattr(ontology, "_CHEBI_DB_MIN_SIZE", 1)
+    monkeypatch.setattr(module, "ONTOLOGIES_MAP", {"chebi": "chebi.owl.gz"})
+
+    def convert(directory, name):
+        """Stand in for external ROBOT on a cold OWL-to-JSON conversion."""
+        assert name == "chebi" and (Path(directory) / "chebi.owl").read_bytes() == selected_bytes
+        graph = {
+            "id": "http://purl.obolibrary.org/obo/chebi.owl",
+            "nodes": [
+                {"id": "http://purl.obolibrary.org/obo/CHEBI_50906", "type": "CLASS", "lbl": "role"},
+                {"id": "http://purl.obolibrary.org/obo/CHEBI_24432", "type": "CLASS", "lbl": "biological role"},
+            ],
+            "edges": [
+                {
+                    "sub": "http://purl.obolibrary.org/obo/CHEBI_24432",
+                    "pred": "is_a",
+                    "obj": "http://purl.obolibrary.org/obo/CHEBI_50906",
+                }
+            ],
+        }
+        (raw / "chebi.json").write_text(json.dumps({"graphs": [graph]}))
+
+    monkeypatch.setattr(module, "convert_to_json", convert)
+    _run_one(source, raw, tmp_path / "transformed", False)
+    directory = tmp_path / "transformed/ontologies"
+    name = "chebi_source_finalization.json" if source == "chebi" else "source_finalization.json"
+    receipt = json.loads((directory / name).read_bytes())
+    assert receipt["consumed_inputs"][chebi_input.OWL_ROLE]["path"] == str(owl.resolve())
+    assert receipt["consumed_inputs"][chebi_input.DB_ROLE]["path"] == str((raw / "chebi.db").resolve())
+    roles = {row["id"]: row["category"] for row in graph_rows(directory / "chebi_nodes.tsv")}
+    assert roles == {"CHEBI:24432": constants.ROLE_CATEGORY, "CHEBI:50906": constants.ROLE_CATEGORY}

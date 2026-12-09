@@ -1,0 +1,17 @@
+{
+  "epoch": 1796835719,
+  "member_count": 1,
+  "original_gzip_mtimes_and_staging_names_differ": true,
+  "original_tar_members_with_different_mtimes": 1,
+  "scope": "single_manifest_member",
+  "source_gzip_sha256": [
+    "9c92c71087ec9739813f12e0fc68c22c4e043f63b5b874cd4f337fcdc3b1557b",
+    "b9105b83bfb2e8c27d8ef4a2a20188db6ba97bce56fc542023548376fc78f148"
+  ],
+  "source_manifest_sha256": "c8f112b7e8659f8a5370658d43810d2e8d5c89bf13d347621a2913ab1e10f875",
+  "verified_archive_sha256": [
+    "cbd61876d80d9d0ccec4de6b6900639803eea3c8ba22d9eb8f889a7d8598680e",
+    "cbd61876d80d9d0ccec4de6b6900639803eea3c8ba22d9eb8f889a7d8598680e"
+  ],
+  "verified_manifest_sha256": "0886ce049c3beded87882569dcaa29af456b57a5510515f19a6d07e2ebecbb73"
+}

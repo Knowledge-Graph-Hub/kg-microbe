@@ -1,10 +1,14 @@
 """Portable manifests for the exact first-write KGX TSV bytes shipped by a merge."""
 
+import gzip
 import hashlib
 import io
 import json
+import os
+import re
 import sys
 import tarfile
+from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import BinaryIO, Dict, Iterable, Optional
@@ -91,13 +95,32 @@ def _verify_unchanged(members: Dict, expected_members: Optional[Dict]) -> None:
             raise ValueError(f"Post-serialization graph mutation detected: {name}; fix the upstream transform")
 
 
+def _archive_epoch() -> Optional[int]:
+    """Read an optional UTC build timestamp representable by the gzip header."""
+    value = os.environ.get("SOURCE_DATE_EPOCH")
+    if value is None:
+        return None
+    if not re.fullmatch(r"0|[1-9][0-9]{0,9}", value) or int(value) > 0xFFFFFFFF:
+        raise ValueError("SOURCE_DATE_EPOCH must be a decimal UTC timestamp from 0 through 4294967295 for gzip")
+    return int(value)
+
+
 def write_graph_archive(
     archive: Path, files: Iterable[Path], provenance: Optional[Dict] = None, *, expected_members: Optional[Dict] = None
 ) -> None:
     """Atomically ship TSVs and their byte-accurate manifest; retain the old archive on failure."""
+    epoch = _archive_epoch()
     members = {}
     with atomic_write(archive, "wb") as output:
-        with tarfile.open(fileobj=output, mode="w:gz") as tar:
+        with ExitStack() as stack:
+            if epoch is None:
+                tar = stack.enter_context(tarfile.open(fileobj=output, mode="w:gz"))
+            else:
+                compressed = stack.enter_context(
+                    gzip.GzipFile(filename="", mode="wb", fileobj=output, mtime=epoch, compresslevel=9)
+                )
+                tar = stack.enter_context(tarfile.open(fileobj=compressed, mode="w"))
+                files = sorted(files, key=lambda path: path.name)
             for path in files:
                 if path.name == MANIFEST_MEMBER or path.name in members:
                     raise ValueError(f"Duplicate or reserved archive member: {path.name}")
@@ -109,12 +132,19 @@ def write_graph_archive(
                     info = tar.gettarinfo(str(path), arcname=path.name)
                     if not info.isfile():
                         raise ValueError(f"Graph member must be a regular file: {path}")
+                    if epoch is not None:
+                        info.mtime = epoch
+                        info.mode = 0o644
+                        info.uid = info.gid = 0
+                        info.uname = info.gname = ""
                     tar.addfile(info, reader)
                     members[path.name] = reader.summary()
             _verify_unchanged(members, expected_members)
             payload = (json.dumps(_manifest(members, provenance), indent=2, sort_keys=True) + "\n").encode("utf-8")
             info = tarfile.TarInfo(MANIFEST_MEMBER)
             info.size = len(payload)
+            if epoch is not None:
+                info.mtime = epoch
             tar.addfile(info, io.BytesIO(payload))
 
 

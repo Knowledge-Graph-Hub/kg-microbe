@@ -42,6 +42,17 @@ make run-summary
 
 `make run-summary` also reads the archive directly, so extraction is optional.
 
+Set `SOURCE_DATE_EPOCH` when packaging fixed graph members and provenance to
+make the compressed archive reproducible. Choose the UTC timestamp of the
+selected source revision, for example with `git show -s --format=%ct REVISION`.
+The archive writer accepts decimal seconds from 0 through 4294967295, the
+range of the gzip header. It sorts the members, assigns stable tar ownership and
+permissions, and omits the temporary staging filename from gzip. The manifest
+continues to describe the actual input bytes and supplied provenance. Separate
+merge runs can produce different manifests when their provenance or input
+products differ. The default writer retains its usual metadata when the
+variable is unset. [Timestamp specification](https://reproducible-builds.org/specs/source-date-epoch/)
+
 ## Build and release artifacts
 
 The canonical `merge.yaml` build is the release graph. Other merge configs use

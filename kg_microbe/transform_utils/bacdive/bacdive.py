@@ -2248,15 +2248,16 @@ class BacDiveTransform(Transform):
                     )
 
     def _emit_metabolite_utilization(
-        self, block, organism_id, node_writer, edge_writer, references, *, conflict_context=None
+        self, block, organism_id, node_writer, edge_writer, references, *, conflict_context=None, material_context=None
     ):
         """Emit signed utilization with only each item's own publication references."""
-        items = [block] if isinstance(block, dict) else block
-        if not isinstance(items, list):
+        from kg_microbe.transform_utils.bacdive.material_occurrences import material_items, observe_written
+
+        if not isinstance(block, (dict, list)):
             print(f"{block} data not recorded.")
             return
-        for item_index, item in enumerate(items):
-            if not isinstance(item, dict) or not item.get(METABOLITE_CHEBI_KEY):
+        for source_path, item in material_items(block):
+            if not item.get(METABOLITE_CHEBI_KEY):
                 continue
             activity = item.get(UTILIZATION_ACTIVITY)
             utilization_type = item.get(UTILIZATION_TYPE_TESTED)
@@ -2264,9 +2265,6 @@ class BacDiveTransform(Transform):
             matched = mapping.get(activity) if utilization_type and activity else None
             predicate = matched.get("curie") if matched else None
             chebi_id = f"{CHEBI_PREFIX}{item[METABOLITE_CHEBI_KEY]}"
-            source_path = [PHYSIOLOGY_AND_METABOLISM, METABOLITE_UTILIZATION]
-            if isinstance(block, list):
-                source_path.append(item_index)
             chebi_id, conflict = self._explicit_chemical_identity(
                 item, chebi_id, organism_id, predicate, references, source_path, conflict_context
             )
@@ -2302,9 +2300,18 @@ class BacDiveTransform(Transform):
                 self._conflict_edge_row(row) if conflict else row,
                 publications=item_publications(item, references),
             )
+            if material_context is not None:
+                parent, observations = material_context
+                observe_written(parent, source_path, item, row[2], observations)
 
-    def run(self, data_file: Union[Optional[Path], Optional[str]] = None, show_status: bool = True):
-        """Run the transformation."""
+    def run(
+        self,
+        data_file: Union[Optional[Path], Optional[str]] = None,
+        show_status: bool = True,
+        *,
+        collect_material_occurrences=False,
+    ):
+        """Run the transformation and optionally return opaque constituent events observed by this writer."""
         self.begin_consumed_inputs()
         # Resolve the ontology adapter before any output file is opened. The
         # adapters are lazy, so without this the first lookup happens deep inside
@@ -2341,6 +2348,15 @@ class BacDiveTransform(Transform):
             pass
         else:
             raise ValueError(f"Unexpected JSON format: expected dict or list, got {type(input_json)}")
+
+        material_observations = []
+        if collect_material_occurrences:
+            from kg_microbe.transform_utils.bacdive.material_occurrences import RAW_SHA, require
+
+            require(
+                self.consumed_input_snapshots[isolation_categories.RAW_INPUT]["sha256"] == RAW_SHA,
+                "Different original BacDive records",
+            )
 
         translation_table_for_ids = str.maketrans(TRANSLATION_TABLE_FOR_IDS)
         translation_table_for_labels = str.maketrans(TRANSLATION_TABLE_FOR_LABELS)
@@ -3160,6 +3176,7 @@ class BacDiveTransform(Transform):
                             edge_writer,
                             record_reference_dois,
                             conflict_context=chemical_conflict_context,
+                            material_context=(record, material_observations) if collect_material_occurrences else None,
                         )
 
                     if phys_and_metabolism_metabolite_production:
@@ -3831,3 +3848,7 @@ class BacDiveTransform(Transform):
             f"{self._lpsn_stats['unmatched']:,}",
             f"{self._lpsn_stats['ambiguous']:,}",
         )
+        if collect_material_occurrences:
+            from kg_microbe.transform_utils.bacdive.material_occurrences import writer_report
+
+            return writer_report(material_observations)

@@ -1,0 +1,133 @@
+"""Keep opaque BacDive source locators aligned to the native material item and its exact ChEBI ID."""
+
+from pathlib import Path
+
+import pytest
+
+from kg_microbe.transform_utils.bacdive import material_occurrences as material
+from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
+
+
+def test_distinct_locations_for_equal_material_items():
+    """A repeated source field retains two positions, with a separate opaque parent from another source record."""
+    row = {"metabolite": material.LABEL, "Chebi-ID": 17521, "private": "fixture"}
+    phase, block = material.SCOPE
+    records = [
+        {"opaque": 1, phase: {block: [row, False, row, {"metabolite": material.LABEL}, {"Chebi-ID": "17521"}]}},
+        {"opaque": 2, phase: {block: row}},
+    ]
+    result = material.source_inventory(enumerate(records))
+    assert result["coordinate_count"] == 3 and result["matching_source_records"] == 2
+    assert result["typed_material_items"] == 5
+    assert result["typed_item_classes"] == {"exact_material": 3, "literal_label_only": 1, "native_id_only": 1}
+    assert {tuple(observation["field"]) for observation in result["selected"]} == {
+        material.SCOPE,
+        (*material.SCOPE, 0),
+        (*material.SCOPE, 2),
+    }
+    assert all(
+        set(item) == {"record_sha256", "field", "item_sha256", "coordinate_sha256"} for item in result["selected"]
+    )
+    first = material.source_inventory(enumerate(records), selected="first")
+    assert first["selected"] == result["selected"][:1]
+    one = material.source_inventory(enumerate(records), selected=first["selected"][0]["coordinate_sha256"])
+    assert first == one
+    with pytest.raises(ValueError, match="absent"):
+        material.source_inventory(enumerate(records), selected="different")
+
+
+def test_ambiguous_key_or_duplicate_coordinate_fails_closed():
+    """An alternative chemical spelling or a duplicate entire source record cannot create an assignment."""
+    phase, block = material.SCOPE
+    item = {"metabolite": "different", "Chebi-ID": "17521"}
+    record = {phase: {block: item}}
+    with pytest.raises(ValueError, match="No original"):
+        material.source_inventory(enumerate([record]))
+    item["metabolite"] = material.LABEL
+    with pytest.raises(ValueError, match="Duplicate"):
+        material.source_inventory(enumerate([record, record]))
+
+
+def test_source_emitter_observes_only_a_completed_material_write(monkeypatch):
+    """The opt-in material receipt follows the native write and preserves the usual unselected graph rows."""
+    from kg_microbe.transform_utils.bacdive.bacdive import BacDiveTransform
+    from kg_microbe.transform_utils.constants import UTILIZATION_ACTIVITY, UTILIZATION_TYPE_TESTED
+
+    class Rows:
+        """Collect synthetic graph writes without persisting or publishing graph fields."""
+
+        def __init__(self):
+            """Retain the fixture's rows for comparison between identical input paths."""
+            self.values = []
+
+        def writerow(self, row, **kwargs):
+            """Accept a native writer invocation."""
+            self.values.append(row)
+
+    transform = BacDiveTransform.__new__(BacDiveTransform)
+    transform.metpo_metabolite_utilization_mappings = {"fixture": {"fixture": {"curie": "METPO:2000006"}}}
+    transform.chemical_loader = None
+    transform.chebi_categories = {}
+    transform.knowledge_source = "infores:bacdive"
+    monkeypatch.setattr(transform, "_create_node_row", lambda *args, **kwargs: args)
+    phase, field = material.SCOPE
+    item = {
+        "metabolite": material.LABEL,
+        "Chebi-ID": "17521",
+        UTILIZATION_ACTIVITY: "fixture",
+        UTILIZATION_TYPE_TESTED: "fixture",
+    }
+    record = {phase: {field: [None, item]}}
+    block = record[phase][field]
+    baseline_nodes, baseline_edges, nodes, edges = (Rows() for _ in range(4))
+    transform._emit_metabolite_utilization(block, "unused:subject", baseline_nodes, baseline_edges, {})
+    seen = []
+    transform._emit_metabolite_utilization(block, "unused:subject", nodes, edges, {}, material_context=(record, seen))
+    assert len(edges.values) == len(nodes.values) == 1
+    assert baseline_edges.values == edges.values and nodes.values == baseline_nodes.values
+    assert edges.values[0][2] == material.TARGET
+    assert seen == material.source_inventory(enumerate([record]))["selected"]
+    with pytest.raises(ValueError, match="Duplicate"):
+        material.writer_report(seen * 2)
+
+    def fail_write(*args, **kwargs):
+        raise OSError("test writer failed")
+
+    monkeypatch.setattr(edges, "writerow", fail_write)
+    pending = []
+    with pytest.raises(OSError):
+        transform._emit_metabolite_utilization(
+            block, "unused:subject", nodes, edges, {}, material_context=(record, pending)
+        )
+    assert pending == []
+
+
+def test_frozen_native_receipts_partition_all_original_fields():
+    """Reconcile every opaque writer result and omission against the complete prior selection."""
+    folder = Path(__file__).resolve().parents[1] / "docs/bacdive-material-readback-2002/quinic-occurrences"
+    for name, size in (("canary", 1), ("full", 96)):
+        source_bytes = (folder / f"source-{name}.json").read_bytes()
+        source = read_json(source_bytes)
+        writer = read_json((folder / f"writer-{name}.json").read_bytes())
+        assert writer["source_receipt_sha256"] == content_sha256(source_bytes)
+        assert source["original_source_sha256"] == writer["original_source_sha256"] == material.RAW_SHA
+        assert source["native_chemical_id"] == writer["native_chemical_id"] == material.TARGET
+        assert writer["new_mim_bindings"] == source["new_mim_bindings"] == 0
+        assert (
+            source["historical_graph_edges_verified_by_coordinate"]
+            == writer["historical_graph_edges_verified_by_coordinate"]
+            == 0
+        )
+        fields = {row["coordinate_sha256"]: row for row in source["selected"]}
+        for key, row in fields.items():
+            assert set(row) == {"coordinate_sha256", "field", "record_sha256", "item_sha256"}
+            assert key == content_sha256(canonical_json({k: row[k] for k in ("record_sha256", "field")}))
+        assert len(fields) == len(source["selected"]) == writer["selected_source_fields"] == size
+        emitted = {row["coordinate_sha256"]: row for row in writer["material_coordinates"]}
+        assert all(row == fields[key] for key, row in emitted.items())
+        assert len(emitted) == len(writer["material_coordinates"]) == writer["source_fields_observed"]
+        assert sorted(fields.keys() - emitted.keys()) == writer["fields_without_native_predicate"]
+        assert len(fields) - len(emitted) == writer["fields_without_native_writer_event"]
+        if name == "full":
+            assert content_sha256(canonical_json(source["selected"])) == source["complete_coordinate_set_sha256"]
+            assert writer["source_fields_observed"] == 94

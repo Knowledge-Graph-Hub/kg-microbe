@@ -36,7 +36,7 @@ def test_distinct_locations_for_equal_material_items():
         material.source_inventory(enumerate(records), selected="different")
 
 
-def test_selected_mim_material_retains_position_in_complete_parent_list():
+def test_selected_mim_material_retains_position_in_complete_parent_list(monkeypatch):
     """Only the enrolled chemical's original item and position can enter the evidence comparison."""
     identity = material.Material("acetone", "CHEBI:15347", "bacdive.material-label:acetone")
     item = {"metabolite": "acetone", "Chebi-ID": 15347}
@@ -48,11 +48,25 @@ def test_selected_mim_material_retains_position_in_complete_parent_list():
     material.observe_written(parent, [phase, block, 1], item, identity.target, observed, identity)
     expected = material.coordinate(content_sha256(canonical_json(parent)), [phase, block, 1], item)
     assert observed == [expected]
-    report = material.verify_mim_writer_report(observed, identity, [expected])
+    fixture = canonical_json(
+        {
+            "material": {
+                "literal_material": identity.label,
+                "native_chemical_id": identity.target,
+                "source_key": identity.source_key,
+            },
+            "selected": [{**expected, "serialized_native_chemical_ids": [identity.target]}],
+        }
+    )
+    with pytest.raises(ValueError, match="Different MIM"):
+        material.verify_mim_writer_report(observed, fixture)
+    monkeypatch.setattr(material, "ACETONE_COHORT_SHA", content_sha256(fixture))
+    report = material.verify_mim_writer_report(observed, fixture)
     assert report["native_chemical_id"] == identity.target
+    assert report["mim_material_evidence_sha256"] == content_sha256(fixture)
     assert report["accepted_source_bindings"] == report["new_mim_bindings"] == 0
     with pytest.raises(ValueError, match="differ"):
-        material.verify_mim_writer_report(observed, identity, [dict(expected, item_sha256="changed")])
+        material.verify_mim_writer_report([dict(expected, item_sha256="changed")], fixture)
     with pytest.raises(ValueError, match="original|originate"):
         material.observe_written(parent, [phase, block, 0], item, identity.target, observed, identity)
     with pytest.raises(ValueError, match="Different MIM"):

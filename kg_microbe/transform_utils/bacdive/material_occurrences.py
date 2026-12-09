@@ -157,14 +157,17 @@ def writer_report(observations, identity=QUINIC):
     }
 
 
-def verify_mim_writer_report(observations, identity, selected):
-    """Require exact agreement with the original coordinate and complete item for every selected field."""
+def verify_mim_writer_report(observations, raw_evidence, *, first=False):
+    """Authenticate the MIM bytes that select the material and expected opaque fields for this report."""
+    identity, selected = mim_cohort(raw_evidence)
+    if first:
+        selected = selected[:1]
     result = writer_report(observations, identity)
     require(
         result["material_coordinates"] == sorted(selected, key=lambda row: row["coordinate_sha256"]),
         "Observed source fields differ from the selected MIM evidence",
     )
-    return {**result, "mim_material_evidence_sha256": ACETONE_COHORT_SHA, "accepted_source_bindings": 0}
+    return {**result, "mim_material_evidence_sha256": content_sha256(raw_evidence), "accepted_source_bindings": 0}
 
 
 def inspect(raw, catalogue, control, *, selected=None):

@@ -117,7 +117,7 @@ def inspect(raw, input_receipt, *, mim_evidence=False, first=False):
     material.require(found == parents and matched_source == selected, "Missing or changed selected source field")
     selected_output = [item for item in observations if item["coordinate_sha256"] in selected]
     result = (
-        material.verify_mim_writer_report(selected_output, identity, fields)
+        material.verify_mim_writer_report(selected_output, receipt_bytes, first=first)
         if mim_evidence
         else material.writer_report(selected_output)
     )

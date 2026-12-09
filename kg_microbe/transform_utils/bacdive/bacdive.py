@@ -2329,9 +2329,8 @@ class BacDiveTransform(Transform):
             from kg_microbe.transform_utils.bacdive.material_occurrences import mim_cohort
 
             material_guard = SourceAdmission()
-            material_identity, material_fields = mim_cohort(
-                material_guard.capture(Path(mim_material_evidence), retain=True)
-            )
+            material_bytes = material_guard.capture(Path(mim_material_evidence), retain=True)
+            material_identity, _ = mim_cohort(material_bytes)
             collect_material_occurrences = True
         # Resolve the ontology adapter before any output file is opened. The
         # adapters are lazy, so without this the first lookup happens deep inside
@@ -3874,5 +3873,5 @@ class BacDiveTransform(Transform):
 
             if mim_material_evidence is not None:
                 material_guard.verify()
-                return verify_mim_writer_report(material_observations, material_identity, material_fields)
+                return verify_mim_writer_report(material_observations, material_bytes)
             return writer_report(material_observations)

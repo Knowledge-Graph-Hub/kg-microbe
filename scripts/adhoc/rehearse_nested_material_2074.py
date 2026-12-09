@@ -11,6 +11,7 @@ from kg_microbe.transform_utils.mediadive import input_manifest as roster
 from kg_microbe.transform_utils.mediadive import nested_material as nested
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, read_json
 from kg_microbe.utils.ingredient_bundle_contract import content_sha256 as sha
+from kg_microbe.utils.source_finalization import SourceFinalizationRequired
 
 PREVIOUS = "7794f6dbe6db8a5442f04b02b1a365f78cd05ff2bfbdbff1eb11a6e7ed3e4ac6"
 PACKET = "4defd66ae7c1441c1d6b22c6c385c202f3e3b87bcd167af889fec4706f7acf97"
@@ -26,6 +27,30 @@ V6_MARKER = "16ee32e192b1b859f356893adeb3371babdb52fabad00b488d0aa1810d66a260"
 STOCK_4178 = "c296287fd98694ff2c1b63ee36ef71e98791d4e58b6be057084c69d33c4bb1ec"
 REGISTRATION = {5980: (PREVIOUS, PACKET), 777: (V3, STOCK_777), 241: (V4, STOCK_241), 4178: (V6, STOCK_4178)}
 CANARY_MARKERS = {777: (V3_MARKER, "5980"), 241: (V4_MARKER, "777"), 4178: (V6_MARKER, "v6")}
+
+
+def check_provider_urls(stock):
+    """Exercise URL-form homonym edges and resolving node aliases against the selected native packet."""
+    roster.require(stock.source_id == "mediadive.solution:4178", "expected stock 4178")
+    checked = 0
+    for source_id in stock.same_name_ids:
+        number = source_id.split(":")[1]
+        for path in (f"solution/{number}/", f"download/solution/{number}", f"download/solution/{number}/pdf"):
+            url = "https://mediadive.dsmz.de/" + path
+            for left, right in ((stock.owner, url), (url, stock.owner)):
+                edge = {"subject": left, "object": right, "predicate": "skos:exactMatch"}
+                for operation, arguments, reason in (
+                    (stock.observe_material, (edge, set()), "identity mapping"),
+                    (stock.observe_node, ({"id": left, "xref": right},), "resolving alias"),
+                ):
+                    try:
+                        operation(*arguments)
+                    except SourceFinalizationRequired as exc:
+                        roster.require(reason in str(exc), "graph guard rejected a different fact")
+                    else:
+                        raise ValueError("accepted a homonymous provider URL as an equivalent graph identity")
+                    checked += 1
+    return checked
 
 
 def register(args):
@@ -109,7 +134,7 @@ def canary(args):
         result = positions.edge(locator, row["source_record"])
         positions.observe_material(result, derived_seen)
         roster.require(len(native_seen) == 1 and native_seen == derived_seen, "different test claim")
-        return {
+        receipt = {
             "manifest_sha256": sha(bodies[roster.ROLE]),
             "packet_sha256": stock.packet_sha,
             "native_child": stock.source_id,
@@ -119,6 +144,9 @@ def canary(args):
             "derived_edge": result,
             "graph_positions_admitted": 0,
         }
+        if getattr(args, "check_name_scope", False):
+            receipt["provider_url_edges_and_aliases_refused"] = check_provider_urls(stock)
+        return receipt
     raise ValueError("No authentic selected source occurrence")
 
 
@@ -131,6 +159,7 @@ def main():
         case.add_argument("--stock", type=int, choices=tuple(REGISTRATION), default=5980)
         if name == "canary":
             case.add_argument("--locator")
+            case.add_argument("--check-name-scope", action="store_true")
         else:
             case.add_argument("--release", type=Path)
         for key in (*fields, "output"):

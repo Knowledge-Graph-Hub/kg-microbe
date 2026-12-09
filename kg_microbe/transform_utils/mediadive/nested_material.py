@@ -16,6 +16,19 @@ HASH = re.compile("[0-9a-f]{64}")
 require = input_manifest.require
 
 
+def graph_identity(identifier):
+    """Recognize the provider's literal whole-solution record routes for graph comparisons."""
+    if identifier.startswith(("http://", "https://")):
+        match = re.fullmatch(
+            r"https?://(?ai:mediadive\.dsmz\.de)/"
+            r"(?:(?:rest/solution|solutions?)/([1-9][0-9]*)|download/solution/([1-9][0-9]*)(?:/pdf)?)/?",
+            identifier,
+        )
+        if match:
+            return "mediadive.solution:" + (match[1] or match[2])
+    return compact_identifier(identifier)
+
+
 def reject_unselected(row):
     """Preserve the provider's child solution when no whole-stock intake was selected."""
     require(not (row.get("source_assertion_id") or "").endswith(SUFFIX), "unenrolled nested material assertion")
@@ -73,9 +86,6 @@ class Positions:
         if stock_4178:
             self.external_mapping_commitments = nested_stock_mapping.verify_enrollment(
                 entry, owner, release, release_body
-            )
-            self.recipe_ids.update(
-                f"https://mediadive.dsmz.de/download/solution/{source.split(':')[1]}/pdf" for source in source_ids
             )
         else:
             require(
@@ -258,7 +268,7 @@ class Positions:
         if any(row.get(field) in EQUIVALENCE for field in ("predicate", "relation")):
             terms = {row.get("subject", ""), row.get("object", "")}
             require(
-                not (self.aliases & terms and self._unresolved_targets & {compact_identifier(term) for term in terms}),
+                not (self.aliases & terms and self._unresolved_targets & {graph_identity(term) for term in terms}),
                 "recipe and reviewed stock acquired an identity mapping or a held mapping",
             )
         assertion = row.get("source_assertion_id") or ""
@@ -289,15 +299,15 @@ class Positions:
     def observe_node(self, row):
         """Check the reviewed permanent declaration as projected by the KG source."""
         identifier = row.get("id") or ""
-        if compact_identifier(identifier) in self._unresolved_targets or identifier in self.aliases:
+        if graph_identity(identifier) in self._unresolved_targets or identifier in self.aliases:
             aliases = {
                 term for field in ("xref", "same_as", "synonym") for term in (row.get(field) or "").split("|") if term
             }
             require(
                 not (
                     self.aliases & aliases
-                    if compact_identifier(identifier) in self._unresolved_targets
-                    else self._unresolved_targets & {compact_identifier(term) for term in aliases}
+                    if graph_identity(identifier) in self._unresolved_targets
+                    else self._unresolved_targets & {graph_identity(term) for term in aliases}
                 ),
                 "recipe and reviewed stock acquired a resolving alias",
             )
@@ -381,7 +391,7 @@ class StockCohort:
         if any(row.get(field) in EQUIVALENCE for field in ("predicate", "relation")):
             terms = {row.get("subject", ""), row.get("object", "")}
             require(
-                not (self.aliases & terms and self.recipe_ids & {compact_identifier(t) for t in terms}),
+                not (self.aliases & terms and self.recipe_ids & {graph_identity(t) for t in terms}),
                 "recipe and reviewed stock acquired an identity mapping",
             )
         identifier = row.get("source_assertion_id") or ""
@@ -395,7 +405,7 @@ class StockCohort:
 
     def observe_node(self, row):
         """Verify each enrolled owner or provider declaration."""
-        if compact_identifier(row.get("id") or "") in self.recipe_ids:
+        if graph_identity(row.get("id") or "") in self.recipe_ids:
             aliases = {term for field in ("xref", "same_as", "synonym") for term in (row.get(field) or "").split("|")}
             require(not (aliases & self.aliases), "recipe and reviewed stock acquired a resolving alias")
         observed = [stock.observe_node(row) for stock in self._stocks]

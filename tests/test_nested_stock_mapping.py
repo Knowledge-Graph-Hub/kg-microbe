@@ -121,13 +121,27 @@ def test_external_rows_confer_no_graph_occurrence_endpoint(monkeypatch):
     for _, _, endpoint, _ in mapping.DECISIONS:
         with pytest.raises(SourceFinalizationRequired):
             positions.observe_material({**edge, "object": endpoint}, set())
-    for target in ("NCIT:C896", "https://mediadive.dsmz.de/download/solution/595/pdf"):
+    for target in (
+        "NCIT:C896",
+        "https://mediadive.dsmz.de/download/solution/595/pdf",
+        "https://mediadive.dsmz.de/download/solution/595",
+        "https://mediadive.dsmz.de/solution/595/",
+    ):
         with pytest.raises(SourceFinalizationRequired):
             positions.observe_material(
                 {"subject": positions.owner, "object": target, "predicate": "skos:closeMatch"}, set()
             )
         with pytest.raises(SourceFinalizationRequired):
             positions.observe_node({"id": target, "xref": positions.owner})
+    from scripts.adhoc.rehearse_nested_material_2074 import check_provider_urls
+
+    assert check_provider_urls(positions) == 60
+    for text in (
+        "https://mediadive.dsmz.de/download/solution/595?scope=full",
+        "https://mediadive.dsmz.de/download/solution/5\t95",
+        "https://mediadive.dsmz.de/ingredients/595",
+    ):
+        assert nested_material.graph_identity(text) not in mapping.SAME_NAME
     spec, bodies, _ = nested_fixture()
     old = json.loads(bodies[nested_material.ROLE])
     old["owner"]["external_assertions"] = 2

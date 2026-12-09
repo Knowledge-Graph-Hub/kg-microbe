@@ -269,6 +269,14 @@ def _quantity(actual, expected):
     return actual == str(expected)
 
 
+def original_measurements_match(row, original):
+    """Check each original provider measurement against its ordinary graph column."""
+    return all(
+        _quantity(row.get(column, ""), original.get(source))
+        for column, source in (("value", "amount"), ("unit", "unit"), ("g_l", "g_l"), ("mmol_l", "mmol_l"))
+    )
+
+
 def _verify_graph(index, directory, members, *, canonical, nested=None):
     """Conserve actual recipe assertions and protected endpoints, not merely audit counts."""
     seen, missing_nodes, material_nodes = Counter(), {}, {}
@@ -310,8 +318,7 @@ def _verify_graph(index, directory, members, *, canonical, nested=None):
             )
             if item["target"] is not None:
                 require(row[OBJECT_COLUMN] == item["target"], "source identity substitution escaped")
-            for output, native in (("value", "amount"), ("unit", "unit"), ("g_l", "g_l"), ("mmol_l", "mmol_l")):
-                require(_quantity(row.get(output, ""), item["raw"].get(native)), "native recipe quantity changed")
+            require(original_measurements_match(row, item["raw"]), "native recipe quantity changed")
             seen[assertion] += 1
         if row.get(SUBJECT_COLUMN) in index["missing"] or row.get(SUBJECT_COLUMN) in materials:
             require(False, "source-owned unresolved reference gained unsupported outgoing claims")

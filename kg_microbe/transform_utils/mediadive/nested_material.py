@@ -164,6 +164,8 @@ class Positions:
             )
             return False
         key = content_sha256(locator.encode())
+        from kg_microbe.transform_utils.mediadive.recipe_identity import original_measurements_match
+
         require(
             key not in seen
             and row.get("subject") == locator.split("#")[0]
@@ -173,7 +175,9 @@ class Positions:
             and row.get("primary_knowledge_source") == "infores:mediadive"
             and row.get("knowledge_level") == "observation"
             and row.get("agent_type") == "manual_agent"
-            and self.edge(locator, row.get("source_record") or "") is not None,
+            and not row.get("publications")
+            and self.edge(locator, row.get("source_record") or "") is not None
+            and original_measurements_match(row, read_json(row["source_record"].encode())),
             "missing, duplicate or changed native stock reference",
         )
         seen.add(key)

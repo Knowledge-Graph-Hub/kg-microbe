@@ -170,15 +170,18 @@ class _GraphBytes(io.BufferedIOBase):
     """Let the CSV decoder consume the same counted binary stream as the manifest writer."""
 
     def __init__(self, stream):
+        """Track the physical identity of the underlying graph input."""
         from kg_microbe.merge_utils.artifact_manifest import _CountedReader
 
         super().__init__()
         self.counted = _CountedReader(stream)
 
     def readable(self):
+        """Expose the graph member as a readable binary stream to the CSV decoder."""
         return True
 
     def read1(self, size=-1):
+        """Read and count the next binary chunk requested by the text decoder."""
         return self.counted.read(size)
 
 
@@ -281,6 +284,7 @@ def verify_loose(manifest_path, base, expected_profile=None):
     """Read the physical loose graph destination before publication."""
 
     def open_member(name):
+        """Open the named regular file from the loose manifest's own directory."""
         path = manifest_path.parent / name
         require(path.is_file() and not path.is_symlink(), "missing or nonregular loose member")
         return path.open("rb")

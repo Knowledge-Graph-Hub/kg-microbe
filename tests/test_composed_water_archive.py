@@ -165,6 +165,7 @@ def test_composed_physical_archive_and_scope_rejections(tmp_path, source, synthe
         for field in ("sha256", "bytes"):
 
             def stale_identity(members, provenance, name=name, field=field):
+                """Change one declared member identity while retaining the original physical bytes."""
                 doc = native_manifest(members, provenance)
                 identity = doc["members"][name]
                 identity[field] = "0" * 64 if field == "sha256" else identity[field] + 1

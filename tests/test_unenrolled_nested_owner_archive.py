@@ -65,6 +65,19 @@ def test_unenrolled_stock_cannot_acquire_a_second_untagged_ingredient_edge(
     for changes, reason in (
         ({"source_record": ""}, "lacks its original position evidence"),
         ({"source_record": "{}"}, "has no enrolled coordinate and owner"),
+        (
+            {"source_record": "{}", "predicate": "https://w3id.org/biolink/vocab/has_part", "relation": ""},
+            "has no enrolled",
+        ),
+        ({"source_record": "{}", "predicate": "BFO:0000051", "relation": ""}, "has no enrolled"),
+        (
+            {
+                "source_record": "{}",
+                "predicate": "biolink:related_to",
+                "relation": "http://purl.obolibrary.org/obo/BFO_0000051",
+            },
+            "has no enrolled",
+        ),
         ({"source_record": "{}", "source_assertion_id": "", "object": stock.native_owner}, "has no enrolled"),
         (
             {
@@ -79,3 +92,15 @@ def test_unenrolled_stock_cannot_acquire_a_second_untagged_ingredient_edge(
         write(archive, members, provenance)
         with pytest.raises(SourceFinalizationRequired, match=reason):
             verify(archive, "kg", profile, digest)
+
+    unrelated = {
+        **extra,
+        "predicate": "biolink:related_to",
+        "relation": "",
+        "source_assertion_id": "",
+        "source_record": "",
+    }
+    outside_recipe = {**unrelated, "subject": "mediadive.medium:1", "predicate": "biolink:has_part"}
+    write_rows(edge_file, [*edges, unrelated, outside_recipe], columns)
+    write(archive, members, provenance)
+    verify(archive, "kg", profile, digest)

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from kg_microbe.ingredient_review_profiles import IRON_PROFILES, PROFILES
 from kg_microbe.ingredient_review_profiles import JCM as PROFILE
+from kg_microbe.transform_utils.constants import HAS_PART, HAS_PART_PREDICATE
 from kg_microbe.transform_utils.mediadive import input_manifest, nested_material
 from kg_microbe.transform_utils.mediadive import iron_coordinates as iron
 from kg_microbe.transform_utils.mediadive import material_coordinates as material
@@ -32,6 +33,12 @@ PINS = {
     NATIVE_ROLE: "ba87b536fff82ef5afef5c79e94b2b0f114e92a2eef87803778a5e72f40809d0",
 }
 FILES = {LEDGER_ROLE: EVIDENCE / "source-ledger.tsv", NATIVE_ROLE: EVIDENCE / "native-readback.json"}
+RECIPE_HAS_PART = {
+    HAS_PART,
+    HAS_PART_PREDICATE,
+    "http://w3id.org/biolink/vocab/has_part",
+    "https://w3id.org/biolink/vocab/has_part",
+}
 
 
 def require(condition, reason):
@@ -85,15 +92,16 @@ def verify_occurrence(ledger, locator, original):
 
 def permanent_recipe_ingredient(row):
     """Recognize permanent MIM endpoints in MediaDive recipe assertions, including expanded identifiers."""
-    if row["predicate"] != "biolink:has_part":
-        return False
     endpoint = row["object"]
     if not (endpoint.startswith(("MIM.ingredient:", STABLE_PREFIX)) or re.fullmatch(r"MIM:[0-9]{7}", endpoint)):
         return False
     subject = row["subject"]
-    return subject.startswith("https://mediadive.dsmz.de/rest/solution/") or compact_identifier(subject).startswith(
-        "mediadive.solution:"
-    )
+    if not (
+        subject.startswith("https://mediadive.dsmz.de/rest/solution/")
+        or compact_identifier(subject).startswith("mediadive.solution:")
+    ):
+        return False
+    return any(compact_identifier(row.get(field) or "") in RECIPE_HAS_PART for field in ("predicate", "relation"))
 
 
 def verify_members(

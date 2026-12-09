@@ -150,6 +150,8 @@ def test_ordinary_archive_requires_separate_source_decision_and_exact_mapping(tm
         "changed-mapping",
         "changed-coverage",
         "absent-final-graph-position",
+        "open-position-redirected-to-mim",
+        "open-position-redirected-to-other-chemical",
     ):
         documents = copy.deepcopy(provenance)
         selected = documents["source_qualifications"][0]["reviewed_ingredient"]
@@ -164,12 +166,18 @@ def test_ordinary_archive_requires_separate_source_decision_and_exact_mapping(tm
             path = out / (release if fault == "changed-mapping" else coverage)
             earlier = path.read_bytes()
             path.write_bytes(earlier + b"changed")
-        else:
+        elif fault == "absent-final-graph-position":
             edges.write_text("".join(lines[:-1]))
+        else:
+            final_locator = max(originals)
+            alternate = iron.OWNER if fault == "open-position-redirected-to-mim" else "CHEBI:26710"
+            changed = graph_row(final_locator, alternate, originals[final_locator])
+            edges.write_text("".join([*lines[:-1], changed]))
         write(dest, files, documents)
-        with pytest.raises(SourceFinalizationRequired):
+        reason = "iron endpoint differs" if fault.startswith("open-position-") else None
+        with pytest.raises(SourceFinalizationRequired, match=reason):
             verify(dest, "kg")
         if fault in {"changed-coverage", "changed-mapping"}:
             path.write_bytes(earlier)
-        elif fault == "absent-final-graph-position":
+        elif fault == "absent-final-graph-position" or fault.startswith("open-position-"):
             edges.write_text("".join(lines))

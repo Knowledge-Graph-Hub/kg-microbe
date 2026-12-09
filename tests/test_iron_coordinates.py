@@ -129,6 +129,17 @@ def test_only_four_occurrences_gain_identity_despite_409_identical_emitted_ids(m
     assert before["occurrences_by_emitted_kind"] == after["occurrences_by_emitted_kind"] == {"external": 409}
 
 
+@pytest.mark.parametrize("substitution", [iron.OWNER, "CHEBI:29034"])
+def test_open_iron_positions_retain_the_actual_prior_endpoint_without_new_identity(monkeypatch, substitution):
+    """Preserve the authenticated control endpoint even when no occurrence identity has been reviewed."""
+    coverage, release, originals = iron_fixture(monkeypatch)
+    positions = iron.positions(coverage, release)
+    key = next(key for key, (_, reviewed) in positions.items() if not reviewed)
+    assert iron.owner_at(positions, key, originals[key], iron.EXTERNAL) is None
+    with pytest.raises(SourceFinalizationRequired, match="enrolled ordinary source"):
+        iron.owner_at(positions, key, originals[key], substitution)
+
+
 @pytest.mark.parametrize("mutation", ["wrong_source", "context", "open_owner", "missing", "duplicate", "wrong_claim"])
 def test_changed_native_population_is_denied(monkeypatch, mutation):
     """Reject incomplete or modified native coverage even if its top-level digest is supplied anew."""

@@ -147,10 +147,9 @@ def owner_at(coverage, key, row, endpoint):
         and entry[0] == content_sha256(canonical_json(row)),
         "different original ingredient or coordinate",
     )
-    if entry[1]:
-        require(endpoint == EXTERNAL, "different external endpoint at a reviewed position")
-        return OWNER
-    return None
+    # The preceding source graph already emits this same ChEBI ID at all 409 positions.
+    require(endpoint == EXTERNAL, "iron endpoint differs from the enrolled ordinary source")
+    return OWNER if entry[1] else None
 
 
 def observe_edge(row, coverage, seen):

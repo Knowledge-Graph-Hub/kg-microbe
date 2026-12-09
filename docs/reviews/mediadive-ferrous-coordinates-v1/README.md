@@ -9,6 +9,8 @@ The `mediadive-1855-water-and-ferrous-coordinates-v1` profile joins four origina
 | Iron coverage's native reviewed SSSOM archive | `1e5357160774064ae652e6494dbc20cc3906a70117019b8be526053847c16ea9` |
 | Complete original SSSOM row | `2b32692cdf3c24a6413e52bcee804f60a343114057deba3ad330bf4013d8ac05` |
 
+The earlier source census at KG-Microbe revision `d39f41e85` records all 409 of these positions at `CHEBI:75836`. The iron profile checks that physical endpoint for all 409 and grants the reviewed exact classification only to the four selected original records. [Earlier 35,133-position source census](https://github.com/Knowledge-Graph-Hub/kg-microbe/pull/2011)
+
 ```sh
 poetry run kg transform -s mediadive \
   --reviewed-mediadive-ingredient mediadive-1855-water-and-ferrous-coordinates-v1 \

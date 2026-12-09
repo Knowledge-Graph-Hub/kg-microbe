@@ -49,11 +49,14 @@ from kg_microbe.utils.sssom_identity_policy import classify_mapping_row
 from scripts import consolidate_chemical_mappings as consolidator
 from scripts.mapping_provenance import context_paths, reproducibility_context
 from scripts.mim_reviewed_release import row_sha256, validate_reviewed_bundle
+from scripts.mim_successor_release import RECIPE as SUCCESSOR_RECIPE
+from scripts.refresh_reviewed_mim import STABLE_RECIPE
 
 HOLD_POLICY = Path(__file__).resolve().parents[1] / "mappings/mim_downstream_holds.json"
 HOLD_POLICY_SHA256 = "ed136aca89d76107a456ddc11f3da49ce31bec8a474abdcab71c8cda9b6a9ddf"
 HOLD_FIXTURE = Path(__file__).resolve().parents[1] / "tests/resources/mediadive/p3556_scope.json"
 HOLD_REVIEW = Path(__file__).resolve().parents[1] / "docs/reviews/mediadive-p3556-scope-1241.md"
+PERMANENT_MIM_IRI = "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_"
 
 INDEPENDENT_SOURCE_KINDS = frozenset(
     {
@@ -787,6 +790,19 @@ def build_conservative_candidate(
         if prefix in prefixes and prefixes[prefix] != upstream_uri:
             prefix_differences[prefix] = {"baseline_uri": prefixes[prefix], "upstream_uri": upstream_uri}
         prefixes.setdefault(prefix, upstream_uri)
+    historical_prefixes = dict(prefixes)
+    release_mim = bundle.supported_metadata["curie_map"].get("MIM")
+    withheld_mim = bundle.withheld_metadata["curie_map"].get("MIM")
+    recipe = (upstream_provenance or {}).get("pin", {}).get("export_recipe", {}).get("id")
+    if recipe in (STABLE_RECIPE, SUCCESSOR_RECIPE) or PERMANENT_MIM_IRI in (release_mim, withheld_mim):
+        if not release_mim == withheld_mim == PERMANENT_MIM_IRI:
+            raise ValueError("Permanent MIM release partitions must declare the same published ingredient IRI")
+        if any(not re.fullmatch(r"MIM:[0-9]{7}", row["subject_id"]) for row in bundle.disposition_rows):
+            raise ValueError("Permanent MIM release contains a non-permanent subject")
+        prefixes["MIM"] = PERMANENT_MIM_IRI
+    elif historical_prefixes.get("MIM") == PERMANENT_MIM_IRI:
+        raise ValueError("Cannot add legacy MIM identifiers to a permanent MIM baseline")
+    migrating_mim = prefixes.get("MIM") != historical_prefixes.get("MIM")
     evidence = _Evidence(set(prefixes))
     components, initial, baseline_entities = _Components(), set(), set()
     native_hydrate_names = {}
@@ -814,6 +830,8 @@ def build_conservative_candidate(
         baseline_count += 1
         baseline_asymmetric_count += row["predicate_id"] in {"skos:broadMatch", "skos:narrowMatch"}
         target, subject = row["object_id"], row["subject_id"]
+        if "MIM" not in metadata["curie_map"] and (target.startswith("MIM:") or subject.startswith("MIM:")):
+            raise ValueError("Baseline MIM identifiers lack their original prefix declaration")
         baseline_entities.add(target)
         components.root(target)
         if _historical_policy_rejection(row, native_hydrate_names):
@@ -904,6 +922,7 @@ def build_conservative_candidate(
         mapping_tool_version="sha256:" + fingerprints[str(Path(__file__).resolve())],
     )
     quarantine_metadata = dict(candidate_metadata)
+    quarantine_metadata["curie_map"] = historical_prefixes
     quarantine_metadata["mapping_set_description"] = (
         "Historical assertions reset pending review; not a scientific rejection list."
     )
@@ -967,6 +986,10 @@ def build_conservative_candidate(
                     continue
                 nonidentity = row["predicate_id"] in _NONIDENTITY and not row["subject_id"].startswith("kgm.name:")
                 retained_claim = not _mim_row(row) and (curie not in affected or nonidentity)
+                if retained_claim and migrating_mim and curie.startswith("MIM:"):
+                    # MIM subjects are always reset by _mim_row. A surviving
+                    # historical object would silently acquire a different IRI.
+                    raise ValueError(f"Surviving historical MIM object requires explicit namespace migration: {curie}")
                 if retained_claim and _historical_object_label_rejected(row):
                     # Preserve a valid historical xref/alias while retiring its unsafe
                     # descriptive label. The full original remains auditable (#1154).

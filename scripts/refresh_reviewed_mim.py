@@ -9,7 +9,10 @@ import re
 import tarfile
 from pathlib import Path, PurePosixPath
 
+from scripts import mim_successor_release as successor
+
 PIN_FILE = Path("mappings/mim_reviewed_release.json")
+SUCCESSOR_PIN_FILE = Path("mappings/mim_reviewed_successor.json")
 UPSTREAM = "https://github.com/CultureBotAI/MediaIngredientMech"
 SOURCE_SSSOM = "mappings/ingredient_mappings.sssom.tsv"
 SOURCE_REVIEW = "reports/sssom_completion_20260921/review.json"
@@ -80,9 +83,11 @@ def _file_hash(path):
         return _hash_stream(stream)
 
 
-def load_release_pin(repo_root: Path) -> dict:
+def load_release_pin(repo_root: Path, pin_file: Path = PIN_FILE) -> dict:
     """Require a strict tagged-release or immutable-export pin, never publication authority."""
-    pin = json.loads((repo_root / PIN_FILE).read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
+    if pin_file not in (PIN_FILE, SUCCESSOR_PIN_FILE):
+        raise ValueError("Unknown reviewed MIM release pin path")
+    pin = json.loads((repo_root / pin_file).read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
     if not isinstance(pin, dict) or type(pin.get("schema_version")) is not int:
         raise ValueError("Invalid reviewed MIM release pin schema_version")
     version = pin["schema_version"]
@@ -115,7 +120,7 @@ def load_release_pin(repo_root: Path) -> dict:
     _digest(pin["source_archive"]["sha256"], "source archive SHA-256")
     recipe = pin["export_recipe"]
     _fields(recipe, {"id", "python_version", "lock_sha256", "workflow_sha256"}, "export recipe")
-    if recipe["id"] not in ("reviewed_sssom_v1", STABLE_RECIPE) or recipe["python_version"] != "3.13":
+    if recipe["id"] not in ("reviewed_sssom_v1", STABLE_RECIPE, successor.RECIPE) or recipe["python_version"] != "3.13":
         raise ValueError("Unsupported immutable export recipe or Python version")
     for field in ("lock_sha256", "workflow_sha256"):
         _digest(recipe[field], field)
@@ -222,10 +227,12 @@ def validate_immutable_export(
     for name, digest in pin["files"].items():
         if _file_hash(release_directory / name) != digest:
             raise ValueError(f"Export product SHA-256 mismatch: {name}")
-    stable = pin["export_recipe"]["id"] == STABLE_RECIPE
+    recipe = pin["export_recipe"]["id"]
+    current = recipe == successor.RECIPE
+    stable = recipe == STABLE_RECIPE or current
     expected = {
         SOURCE_SSSOM: manifest.get("source_sha256"),
-        STABLE_REVIEW if stable else SOURCE_REVIEW: manifest.get("review_sha256"),
+        (successor.MAPPING if current else STABLE_REVIEW if stable else SOURCE_REVIEW): manifest.get("review_sha256"),
         "uv.lock": pin["export_recipe"]["lock_sha256"],
         SOURCE_WORKFLOW: pin["export_recipe"]["workflow_sha256"],
     }
@@ -255,10 +262,17 @@ def validate_immutable_export(
                 raise ValueError("Invalid withdrawal evidence path")
             expected[name] = checksum
         science_paths = {WITHDRAWAL_POLICY, *policy["evidence"]}
+    if current:
+        selected = successor.archived_selection(manifest)
+        expected.update(selected)
+        expected[STABLE_REVIEW] = successor.DECEMBER_REVIEW
+        science_paths.update({*selected, SOURCE_SSSOM})
+    elif "successor_selection" in manifest:
+        raise ValueError("Successor manifest requires the paired successor recipe")
     for name, digest in expected.items():
         _digest(digest, name)
     root = "MediaIngredientMech-" + pin["source_commit"]
-    captured = {}
+    captured, archive_digests = {}, {}
     seen, observed, member_types, ignored_links = set(), {}, {}, []
     with tarfile.open(source_archive, "r:gz") as archive:
         for member in archive:
@@ -297,6 +311,10 @@ def validate_immutable_export(
                         captured[relative] = raw
                     else:
                         observed[relative] = _hash_stream(stream)
+            elif current and member.isfile():
+                # Both archived reviews identify dependencies that may precede them in the tar stream.
+                with archive.extractfile(member) as stream:
+                    archive_digests[relative] = _hash_stream(stream)
     # Check after the complete inventory so a linked/file ancestor cannot hide
     # behind archive ordering. No archive member is ever materialized.
     for relative in member_types:
@@ -314,7 +332,13 @@ def validate_immutable_export(
     ):
         raise ValueError("Immutable export inputs changed during provenance verification")
     result = {"archive_members_sha256": observed, "verification": "verified_archived_source_and_manifest_binding"}
-    if stable:
+    if current:
+        archive_digests.update(observed)
+        historical = successor.verify_selection(manifest, captured, archive_digests, dispositions)
+        previous = {**manifest, "source_sha256": successor.DECEMBER_SOURCE, "review_sha256": successor.DECEMBER_REVIEW}
+        result["verified_withdrawal_positions"] = _verify_stable_withdrawals(previous, captured, historical)
+        result["successor_selection"] = manifest["successor_selection"]
+    elif stable:
         result["verified_withdrawal_positions"] = _verify_stable_withdrawals(manifest, captured, dispositions)
     if ignored_links:
         result["ignored_metadata_symlinks"] = sorted(ignored_links, key=lambda link: link["path"])
@@ -330,21 +354,32 @@ def build_candidate(
     release_directory: Path,
     output_directory: Path,
     source_archive: Path | None = None,
+    pin_file: Path = PIN_FILE,
 ):
     """Select explicit current evidence; never sync floating sibling exports."""
     from scripts.mim_conservative_refresh import IndependentSource, build_conservative_candidate
 
-    pin_path = repo_root / PIN_FILE
+    pin_path = repo_root / pin_file
     pin_digest = _file_hash(pin_path)
-    pin = load_release_pin(repo_root)
+    pin = load_release_pin(repo_root, pin_file)
     if _file_hash(pin_path) != pin_digest:
         raise ValueError("Reviewed MIM pin changed while being read")
     provenance_inputs = {pin_path.resolve(): pin_digest, Path(__file__).resolve(): _file_hash(Path(__file__).resolve())}
     provenance = {"pin": pin}
     owner_documents = {}
     if pin["schema_version"] == 2:
-        capture = {"owner_documents": owner_documents} if pin["export_recipe"]["id"] == STABLE_RECIPE else {}
+        verifier = None
+        if pin["export_recipe"]["id"] == successor.RECIPE:
+            verifier = Path(successor.__file__).resolve()
+            provenance_inputs[verifier] = _file_hash(verifier)
+        capture = (
+            {"owner_documents": owner_documents}
+            if pin["export_recipe"]["id"] in (STABLE_RECIPE, successor.RECIPE)
+            else {}
+        )
         provenance.update(validate_immutable_export(pin, source_archive, release_directory, **capture))
+        if verifier is not None and _file_hash(verifier) != provenance_inputs[verifier]:
+            raise ValueError("Successor verifier changed while authenticating the release")
         provenance_inputs[Path(source_archive).resolve()] = pin["source_archive"]["sha256"]
     elif source_archive is not None:
         raise ValueError("--source-archive is only valid for an immutable commit export pin")
@@ -366,6 +401,13 @@ def main(argv=None) -> None:
     """Build a new candidate directory without changing production mappings."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--release-directory", type=Path, required=True, help="Downloaded complete pinned MIM bundle.")
+    parser.add_argument(
+        "--release-pin",
+        type=Path,
+        choices=(PIN_FILE, SUCCESSOR_PIN_FILE),
+        default=PIN_FILE,
+        help="Select the checked-in immutable release pin.",
+    )
     parser.add_argument("--output-directory", type=Path, required=True, help="New directory; must not already exist.")
     parser.add_argument(
         "--source-archive", type=Path, help="Pinned immutable source tar.gz; required for schema-v2 pins."
@@ -381,6 +423,7 @@ def main(argv=None) -> None:
         release_directory=args.release_directory,
         output_directory=args.output_directory,
         source_archive=args.source_archive,
+        pin_file=args.release_pin,
     )
     print(f"Candidate built in {args.output_directory}. Production mappings are unchanged; review report.json first.")
 

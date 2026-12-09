@@ -77,6 +77,7 @@ class MIMRegistryTransform(Transform):
     )
     CODE_INPUTS = (
         "scripts/mim_reviewed_release.py",
+        "scripts/mim_successor_release.py",
         "scripts/refresh_reviewed_mim.py",
         "scripts/mim_conservative_refresh.py",
         "kg_microbe/utils/ingredient_bundle_contract.py",

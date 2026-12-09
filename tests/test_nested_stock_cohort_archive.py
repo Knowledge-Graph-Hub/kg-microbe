@@ -106,6 +106,7 @@ def test_archive_requires_each_stock_packet_and_both_graph_roles(tmp_path, monke
         output, writer, verifier = staging / "kg_manifest.json", write_loose_manifest, reviewed_ingredient.verify_loose
 
     def package(node_rows, edge_rows):
+        """Write the supplied graph tables and package their current physical contents."""
         write_rows(node_file, node_rows, node_fields)
         write_rows(edge_file, edge_rows, edge_fields)
         writer(output, members, proof)

@@ -166,6 +166,7 @@ def validate_snapshots(spec, snapshots, digest=None):
     expected[ROLE] = digest or SHA256
 
     def enrolled_role(role):
+        """Identify material and stock inputs selected by this manifest version."""
         return material_role(role) or role.startswith(MATERIAL_RELEASE) or nested_role(role)
 
     observed = {role for role in snapshots if enrolled_role(role)}

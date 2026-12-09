@@ -3,7 +3,10 @@
 import argparse
 import ctypes
 import hashlib
+import json
 import os
+import shutil
+import subprocess
 from pathlib import Path
 
 PREDECESSORS = {
@@ -19,10 +22,46 @@ INPUTS = (
 )
 
 
+def hydrate_mappings(target, marker):
+    """Fill missing tracked mappings from the target Git revision and verify every original mapping receipt."""
+    git = shutil.which("git")
+    if git is None:
+        raise FileNotFoundError("git is required to hydrate the candidate checkout")
+    revision = subprocess.check_output([git, "-C", target, "rev-parse", "HEAD"], text=True).strip()  # noqa: S603
+    listing = subprocess.check_output([git, "-C", target, "ls-tree", "-rz", revision, "--", "mappings"])  # noqa: S603
+    for member in listing.split(b"\0"):
+        if not member:
+            continue
+        header, name = member.split(b"\t", 1)
+        mode, kind, blob = header.split()
+        if mode != b"100644" or kind != b"blob":
+            raise ValueError("expected a regular tracked mapping file")
+        path = target / os.fsdecode(name)
+        if path.is_symlink() or path.parent.resolve() != path.parent:
+            raise ValueError(f"unexpected linked mapping path: {path}")
+        if path.is_file():
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("xb") as stream:
+            subprocess.run([git, "-C", target, "cat-file", "blob", blob], stdout=stream, check=True)  # noqa: S603
+    inputs = marker["consumed_inputs"]
+    root = Path(inputs["material_scope_supported"]["path"]).parent
+    unified = Path(inputs["material_scope_unified"]["path"])
+    if root.name != "mappings" or unified.parent != root:
+        raise ValueError("inconsistent predecessor mapping roots")
+    for item in inputs.values():
+        original = Path(item["path"])
+        if original.is_relative_to(root):
+            physical = target / "mappings" / original.relative_to(root)
+            if hashlib.sha256(physical.read_bytes()).hexdigest() != item["sha256"]:
+                raise ValueError(f"staged mapping differs from predecessor: {physical.name}")
+
+
 def stage(source, target, stock=777):
     """Clone inputs into a fresh checkout, refusing byte copies or shared writable inodes."""
     marker = source / "data/transformed/mediadive/source_finalization.json"
-    if hashlib.sha256(marker.read_bytes()).hexdigest() != PREDECESSORS[stock]:
+    marker_bytes = marker.read_bytes()
+    if hashlib.sha256(marker_bytes).hexdigest() != PREDECESSORS[stock]:
         raise ValueError("different finalized stock predecessor")
     clone = ctypes.CDLL(None, use_errno=True).clonefile
     clone.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint32]
@@ -43,6 +82,7 @@ def stage(source, target, stock=777):
     new = target / "data/raw/ncit.db"
     if os.path.samefile(first, new) or new.stat().st_nlink != 1 or new.stat().st_size != first.stat().st_size:
         raise ValueError("invalid private database acquisition")
+    hydrate_mappings(target, json.loads(marker_bytes))
 
 
 if __name__ == "__main__":

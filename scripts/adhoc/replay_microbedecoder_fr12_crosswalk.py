@@ -1,9 +1,9 @@
 """
-Replay the FR-12 identity quarantine through the real crosswalk emitter (KG-Microbe #2077, 2026-12-09).
+Replay reviewed identity dispositions through the crosswalk emitter (KG-Microbe #2077 and #2087, 2026-12-09).
 
 Run with the source checkout on PYTHONPATH for both parent and candidate. Reads
 the actual database, GSS, reviewed policy and GTDB nodes. Prints only identity
-edges, refusals and source digests for the selected row and optional FR-11 control.
+edges, refusals and source digests for the selected row and optional controls.
 """
 
 import argparse
@@ -62,18 +62,56 @@ def _check_selected_audits(transform, row, subject, expected, authority_path):
     return len(observed)
 
 
-def replay(raw_dir, assembly_nodes, include_neighbor, audit_authority=None):
-    """Bind real source inputs, then execute the two selected native crosswalk projections."""
+def _independent_species_memberships(path):
+    """Bind the actual frozen BacDive producer rows supporting both same-species memberships."""
+    digest = hashlib.sha256()
+    selected = []
+    expected = {b"kgmicrobe.strain:bacdive_13191", b"kgmicrobe.strain:bacdive_13192"}
+    with path.open("rb") as stream:
+        header = stream.readline()
+        digest.update(header)
+        if header.split(b"\t")[:5] != [b"subject", b"predicate", b"object", b"relation", b"primary_knowledge_source"]:
+            raise ValueError("Unexpected BacDive producer edge schema")
+        for ordinal, line in enumerate(stream, 1):
+            digest.update(line)
+            if not line.startswith((b"kgmicrobe.strain:bacdive_13191\t", b"kgmicrobe.strain:bacdive_13192\t")):
+                continue
+            fields = line.split(b"\t", 5)[:5]
+            if fields[1:] == [b"biolink:subclass_of", b"lpsn:17238", b"rdfs:subClassOf", b"infores:bacdive"]:
+                selected.append(
+                    {
+                        "subject": fields[0].decode(),
+                        "object": "lpsn:17238",
+                        "source": "infores:bacdive",
+                        "producer_ordinal": ordinal,
+                        "full_row_sha256": hashlib.sha256(line).hexdigest(),
+                    }
+                )
+    if digest.hexdigest() != "94ad93a5f610338a9eaf6df4cfd5114779e54d9b9a82197fd9b029c94f3e0591" or (
+        len(selected) != 2 or {item["subject"].encode() for item in selected} != expected
+    ):
+        raise ValueError("Independent BacDive producer or membership evidence changed")
+    return {"source_sha256": digest.hexdigest(), "assertions": selected}
+
+
+def replay(raw_dir, assembly_nodes, include_neighbor, audit_authority=None, case="fr12", bacdive_edges=None):
+    """Bind real source inputs, then execute only the selected native crosswalk projections."""
     transform = MicrobeDecoderTransform(input_dir=raw_dir)
     admission = SourceAdmission()
     assembly_identity = admission.capture(assembly_nodes)
     transform._assembly_declared, transform._assembly_aliases = load_assembly_aliases(assembly_nodes)
     transform.begin_consumed_inputs()
     raw_path = raw_dir / "database.csv"
-    first, last = 1084, (1085 if include_neighbor else 1084)
+    if case == "row339":
+        if bacdive_edges is None:
+            raise ValueError("Row 339 requires the independent BacDive producer edge file")
+        positions = [339, 1084, 1085] if include_neighbor else [339]
+    else:
+        positions = [1084, 1085] if include_neighbor else [1084]
     records = []
     refusals = []
     normalization_counts = {}
+    dispositions = {}
 
     def capture_claim(row):
         claim = dict(zip(transform.edge_header, row, strict=True))
@@ -84,6 +122,7 @@ def replay(raw_dir, assembly_nodes, include_neighbor, audit_authority=None):
 
     def capture_refusal(row):
         claim = json.loads(row["original_claim_json"])
+        dispositions[row["source_record"]] = row["disposition"]
         refusals.append(
             {field: claim[field] for field in ("subject", "predicate", "object", "relation", "source_record")}
         )
@@ -94,14 +133,14 @@ def replay(raw_dir, assembly_nodes, include_neighbor, audit_authority=None):
         transform._bacdive_join_guard = guard
         transform._bacdive_join_writer = Writer(capture_refusal)
         for ordinal, row in enumerate(csv.DictReader(source), 1):
-            if ordinal > last:
+            if ordinal > positions[-1]:
                 break
-            if ordinal < first:
+            if ordinal not in positions:
                 continue
             transform._source_record = f"sha256:{guard.policy['source_sha256']}#record={ordinal}"
             accepted = guard.accepted.get(row["LPSN_ID"], row["LPSN_ID"])
             transform._emit_crosswalk_edges("lpsn:" + accepted, row, Writer(lambda node: None), Writer(capture_claim))
-            if audit_authority and ordinal == first:
+            if audit_authority and (ordinal == positions[0] or transform._source_record in guard.selected):
                 selected = guard.selected[transform._source_record]
                 normalization_counts[str(ordinal)] = _check_selected_audits(
                     transform, row, "lpsn:" + accepted, selected["phenotype_audit_hashes"], audit_authority
@@ -111,7 +150,7 @@ def replay(raw_dir, assembly_nodes, include_neighbor, audit_authority=None):
         "source_csv_sha256": guard.policy["source_sha256"],
         "gss_sha256": guard.bindings[joins.ROLE_GSS]["sha256"],
         "policy_sha256": joins.POLICY_SHA256,
-        "rows": list(range(first, last + 1)),
+        "rows": positions,
         "emitted": records,
         "refused": refusals,
         "complete_native_retained_link_count": len(guard.retained_links),
@@ -120,6 +159,9 @@ def replay(raw_dir, assembly_nodes, include_neighbor, audit_authority=None):
     }
     if audit_authority:
         report["verified_normalization_audit_counts"] = normalization_counts
+    if case == "row339":
+        report["preserved_independent_bacdive_memberships"] = _independent_species_memberships(bacdive_edges)
+        report["refusal_dispositions"] = dispositions
     return report
 
 
@@ -127,7 +169,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--raw-dir", required=True, type=Path)
     parser.add_argument("--gtdb-nodes", required=True, type=Path)
-    parser.add_argument("--include-neighbor", action="store_true")
+    parser.add_argument("--case", choices=["fr12", "row339"], default="fr12")
+    parser.add_argument("--bacdive-edges", type=Path)
+    parser.add_argument("--include-neighbor", "--include-controls", action="store_true")
     parser.add_argument(
         "--verify-selected-audits",
         type=Path,
@@ -137,7 +181,14 @@ if __name__ == "__main__":
     args = parser.parse_args()
     print(
         json.dumps(
-            replay(args.raw_dir, args.gtdb_nodes, args.include_neighbor, args.verify_selected_audits),
+            replay(
+                args.raw_dir,
+                args.gtdb_nodes,
+                args.include_neighbor,
+                args.verify_selected_audits,
+                args.case,
+                args.bacdive_edges,
+            ),
             indent=2,
             sort_keys=True,
         )

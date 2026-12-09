@@ -64,9 +64,9 @@ from kg_microbe.utils.source_finalization import SourceFinalizationRequired
 DEFAULT_POLICY = (
     Path(__file__).resolve().parents[3] / "mappings/canonical/microbedecoder_bacdive_join_dispositions.json"
 )
-POLICY_SHA256 = "a47349b48000e59832f2912fa6f9b027043d5c0fcea6a3c8bbc37eb86fe1cecd"
-EVIDENCE_SHA256 = "4e78e2db0ee829492e5489cfec03790ce0b3fd9a28735bb516b6304339e138d3"
-DECISIONS_SHA256 = "a847e0b35352af987be05cd2a64d729cccb065cf55da7ca66d26944764187a37"
+POLICY_SHA256 = "63526dcf3f37046f2c4c410827d7d16f62289ca4c8ff425c57970415c81d37be"
+EVIDENCE_SHA256 = "bdb9d22337ca5f6adac6fbf585a64372180f70f506aeb8cde376abc0ff98c453"
+DECISIONS_SHA256 = "bbe8fb1cfcbf86baa52111600ad062f406e9fd4d0cf9c5c4d8b7196e19b47d20"
 CONTRACT_KEY = "bacdive_join_dispositions"
 AUDIT_FILE = "bacdive_join_dispositions.tsv"
 ROLE_POLICY = "bacdive_join_policy"
@@ -92,6 +92,8 @@ AUDIT_FIELDS = (
     "snapshot_emitted_claims_json",
 )
 _DISPOSITION = "quarantine_contradicted_record_join"
+SAME_SPECIES_DISPOSITION = "withhold_wrong_strain_attribution_within_supported_species"
+SAME_SPECIES_FAMILY = "different_deposits_same_accepted_species"
 SNAPSHOT_DISPOSITION = "retain_on_record_scoped_source_node_without_taxon_identity"
 _RECORD_PREFIX = SOURCE_RECORD_PREFIX + "microbedecoder_bacdive_"
 _SCOPE = "finite_link_refusals_and_record_scoped_snapshot_observations"
@@ -228,18 +230,25 @@ def _snapshot_projection(fields, source_record, subject, native):
     return rows
 
 
-def _snapshot_node(source_record, rows):
-    """Declare the source record, not an organism or either contradicted taxon."""
+def _snapshot_node(source_record, rows, disposition=_DISPOSITION):
+    """Declare the curated observation record with the reason its strain attribution was withheld."""
     if not rows:
         return None
+    if disposition == SAME_SPECIES_DISPOSITION:
+        description = (
+            "Source observation record for " + source_record + "; the supplied BacDive ID belongs to a different "
+            "strain of the same accepted species. Values are retained without assigning them to either strain."
+        )
+    else:
+        description = (
+            "Source observation record for " + source_record + "; the reported BacDive/LPSN join is contradicted. "
+            "Values are preserved without assigning this record to either organism or asserting taxon identity."
+        )
     return {
         ID_COLUMN: _RECORD_PREFIX + _hash(source_record.encode()),
         CATEGORY_COLUMN: INFORMATION_CONTENT_ENTITY_CATEGORY,
         NAME_COLUMN: "MicrobeDecoder unresolved BacDive snapshot record " + source_record.rsplit("=", 1)[1],
-        DESCRIPTION_COLUMN: (
-            "Source observation record for " + source_record + "; the reported BacDive/LPSN join is contradicted. "
-            "Values are preserved without assigning this record to either organism or asserting taxon identity."
-        ),
+        DESCRIPTION_COLUMN: description,
         PROVIDED_BY_COLUMN: MICROBEDECODER_KNOWLEDGE_SOURCE,
     }
 
@@ -249,6 +258,31 @@ def _verify_taxonomic_witness(row, rule, witness, accepted, gss, accepted_ids):
     family = rule["witness_family"]
     if family != witness["primary_witness"]["witness_family"]:
         _fail("finite witness family changed")
+    if family == SAME_SPECIES_FAMILY:
+        identity = witness["strain_identity"]
+        native_deposits = {s.strip() for s in row["Strain"].split(";")}
+        reported = set(identity["reported_record"]["deposits"])
+        matched = set(identity["independently_matched_record"]["deposits"])
+        documented = set(identity["documented_type_deposits"])
+        synonym = identity["synonym_lpsn_id"]
+        if (
+            identity["assembly"] != row["GTDB_ID"]
+            or str(identity["reported_record"]["bacdive_id"]) != rule["bacdive_id"]
+            or identity["reported_record"]["bacdive_id"] == identity["independently_matched_record"]["bacdive_id"]
+            or not reported
+            or not documented
+            or not documented <= (matched & native_deposits)
+            or not reported.isdisjoint(native_deposits)
+            or identity["assembly_strain"] not in native_deposits
+            or synonym == accepted
+            or accepted_ids.get(synonym) != accepted
+            or not all(
+                k in gss and _hash(_json(gss[k]).encode()) == witness["gss_row_sha256"].get(k)
+                for k in (accepted, synonym)
+            )
+        ):
+            _fail("same-species strain/deposit or accepted-name witness drift")
+        return
     if family == "distinct_type_strains":
         identity = witness["strain_identity"]
         selected, neighbor = identity["native"]
@@ -389,7 +423,8 @@ class BacDiveJoinGuard:
                     or accepted != rule["accepted_lpsn_id"]
                     or row[BACDIVE_CROSSWALK_COLUMN] != rule["source_cell"]
                     or tokens != [rule["source_token"]]
-                    or rule["disposition"] != _DISPOSITION
+                    or rule["disposition"]
+                    != (SAME_SPECIES_DISPOSITION if rule["witness_family"] == SAME_SPECIES_FAMILY else _DISPOSITION)
                 ):
                     _fail("complete finite native record/accepted-name witness drift")
                 _verify_taxonomic_witness(row, rule, witness, accepted, gss, self.accepted)
@@ -402,7 +437,7 @@ class BacDiveJoinGuard:
                     or self.evidence.get("snapshot_observation_disposition") != SNAPSHOT_DISPOSITION
                 ):
                     _fail("approved snapshot disposition or complete occurrence witness changed")
-                if rule["witness_family"] == "distinct_type_strains":
+                if rule["witness_family"] in {"distinct_type_strains", SAME_SPECIES_FAMILY}:
                     if _hash(_json(sorted(keys)).encode()) != projection["source_values_sha256"]:
                         _fail("complete native snapshot projection drift")
                     audit_hashes = projection["emitted_audit_row_sha256"]
@@ -414,7 +449,7 @@ class BacDiveJoinGuard:
                         _fail("approved snapshot disposition or complete occurrence witness changed")
                     audit_hashes = []
                     historical_audits = projection["phenotype_audits"]
-                node = _snapshot_node(record, original)
+                node = _snapshot_node(record, original, rule["disposition"])
                 emitted = [{**item, SUBJECT_COLUMN: node[ID_COLUMN]} for item in original] if node else []
                 for item in historical_audits:
                     if item[SUBJECT_COLUMN] != LPSN_PREFIX + accepted:
@@ -557,7 +592,7 @@ class BacDiveJoinGuard:
             "witness_json": _json(selected["witness"]),
             "policy_sha256": POLICY_SHA256,
             "evidence_sha256": EVIDENCE_SHA256,
-            "disposition": _DISPOSITION,
+            "disposition": selected["rule"]["disposition"],
             "snapshot_disposition": SNAPSHOT_DISPOSITION
             if self.include_snapshot
             else observation_audit.SNAPSHOT_AUDIT_ONLY,

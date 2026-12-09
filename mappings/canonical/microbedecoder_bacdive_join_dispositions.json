@@ -1,6 +1,17 @@
 {
   "decisions": [
     {
+      "accepted_lpsn_id": "17238",
+      "bacdive_id": "13192",
+      "disposition": "withhold_wrong_strain_attribution_within_supported_species",
+      "ordinal": 339,
+      "raw_lpsn_id": "17238",
+      "raw_record_sha256": "32c474c71866bd339b8bfdccc715ea6da5e714c5309f6342c1e3ef47415f2615",
+      "source_cell": "13192",
+      "source_token": "13192",
+      "witness_family": "different_deposits_same_accepted_species"
+    },
+    {
       "accepted_lpsn_id": "8392",
       "bacdive_id": "411",
       "disposition": "quarantine_contradicted_record_join",
@@ -79,7 +90,7 @@
     }
   ],
   "evidence_file": "microbedecoder_bacdive_join_evidence.json",
-  "evidence_sha256": "4e78e2db0ee829492e5489cfec03790ce0b3fd9a28735bb516b6304339e138d3",
+  "evidence_sha256": "bdb9d22337ca5f6adac6fbf585a64372180f70f506aeb8cde376abc0ff98c453",
   "lpsn_gss_reviewed_sha256": "31cb2ac2d4eaf965a92a02ad28a39cfece141f703b17815b4223ac091ea603f3",
   "snapshot_observation_disposition": "retain_on_record_scoped_source_node_without_taxon_identity",
   "source_records": 27010,

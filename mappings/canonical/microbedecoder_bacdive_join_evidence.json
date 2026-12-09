@@ -2,6 +2,99 @@
   "cases": [
     {
       "gss_row_sha256": {
+        "17238": "094a08eef7a587f891722563e92f8b2bdd53733f92a45a3bf2c03e8e0517a865",
+        "772655": "42014beb464c81bbf4410f5474188b48715cfaac5a17537cb1f7b3be1a156776"
+      },
+      "ordinal": 339,
+      "primary_witness": {
+        "doi": "10.1099/ijsem.0.005075",
+        "pmid": "34714227",
+        "reviewed_locator": "Page 10, emended species description and heterotypic synonym type.",
+        "reviewed_pdf_sha256": "6bcd29c33eb1051dcccef531ccfa4b105ec68982d2663b557dcabac6981c3d52",
+        "witness_family": "different_deposits_same_accepted_species"
+      },
+      "snapshot_projection": {
+        "emitted_audit_row_sha256": [
+          "17a1d67a72de0b794b3905fa4567d400a231a4190c81adff59ea62726faae1d1",
+          "651f26894676f9405b82e2300704c0866df00fcfed6fb01dee8acc4985c3547d",
+          "8e53cd21cbc98fef9ac1aa7397ba46205feb1f9e94d933ca4569ca9adf567b99",
+          "d4d07e235ef2fb11d3743294e2ebf5e2f54799733ebdf7d41aec10bc36a37e3a",
+          "df44f1ab216bf36dfcd6605903b0b688143888fd1c7f59b9f974eaead699ea1d",
+          "f22378ed91f4edc7544e6ee560d1c9d2f2927450407510bc4122d9cbb3529d3b"
+        ],
+        "normalization_audit_sha256": "a8ac1d47fe2d9454a6b01e3726704292f40e6d8f7448714f723f0687b89d8ae4",
+        "source_values_sha256": "9a34eee2bfb78bac5462a4c377bb728938a67193ef5ae4ab076e8474d6ff03f3"
+      },
+      "strain_identity": {
+        "accepted_species": "Actinoalloteichus caeruleus",
+        "assembly": "RS_GCF_000718005.1",
+        "assembly_metadata_sha256": "1ed6e13f0b99750bc302950f182922c20b3c0375071b94e4182d415ed680a4b0",
+        "assembly_strain": "NRRL B-2194",
+        "bacdive_download_sha256": "57344e55e5683d168b735b6f186fd239d5637820d0c1559a210945bca883cea2",
+        "documented_type_deposits": [
+          "DSM 40103",
+          "JCM 4014",
+          "NBRC 13344",
+          "NRRL B-2194"
+        ],
+        "independently_matched_record": {
+          "array_index": 12948,
+          "bacdive_id": 13191,
+          "deposits": [
+            "AS 4.1372",
+            "ATCC 27421",
+            "BCRC 13659",
+            "CBS 645.72",
+            "CGMCC 4.1372",
+            "DSM 40103",
+            "IFO 13344",
+            "IMET 40622",
+            "IPV 930",
+            "ISP 5103",
+            "JCM 4014",
+            "JCM 4730",
+            "KCC S-0181",
+            "KCC S-0730",
+            "MTCC 4995",
+            "NBRC 100143",
+            "NBRC 13344",
+            "NRRL B-1623",
+            "NRRL B-2194",
+            "NRRL ISP-5103",
+            "RIA 1305",
+            "RIA 755",
+            "VKM Ac-1918"
+          ],
+          "strain_designation": null
+        },
+        "lpsn_metadata_sha256": {
+          "17238": "0e7981ac007f39feb76a1bfc602e81ff9050f162de533bc2ce146a6216c7b9f1",
+          "772655": "aaedf6c41f21697ac4d5aa8e8571789fb4d7d170ab3443b296686a0f00ac5fc9"
+        },
+        "reported_record": {
+          "array_index": 12956,
+          "bacdive_id": 13192,
+          "deposits": [
+            "AS 4.1159",
+            "CGMCC 4.1159",
+            "CIP 106755",
+            "DSM 43889",
+            "IFO 14455",
+            "IMET 43868",
+            "JCM 6095",
+            "KCCM 12121",
+            "NBRC 14455",
+            "NRRL B-16252",
+            "VKM Ac-1271"
+          ],
+          "strain_designation": "Y388=As 4.1159, Y-388"
+        },
+        "synonym_lpsn_id": "772655",
+        "synonym_species": "Actinoalloteichus cyanogriseus"
+      }
+    },
+    {
+      "gss_row_sha256": {
         "8392": "ccdd211bde6dc4c0c1ed323a9a18799e8fa35125a872e8ae2cf7db2cebd93b4e",
         "8810": "1facb79c87e7c2d3c7aae37d2283691a3d6d06fa05dfcfaeac2b409c83e119c8"
       },

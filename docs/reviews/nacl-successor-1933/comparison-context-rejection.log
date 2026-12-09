@@ -1,0 +1,13 @@
+/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/.venv/lib/python3.11/site-packages/google/api_core/_python_version_support.py:273: FutureWarning: You are using a Python version (3.11.5) which Google will stop supporting in new releases of google.api_core once it reaches its end of life (2027-10-24). Please upgrade to the latest Python version, or at least Python 3.12, to continue receiving updates for google.api_core past that date.
+  warnings.warn(message, FutureWarning)
+Traceback (most recent call last):
+  File "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/scripts/adhoc/compare_nacl_successor_source.py", line 157, in <module>
+    main()
+  File "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/scripts/adhoc/compare_nacl_successor_source.py", line 151, in main
+    result = compare(args)
+             ^^^^^^^^^^^^^
+  File "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/scripts/adhoc/compare_nacl_successor_source.py", line 97, in compare
+    verify_finalized_source_files([source / "nodes.tsv", source / "edges.tsv"])
+  File "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/kg_microbe/utils/source_finalization.py", line 1329, in verify_finalized_source_files
+    raise SourceFinalizationRequired(f"{record_path}: {record_errors[record_path]}")
+kg_microbe.utils.source_finalization.SourceFinalizationRequired: /Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/data/transformed/mediadive/source_finalization.json: MediaDive endpoint evidence: missing or changed required read 'mediadive_unknown_disposition_policy'

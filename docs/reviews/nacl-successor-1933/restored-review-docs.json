@@ -1,0 +1,10 @@
+{
+  "verified": {
+    "docs/reviews/mediadive-1855-source-v2/native-readback.json": "ba87b536fff82ef5afef5c79e94b2b0f114e92a2eef87803778a5e72f40809d0",
+    "docs/reviews/mediadive-1855-source-v2/source-ledger.tsv": "f4f27b7cb36ccb73dee15ca10e999f8db82d05be1ae869ec70b251b21ff9da68"
+  },
+  "restored": [
+    "docs/reviews/mediadive-1855-source-v2/native-readback.json",
+    "docs/reviews/mediadive-1855-source-v2/source-ledger.tsv"
+  ]
+}

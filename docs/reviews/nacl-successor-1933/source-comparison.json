@@ -1,0 +1,41 @@
+{
+  "changed_input_roles": [
+    "reviewed_ingredient_input_manifest",
+    "reviewed_permanent_material_coordinate_coverage_nacl"
+  ],
+  "external_mapping_disposition": "WITHHOLD",
+  "manifest_sha256": "336cfed81544dc31795fbe56bb7fa0f03b40a341fb67322fab899312373a58a6",
+  "material_owner": "MIM.ingredient:0001837",
+  "newly_supported": 1581,
+  "physical_comparison": {
+    "edges.tsv": {
+      "added_rows": 0,
+      "current_rows": 114819,
+      "endpoint_changes": 1581,
+      "original_rows": 114819,
+      "other_row_changes": 0,
+      "removed_rows": 0
+    },
+    "nodes.tsv": {
+      "added_rows": 0,
+      "current_rows": 32075,
+      "endpoint_changes": 0,
+      "original_rows": 32075,
+      "other_row_changes": 0,
+      "removed_rows": 0
+    }
+  },
+  "previous_finalization_sha256": "80163e4f644b9164a48fa4f9f1cf5ec18535c72bda1537737632dc08e31ab77d",
+  "producer_checkout_revision": "2608183ad1c46dc25038d3bc58ee109055303c6f",
+  "producer_code": {
+    "directory": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/kg_microbe/transform_utils/mediadive",
+    "fingerprint": "99833205be544e1feebc3a0fcbc8fc3e7320109581918c3ae4a957593e7cdb83"
+  },
+  "production_authorized": false,
+  "remaining_open": 72,
+  "retained_control": 1,
+  "scope": "finalized_mediadive_source_only",
+  "selected": 1582,
+  "source_finalization_sha256": "16ee32e192b1b859f356893adeb3371babdb52fabad00b488d0aa1810d66a260",
+  "unchanged_input_roles": 48
+}

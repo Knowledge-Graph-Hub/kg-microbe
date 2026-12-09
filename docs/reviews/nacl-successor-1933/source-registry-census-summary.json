@@ -1,0 +1,77 @@
+{
+  "archive": "unverified",
+  "blockers": [
+    "unverified_ingredient_occurrence_identities",
+    "unverified_nested_solution_material_identities",
+    "complete_build_producer_ingredient_role_coverage_unverified",
+    "final_archive_ingredient_occurrences_unverified"
+  ],
+  "combined": {
+    "accepted": 2403,
+    "occurrences": 39954,
+    "remaining_open": 37551
+  },
+  "direct": {
+    "occurrences": 35133,
+    "occurrences_by_identity_evidence": {
+      "missing_current_source_identity_review": 33386,
+      "reviewed_exact_same_material": 4,
+      "reviewed_permanent_mim": 1743
+    }
+  },
+  "ingredient_input_manifest_sha256": "336cfed81544dc31795fbe56bb7fa0f03b40a341fb67322fab899312373a58a6",
+  "kgm_gate_revision": "9f7f4bb206135fefdd70ff4f4fb6755c3a6ef2ad",
+  "kgm_producer_checkout_revision": "2608183ad1c46dc25038d3bc58ee109055303c6f",
+  "mim_download_pair": {
+    "companion_sha256": "a34f256f107a92147cbc081a5dcd2239b514b66be5e8f3541f39aefd1459144c",
+    "ingredient_nodes": 9896,
+    "lifecycle_sha256": "58a6eea78d16f130cb66a8340970a314bfacee2ab7d2c7e05da38e41398aadb2",
+    "manifest_sha256": "9948440dff7f71e883689d5521186b0cf021de36b53755fff745effbeb00c86a",
+    "profile": "reviewed-mim-download-pair/v1",
+    "registered_identities": 9980,
+    "registry_graph_edges": 0,
+    "registry_selection_sha256": "2660eb39cbc081aa3fd2151ad71613b409a4e5b92655678c0a5603ec7e9d73a6",
+    "registry_sha256": "94e49af49d351825ac47cf2f42cf3104138a1bbcd9d21791b77dd3b1b359dee7",
+    "release_pin_sha256": "38e5cfaec6655f7a85a7b9c8a2b26e145bfd26ce4c4dc541982172af19febfa2",
+    "source_archive_sha256": "6d2bd025582b894e0db3bfcadc6ac7a6f8b6c83403daa0ae7a41e46978f04260",
+    "source_commit": "783620bbf7b891aca8e849891b40f255c98f6e98",
+    "source_sssom_counts": {
+      "source": 9620,
+      "supported": 8312,
+      "withhold": 1308
+    },
+    "sssom_producer_commit": "3d44f8229e58e9d35783473b71ba2435095e088a",
+    "sssom_sha256": "1e5357160774064ae652e6494dbc20cc3906a70117019b8be526053847c16ea9"
+  },
+  "nacl_remaining_open": 72,
+  "nacl_retained_control": 1,
+  "nacl_selected": 1582,
+  "native_census_sha256": "0d19b012249e71c73ac415b4de2ca89eac3841b1f122a80741e3cbc96540b3a2",
+  "nested": {
+    "occurrences": 4821,
+    "reviewed_occurrences_by_source_solution": {
+      "mediadive.solution:241": 170,
+      "mediadive.solution:5980": 308,
+      "mediadive.solution:777": 178
+    },
+    "reviewed_whole_material_occurrences": 656,
+    "source_solution_ids": 1960,
+    "source_solution_ids_with_definition": 1957,
+    "unverified_whole_material_occurrences": 4165
+  },
+  "newly_supported": 1581,
+  "previous_summary_sha256": "0f2efbfd43c97febb5cdc0b90444492cbd6ebf0601c6c2b647ea72507360d0ff",
+  "production_ready": false,
+  "source_finalization_sha256": "16ee32e192b1b859f356893adeb3371babdb52fabad00b488d0aa1810d66a260",
+  "source_fingerprint_sha256": "01bca8212fd3460ded5ce13fe1994c396df468dbab80485c73a03d9b59a596da",
+  "source_members": {
+    "edges.tsv": {
+      "bytes": 22794046,
+      "sha256": "90e0db636819841ec77a15b8dfe6e2abd6988ade3effdeb6bd7435a0a0fdef03"
+    },
+    "nodes.tsv": {
+      "bytes": 3087157,
+      "sha256": "7c1726ec2c657aeaf2476633dcf6921cd8c8dd3cf2af7b0dbe36f4c4784d66c5"
+    }
+  }
+}

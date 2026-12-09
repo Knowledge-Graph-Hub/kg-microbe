@@ -1,0 +1,212 @@
+{
+  "previous_finalization_sha256": "80163e4f644b9164a48fa4f9f1cf5ec18535c72bda1537737632dc08e31ab77d",
+  "manifest_sha256": "336cfed81544dc31795fbe56bb7fa0f03b40a341fb67322fab899312373a58a6",
+  "verified_input_count": 50,
+  "unchanged_input_count": 48,
+  "changed_input_roles": [
+    "reviewed_ingredient_input_manifest",
+    "reviewed_permanent_material_coordinate_coverage_nacl"
+  ],
+  "inputs": {
+    "bacdive_taxon_lookup": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/kg_microbe/transform_utils/bacdive/tmp/bacdive.tsv",
+      "sha256": "b01032d4bc41b3342ab12e9aa68901551e83cb05bfa2a9b1b1aa4d2ab1479904"
+    },
+    "catalase_historical_groundings": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/mappings/catalase_historical_groundings.json",
+      "sha256": "6ef70a20e5a7206daa49b2ea10bf2d2aefee44879627a7a64de5d6017e260df2"
+    },
+    "category_authority_biolink-model": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/data/raw/biolink-model.yaml",
+      "sha256": "5837907e1eb579812856579feea5a099665252f2454bd6f950d63fbb00f4c9f0"
+    },
+    "category_authority_envo": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/data/raw/envo.json",
+      "sha256": "c3c288b9d95cf1e62b0146bcb2a365bdbd294b0072bbf2efab8819e5db8fff2b"
+    },
+    "category_authority_foodon": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/data/raw/foodon.json",
+      "sha256": "55fc1392b6852559295eab62a9ae01948ed3989ab4fc1d98550ca3f35565a9ab"
+    },
+    "category_authority_foodon_anatomical_category_dispositions": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/mappings/foodon_anatomical_category_dispositions.json",
+      "sha256": "41628b812a54236dcbd496d1a05dcfbf39541639ee5ee6a4780d4f7f425fd8f4"
+    },
+    "category_authority_foodon_kernel_quarantine": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/mappings/foodon_kernel_quarantine.json",
+      "sha256": "6cf8a8eb119e2a792bb24346ee4adc43940f2f69098e121d2af932ed249eb936"
+    },
+    "category_authority_foodon_model_dispositions": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/mappings/foodon_model_dispositions.tsv",
+      "sha256": "46c5a2a7c0cfe395d5698d2b4392ecb0af81d2433a72273dbb1cf61858eff152"
+    },
+    "category_authority_foodon_owl": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/data/raw/foodon.owl",
+      "sha256": "1e11fc50283c6498697a7aca9606c9d914f1cda71cc5510e006d949c32df7db0"
+    },
+    "category_authority_mesh2026.nt": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/data/raw/mesh2026.nt.gz",
+      "sha256": "6997c24530cfbc698690e3d85ba5436e5ee56708f7f77073cbf8f502f3de7c5e"
+    },
+    "category_authority_mesh_finite_category_dispositions": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/mappings/mesh_finite_category_dispositions.json",
+      "sha256": "177312b0c3f7f5aa471dc5633b991f5d1e9566157684b480280333c269792a7b"
+    },
+    "category_authority_micro_owl": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/data/raw/micro.owl",
+      "sha256": "ef21dbfab755143a9c390ad274d4e1405f344f6a8dbfbd749de09af0b4b54910"
+    },
+    "category_authority_ncit": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/data/raw/ncit.db",
+      "sha256": "7d1245d10a80ab29ba02e7eab03b37dd9940cdd18f92855d44c95578584f6eb5"
+    },
+    "category_authority_ncit_eight_categories": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/mappings/ncit_eight_categories.json",
+      "sha256": "dbd88d40a83d34c74a3c02c02845deab6bc006e916b21dc05df2221c3841f82b"
+    },
+    "category_authority_ontology_parent_dispositions": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/mappings/ontology_parent_dispositions.json",
+      "sha256": "659a5b9e55bbdca79a7a8854f57a2c728060675aa4610526fb2b78315a1c3a95"
+    },
+    "category_authority_uberon_temporal_category_dispositions": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/mappings/uberon_temporal_category_dispositions.json",
+      "sha256": "630a2addb94f63ace53b2da26c0740b280ee65c107927a90dab5c5a95c27469e"
+    },
+    "ingredient_material_context": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/mappings/ingredient_context_dispositions.json",
+      "sha256": "c1035fa5fac058b3a21c5ee815092020ee6811db659faa29666542d1a3872e8e"
+    },
+    "ingredient_material_native_authority": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/mappings/catalase_native_authority.json",
+      "sha256": "b95f503a2d75f162c110bd624e6e09bb29ad2d921901058d53ec01fdb1b801ac"
+    },
+    "material_scope_context_policy": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/mappings/canonical/mediadive_material_context_dispositions.tsv",
+      "sha256": "062cc2c1e79b1bacc1e095844f7212519b270906667351c00610039c4dc3a7a1"
+    },
+    "material_scope_policy": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/mappings/ingredient_identity_exclusions.tsv",
+      "sha256": "adee54d81504734c1c6c164346c3c4db600da6840a7ed3908325ca712a528499"
+    },
+    "material_scope_reviewed_claims": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/mappings/mediadive_material_grounding_review.json",
+      "sha256": "b94ecaa4935082a6ed79faddfa448ed3a1768a858a572bc63306d20f43701e03"
+    },
+    "material_scope_supported": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/mappings/ingredient_mappings.sssom.tsv",
+      "sha256": "7700a8fca989c00997ee1de7923953a0ed6c795b2ac3e4dc13af29b89d0ff429"
+    },
+    "material_scope_unified": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/mappings/kgmicrobe_unified_entity_mappings.sssom.tsv.gz",
+      "sha256": "da54d6dbc483f42594567f9d52e7a705ed8a87ca824e763bb03222709c24e8e7"
+    },
+    "mediadive_compounds": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/data/raw/mediadive/generations/resolution-admitted-r2/compounds.json",
+      "sha256": "5401db0bc697249c9b2b0ad0b950fd3c2b7629f0cdd10c7feaf1e40b0a3a4729"
+    },
+    "mediadive_endpoint_outcomes": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/data/raw/mediadive/generations/resolution-admitted-r2/endpoint-outcomes.json",
+      "sha256": "562e09a148f7c9a155708b15dc579e181a1383cfbcd664ba0f28f25e72aebcfd"
+    },
+    "mediadive_generation_manifest": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/data/raw/mediadive/generations/resolution-admitted-r2/manifest.json",
+      "sha256": "fa3c9e47bad5ff298b35e32382de7bd642e6be6ed95540db128d7d674058924f"
+    },
+    "mediadive_generation_pointer": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/data/raw/mediadive/current.json",
+      "sha256": "8f92fa326a469e98e958724570c99c6c63419dbdbac9475dc6a73cacca456f51"
+    },
+    "mediadive_media_detailed": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/data/raw/mediadive/generations/resolution-admitted-r2/media_detailed.json",
+      "sha256": "82a7d02a5a85378d6acaa535c5d4e07a2fe3ede5c5cb743bee0892eed738bb81"
+    },
+    "mediadive_media_list": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/data/raw/mediadive/generations/resolution-admitted-r2/catalogue.json",
+      "sha256": "454a3d3b5061bd2347f9520dafe2746a50e830611cb8753eb7e8ea4f9bde12f0"
+    },
+    "mediadive_media_strains": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/data/raw/mediadive/generations/resolution-admitted-r2/media_strains.json",
+      "sha256": "cc216f49a6a4499b593664b7265ed6c7f4d801dbb4c327bef5bac7adba69cb15"
+    },
+    "mediadive_recipe_identity_evidence": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/mappings/mediadive_recipe_identity_evidence.json",
+      "sha256": "5ec6fc063a5c0c10a77392b20e9f3fe70272479d1ba0a3396dd49a472645ab92"
+    },
+    "mediadive_recipe_identity_policy": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/mappings/mediadive_recipe_identity_policy.json",
+      "sha256": "9f590b55a9183b5dfec6cc9082c6193db79b2fd7b6bd8e938a5c4a35126e059f"
+    },
+    "mediadive_solutions": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/data/raw/mediadive/generations/resolution-admitted-r2/solutions.json",
+      "sha256": "5b136571fa52fb2a698069d6ce7117717bb6eb4c572fa3b9a6af167e7d054e63"
+    },
+    "mediadive_unknown_disposition_policy": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/mappings/mediadive_unknown_dispositions.json",
+      "sha256": "2e1915efda265be4cbaea8921f126a7a1ea04e7c8110194ead915cfc1cecbd08"
+    },
+    "mediadive_unknown_policy": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/data/raw/mediadive/generations/resolution-admitted-r2/unknown-policy.json",
+      "sha256": "2e1915efda265be4cbaea8921f126a7a1ea04e7c8110194ead915cfc1cecbd08"
+    },
+    "micromediaparam_hydrate": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/data/raw/compound_mappings_strict_hydrate.tsv",
+      "sha256": "d2bc349ae31990cf54ef308a14826c756be0e0ee874d35a0a6068d75ef04b3a3"
+    },
+    "micromediaparam_strict": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/data/raw/compound_mappings_strict.tsv",
+      "sha256": "7e100314f1a62f675154aef7537be5b72ed2db9fbb8e8b1785198103aff31c71"
+    },
+    "ncbi_taxonomy_authority": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/data/raw/taxdump.tar.gz",
+      "sha256": "8f784a79de31b8b134e5bd34b0432e33a3b776da88e7209dd5307cd1caf3a9d5"
+    },
+    "reviewed_distilled_water_additional_coordinate_coverage": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/.temp/nacl-successor/inputs/water-5.json",
+      "sha256": "c15ac0bf55948cf3d0fab8ccbfbc0668aec7516fc111624039ad7426de85355c"
+    },
+    "reviewed_distilled_water_coordinate_coverage": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/.temp/nacl-successor/inputs/water-118.json",
+      "sha256": "4f34c75a1c8fa92aba53da9778d2d44ba8b16f5c5765d9d3cd8aae7eaebf1f7c"
+    },
+    "reviewed_ferrous_coordinate_coverage": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/.temp/nacl-successor/inputs/iron.json",
+      "sha256": "7a0de1a316c4fd7d5280281444b438e6169c090b901e5df28e9e2cc9a6861313"
+    },
+    "reviewed_ferrous_mapping_release": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/.temp/nacl-successor/inputs/mim-reviewed-sssom.tar.gz",
+      "sha256": "1e5357160774064ae652e6494dbc20cc3906a70117019b8be526053847c16ea9"
+    },
+    "reviewed_ingredient_input_manifest": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/.temp/nacl-successor/inputs/reviewed_ingredient_inputs_v6.json",
+      "sha256": "336cfed81544dc31795fbe56bb7fa0f03b40a341fb67322fab899312373a58a6"
+    },
+    "reviewed_jcm_403_native_readback": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/docs/reviews/mediadive-1855-source-v2/native-readback.json",
+      "sha256": "ba87b536fff82ef5afef5c79e94b2b0f114e92a2eef87803778a5e72f40809d0"
+    },
+    "reviewed_jcm_403_source_ledger": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-successor-v6-replay/docs/reviews/mediadive-1855-source-v2/source-ledger.tsv",
+      "sha256": "f4f27b7cb36ccb73dee15ca10e999f8db82d05be1ae869ec70b251b21ff9da68"
+    },
+    "reviewed_nested_stock_intake": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/.temp/nacl-successor/inputs/stock-5980-intake.json",
+      "sha256": "4defd66ae7c1441c1d6b22c6c385c202f3e3b87bcd167af889fec4706f7acf97"
+    },
+    "reviewed_nested_stock_intake_241": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/.temp/nacl-successor/inputs/stock-241-intake.json",
+      "sha256": "0e2d05b50c26103af76cc3a25b4e17465e180acfdd8a3b90d1b18fc6242dc964"
+    },
+    "reviewed_nested_stock_intake_777": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/.temp/nacl-successor/inputs/stock-777-intake.json",
+      "sha256": "f00c3a0649b7e537c0372d986bfb9dca7b619fb4b7c7d3f4846afa7d4b1252a4"
+    },
+    "reviewed_permanent_material_coordinate_coverage": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/.temp/nacl-successor/inputs/material.json",
+      "sha256": "05b327d2106fffc6548dd2ad8d7a93a13a45373e46a4f9ce2027606151a7b359"
+    },
+    "reviewed_permanent_material_coordinate_coverage_nacl": {
+      "path": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/.temp/nacl-successor/inputs/nacl.json",
+      "sha256": "9df22d14eb4730095ebaeb6c3d54b85244872bb534a50d74cd3ddcad7db58d1e"
+    }
+  }
+}

@@ -1,0 +1,88 @@
+[
+  {
+    "command": [
+      "poetry",
+      "check",
+      "--lock"
+    ],
+    "native_mim": {
+      "acceptance": "NOT_REQUESTED",
+      "selectors": {
+        "MIM_STABLE_TEST_PRODUCTS": null,
+        "MIM_STABLE_TEST_PRODUCER": null,
+        "MIM_STABLE_TEST_PYTHON": null
+      }
+    },
+    "commit": "74a29e15c3692cdb90d54f5afc5ebe4936deb22c",
+    "exit_code": 0,
+    "seconds": 1.8,
+    "log": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/data/validation/pr-gates/kgm-nacl-successor-v6-20261209-1.log"
+  },
+  {
+    "command": [
+      "poetry",
+      "run",
+      "python",
+      "scripts/generate_merge_configs.py",
+      "--check"
+    ],
+    "native_mim": {
+      "acceptance": "NOT_REQUESTED",
+      "selectors": {
+        "MIM_STABLE_TEST_PRODUCTS": null,
+        "MIM_STABLE_TEST_PRODUCER": null,
+        "MIM_STABLE_TEST_PYTHON": null
+      }
+    },
+    "commit": "74a29e15c3692cdb90d54f5afc5ebe4936deb22c",
+    "exit_code": 0,
+    "seconds": 2.21,
+    "log": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/data/validation/pr-gates/kgm-nacl-successor-v6-20261209-2.log"
+  },
+  {
+    "command": [
+      "poetry",
+      "run",
+      "tox",
+      "-e",
+      "coverage-clean,format-check,lint,codespell,docstr-coverage"
+    ],
+    "native_mim": {
+      "acceptance": "NOT_REQUESTED",
+      "selectors": {
+        "MIM_STABLE_TEST_PRODUCTS": null,
+        "MIM_STABLE_TEST_PRODUCER": null,
+        "MIM_STABLE_TEST_PYTHON": null
+      }
+    },
+    "commit": "74a29e15c3692cdb90d54f5afc5ebe4936deb22c",
+    "exit_code": 0,
+    "seconds": 35.61,
+    "log": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/data/validation/pr-gates/kgm-nacl-successor-v6-20261209-3.log"
+  },
+  {
+    "command": [
+      "poetry",
+      "run",
+      "--",
+      "tox",
+      "-e",
+      "py",
+      "--",
+      "tests",
+      "--durations=50"
+    ],
+    "native_mim": {
+      "acceptance": "NOT_REQUESTED",
+      "selectors": {
+        "MIM_STABLE_TEST_PRODUCTS": null,
+        "MIM_STABLE_TEST_PRODUCER": null,
+        "MIM_STABLE_TEST_PYTHON": null
+      }
+    },
+    "commit": "74a29e15c3692cdb90d54f5afc5ebe4936deb22c",
+    "exit_code": 0,
+    "seconds": 5513.17,
+    "log": "/Users/marcin/Documents/VIMSS/ontology/Mechs/XMechBay/.local/worktrees/kgm-nacl-open-coverage-20261209/data/validation/pr-gates/kgm-nacl-successor-v6-20261209-4.log"
+  }
+]

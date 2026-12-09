@@ -1,4 +1,5 @@
-"""MIM #1744, 2026-12-09: run one proposed SSSOM row through KGM's lexical emitter.
+"""
+Run one proposed SSSOM row through KGM's native emitter for MIM #1744 and KG #2056 (2026-12-09).
 
 Input is the complete trial canonical TSV. Output is a hypothetical single-row
 consumer TSV. This does not admit the candidate into an approved release.
@@ -12,9 +13,11 @@ from pathlib import Path
 from scripts import mim_conservative_refresh as refresh
 from scripts.mim_reviewed_release import row_sha256
 
+ORIGINAL_TRIAL = "956121229645554215975ddd24956fe1401982fde42520017bfcf643335668e1"
+COMPOSITE_TRIAL = "63decbae3967633a4610d7d42c1079a43d1d6822e1bebb0ffa7a6419f51bb760"
 TRIAL_ROWS = {
-    "956121229645554215975ddd24956fe1401982fde42520017bfcf643335668e1": "5e9f5fe4efe6b798f021fbba9e9aae502805d592888f9f13f7cd85917237368f",
-    "63decbae3967633a4610d7d42c1079a43d1d6822e1bebb0ffa7a6419f51bb760": "196848688d7a16bcf53dbfccbf45d39e55769891639f1628a2908096ad136a84",
+    ORIGINAL_TRIAL: "5e9f5fe4efe6b798f021fbba9e9aae502805d592888f9f13f7cd85917237368f",
+    COMPOSITE_TRIAL: "196848688d7a16bcf53dbfccbf45d39e55769891639f1628a2908096ad136a84",
 }
 OWNER = "MIM:0002144"
 TARGET = "CHEBI:201718"
@@ -30,17 +33,9 @@ def inspect(trial, output):
         raise ValueError("Different original canonical row")
     source = "proposed_whole_row_sha256:" + row_digest
     evidence = refresh._Evidence({"CHEBI", "MIM", "CAS", "cas"})
-    # Equivalent to the supported-row inlet in build_conservative_candidate.
-    # Product review/eligibility is deliberately outside this one-row canary.
-    evidence.add(
-        TARGET,
-        row["subject_label"],
-        [row["object_label"], *row["other"].split("|")],
-        source=source,
-        priority=110,
-    )
+    # Input eligibility remains hypothetical; the downstream assertion inlet is shared.
+    evidence.add_reviewed_exact(row, source)
     entity = evidence.records[TARGET]
-    entity.xrefs[OWNER].add(source)
     fields = sorted(refresh._REQUIRED_FIELDS)
     rows = list(refresh._fresh_rows(TARGET, entity, fields, row["mapping_date"]))
     raw = "\t".join(fields) + "\n" + "".join(refresh._serialize(r, fields) + "\n" for r in rows)
@@ -53,6 +48,9 @@ def inspect(trial, output):
         raise ValueError("Physical emitter output differs")
     if set(entity.xrefs) != {OWNER} or any(r["subject_id"].lower().startswith("cas:") for r in actual):
         raise ValueError("Unexpected typed registry assertion")
+    (owner,) = (r for r in actual if r["subject_id"] == OWNER)
+    if owner["mapping_justification"] != row["mapping_justification"] or owner["confidence"]:
+        raise ValueError("MIM matching method or downstream confidence differs")
     matches = [r for r in actual if r["subject_label"] == "CAS:333-93-7"]
     if len(matches) != 1 or (matches[0]["subject_id"], matches[0]["predicate_id"]) != (
         "kgm.name:cas333-93-7",

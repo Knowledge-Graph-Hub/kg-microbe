@@ -134,12 +134,20 @@ def verify_members(nodes, edges, ledger, coordinates=None, iron_positions=None):
         require(iron_seen == iron_positions.keys(), "incomplete ferrous sulfate coordinate coverage")
 
 
+def _graph_rows(stream):
+    """Require an unambiguous physical TSV header before accessing named graph fields."""
+    rows = csv.DictReader(stream, delimiter="\t", quoting=csv.QUOTE_NONE)
+    fields = rows.fieldnames or []
+    require(fields and all(fields) and len(fields) == len(set(fields)), "missing or duplicate physical graph header")
+    return rows
+
+
 def verify_directory(directory, ledger, coordinates=None, iron_positions=None):
     """Read the physical finalized TSV pair and check its ingredient declarations and occurrences."""
     with (directory / "nodes.tsv").open(newline="") as nodes, (directory / "edges.tsv").open(newline="") as edges:
         verify_members(
-            csv.DictReader(nodes, delimiter="\t", quoting=csv.QUOTE_NONE),
-            csv.DictReader(edges, delimiter="\t", quoting=csv.QUOTE_NONE),
+            _graph_rows(nodes),
+            _graph_rows(edges),
             ledger,
             coordinates,
             iron_positions,
@@ -240,7 +248,7 @@ def _graph_member(open_member, members, name):
     """Verify the identity of every byte while consuming the graph rows once."""
     with open_member(name) as raw, _GraphBytes(raw) as binary:
         with io.TextIOWrapper(binary, encoding="utf-8", newline="") as text:
-            yield csv.DictReader(text, delimiter="\t", quoting=csv.QUOTE_NONE)
+            yield _graph_rows(text)
             require(members.get(name) == binary.counted.summary(), "physical member identity differs: " + name)
 
 

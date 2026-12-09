@@ -29,8 +29,13 @@ def inspect(path, expected_sha):
             len(nodes) == len(edges) == 1 and nodes[0][:-9] == edges[0][:-9], "expected one physical graph pair"
         )
         tables = (
-            (nodes[0], {"id"}, jcm.HELD_IDENTITY.alias, water.HELD_IDENTITY.alias),
-            (edges[0], {"subject", "object", "predicate"}, jcm.HELD_IDENTITY.mapping, water.HELD_IDENTITY.mapping),
+            (nodes[0], {"id", "xref", "synonym", "same_as"}, jcm.HELD_IDENTITY.alias, water.HELD_IDENTITY.alias),
+            (
+                edges[0],
+                {"subject", "object", "predicate", "relation"},
+                jcm.HELD_IDENTITY.mapping,
+                water.HELD_IDENTITY.mapping,
+            ),
         )
         for name, required, jcm_check, water_check in tables:
             checks = (("jcm_403", jcm_check), ("water", water_check))

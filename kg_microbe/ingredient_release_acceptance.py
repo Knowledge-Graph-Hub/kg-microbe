@@ -236,7 +236,7 @@ def archive_result(path, original, actual, expected_profile=jcm.PROFILE, ingredi
             input_manifest.document(raw_manifest)
         with io.TextIOWrapper(archive.extractfile(names[0]), encoding="utf-8", newline="") as stream:
             require(endpoints(stream, original) == actual, "Archived ingredient endpoints differ from source")
-    jcm.verify_archive(path, names[0].removesuffix("_edges.tsv"), expected_profile)
+    jcm.verify_archive(path, names[0].removesuffix("_edges.tsv"), expected_profile, ingredient_manifest_sha)
     return "mediadive_occurrences_match"
 
 

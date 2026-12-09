@@ -1,17 +1,19 @@
 """Verify the physical archive enrollment of one permanent material alongside the water and iron profiles."""
 
 import copy
+from dataclasses import asdict
 from pathlib import Path
 
 import pytest
 
 from kg_microbe.merge_utils.artifact_manifest import file_identity, write_graph_archive, write_loose_manifest
-from kg_microbe.merge_utils.source_qualifications import package_qualifications
+from kg_microbe.merge_utils.source_qualifications import admitted_ingredient_selection, package_qualifications
+from kg_microbe.transform_utils.mediadive import input_manifest as roster
 from kg_microbe.transform_utils.mediadive import iron_coordinates as iron
 from kg_microbe.transform_utils.mediadive import material_coordinates as material
 from kg_microbe.transform_utils.mediadive import reviewed_ingredient as reviewed
 from kg_microbe.transform_utils.mediadive import water_coordinates as water
-from kg_microbe.utils.ingredient_bundle_contract import canonical_json, read_json
+from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired
 from kg_microbe.utils.stable_ingredient_kgx import stable_identifier_uri
 from tests.test_iron_coordinate_archive import archive_input as iron_archive_fixture
@@ -19,6 +21,67 @@ from tests.test_iron_coordinate_archive import synthetic_products, water_source 
 from tests.test_material_coordinates import material_fixture
 
 iron_archive = iron_archive_fixture
+
+
+def select_registered_versions(tmp_path, monkeypatch, source):
+    """Authenticate two distinct manifests in the same profile before packaging the first complete physical graph."""
+    default = roster.registered()
+    original = read_json(Path(source["material_coordinate_coverage"]["path"]).read_bytes())
+    common = original["source_inputs"]
+    release = default["release"]
+    default["provider_inputs"] = {key: common[key]["sha256"] for key in default["provider_inputs"]}
+    for key in ("archive", "canonical", "mapping_review", "registry", "lifecycle"):
+        release[key + "_sha256"] = common[key]["sha256"]
+    release["manifest_sha256"] = original["final_mapping"]["manifest_sha256"]
+    default["materials"] = [{"role": material.ROLE, **asdict(material.MATERIAL)}]
+    declarations = reviewed.ingredient_artifacts(material.PROFILE, "kg")
+    readers = {
+        water.ROLE: (water, "COVERAGE_SHA"),
+        water.ADDITIONAL_ROLE: (water, "ADDITIONAL_COVERAGE_SHA"),
+        iron.ROLE: (iron, "COVERAGE_SHA"),
+        material.ROLE: (material, "COVERAGE_SHA"),
+    }
+    for role, (field, _, descriptor) in declarations.items():
+        selected = source[field]
+        path = Path(selected["path"])
+        artifact = default["artifacts"][role]
+        if role in readers:
+            doc = read_json(path.read_bytes())
+            for key in ("archive", "canonical", "mapping_review", "registry", "lifecycle"):
+                doc["source_inputs"][key] = common[key]
+            doc.setdefault("final_mapping", {}).update(
+                {k: original["final_mapping"][k] for k in ("archive_sha256", "manifest_sha256")}
+            )
+            path.write_bytes(canonical_json(doc))
+            selected.update(file_identity(path))
+            module, attr = readers[role]
+            monkeypatch.setattr(module, attr, selected["sha256"])
+            artifact.update(
+                claims_sha256=descriptor["consumer_claims_sha256"], source_archive_sha256=common["archive"]["sha256"]
+            )
+        artifact["sha256"] = selected["sha256"]
+    supplier = tmp_path / "catalog"
+    profiles = supplier / "profiles"
+    profiles.mkdir(parents=True)
+    versions = {}
+    for i in (1, 2):
+        spec = copy.deepcopy(default)
+        spec["artifacts"][material.ROLE]["filename"] = f"material-version-{i}.json"
+        body = canonical_json(spec)
+        name = f"reviewed_ingredient_inputs_test{i}.json"
+        (profiles / name).write_bytes(body)
+        digest = content_sha256(body)
+        versions[digest] = name
+        if i == 1:
+            path = tmp_path / "inputs" / "selection.json"
+            path.write_bytes(body)
+            source["ingredient_input_manifest"] = {"path": str(path), **file_identity(path)}
+    (profiles / roster.INDEX).write_bytes(canonical_json({"schema_version": 1, "versions": versions}))
+    monkeypatch.setattr(roster, "files", lambda _: supplier)
+    source["reviewed_ingredient_profile"] = roster.PROFILE
+    return digest
+
+
 OWNER = "MIM.ingredient:0002661"
 NAME = "Yeast extract"
 EXTERNAL = "FOODON:03315426"
@@ -66,9 +129,14 @@ def test_refuses_separately_pinned_material_product_with_different_source(tmp_pa
 
 
 @pytest.mark.parametrize("compressed", [True, False])
-def test_full_material_profile_portable_verification(tmp_path, material_source, compressed):
+@pytest.mark.parametrize("select_manifest", [False, True])
+def test_full_material_profile_portable_verification(
+    tmp_path, monkeypatch, material_source, compressed, select_manifest
+):
     """Read physical graph bytes, a shared release, three prior selections, and the separate material source."""
     source, water_row, iron_rows, material_rows, selected = material_source
+    if select_manifest:
+        other_digest = select_registered_versions(tmp_path, monkeypatch, source)
     directory = tmp_path / "stage"
     directory.mkdir()
     files, identities, qualification = package_qualifications([source], directory, "kg")
@@ -111,7 +179,13 @@ def test_full_material_profile_portable_verification(tmp_path, material_source, 
         artifact = directory / "kg_manifest.json"
         write, verify = write_loose_manifest, reviewed.verify_loose
     write(artifact, package_files, provenance)
-    verify(artifact, "kg", material.PROFILE)
+    profile, digest = admitted_ingredient_selection([source])
+    verify(artifact, "kg", profile, digest)
+    if select_manifest:
+        other = {**source, "ingredient_input_manifest": {"sha256": other_digest}}
+        with pytest.raises(SourceFinalizationRequired, match="differs from the admitted source version"):
+            verify(artifact, "kg", *admitted_ingredient_selection([other]))
+        return
     with pytest.raises(SourceFinalizationRequired):
         verify(artifact, "kg", iron.PROFILE)
 

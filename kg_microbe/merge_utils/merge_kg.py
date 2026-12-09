@@ -531,6 +531,9 @@ def _cleanup_merged_outputs(
     written: set = set()
     failed_stats: set = set()
     pending_packages = []
+    from kg_microbe.merge_utils.source_qualifications import admitted_ingredient_selection
+
+    ingredient_profile, ingredient_manifest_sha = admitted_ingredient_selection(source_qualifications)
 
     for destination_name, dest in destinations.items():
         compression = requested_destinations.get(destination_name, dest).get("compression")
@@ -669,14 +672,6 @@ def _cleanup_merged_outputs(
         expected_members,
         qualification_files,
     ) in pending_packages:
-        ingredient_profile = next(
-            (
-                item["reviewed_ingredient"]["profile"]
-                for item in provenance.get("source_qualifications", [])
-                if item.get("reviewed_ingredient")
-            ),
-            None,
-        )
         if compression == "tar.gz":
             with merge_phase("packaging", unit="members") as progress:
                 _rewrite_tarball(
@@ -688,7 +683,7 @@ def _cleanup_merged_outputs(
                 if ingredient_profile:
                     from kg_microbe.transform_utils.mediadive.reviewed_ingredient import verify_archive
 
-                    verify_archive(archive, base, ingredient_profile)
+                    verify_archive(archive, base, ingredient_profile, ingredient_manifest_sha)
                 progress.advance(3 + len(qualification_files))
             nodes_file.unlink(missing_ok=True)
             edges_file.unlink(missing_ok=True)
@@ -704,7 +699,7 @@ def _cleanup_merged_outputs(
                 if ingredient_profile:
                     from kg_microbe.transform_utils.mediadive.reviewed_ingredient import verify_loose
 
-                    verify_loose(manifest_file, base, ingredient_profile)
+                    verify_loose(manifest_file, base, ingredient_profile, ingredient_manifest_sha)
                 progress.advance(3 + len(qualification_files))
             written.add(manifest_file)
 

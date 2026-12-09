@@ -1,0 +1,37 @@
+{
+  "accepted_source_bindings": 0,
+  "distinct_selected_native_ids": 1,
+  "distinct_selected_native_ids_present": 1,
+  "enrolled_proposals": 131,
+  "inventory_source_keys": 1118,
+  "materials": [
+    {
+      "catalogue_identity_sha256": "0cb68770301eb2fc3af67261d2722f0314e53a8c6e2f81b80af6576fd71f5556",
+      "catalogue_position_zero_based": 155,
+      "native_chemical_id": "CHEBI:17521",
+      "ordinary_native_node_row_sha256": [
+        "c8f05f191385ac79c0d15c1acb6441baaac72f46119075309060666bf5e124ea"
+      ],
+      "owner_sha256": "ea2fef442cbfaa19e1a1dae2d201521e988a554894d25f8d5359940beac6288b",
+      "proposed_mim_owner": "MIM:0000002",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:%28-%29-quinic%20acid",
+      "source_key_sha256": "a9d9d4824e205c4db50821f0aad6123e9448f881fd3d2863f8736394c94bf34d",
+      "sssom_position": 2,
+      "sssom_row_sha256": "dd5def43b995bbdc92c7800557c0f1edfabfa82cf6ce07dad78933183aaa3ead",
+      "typed_material_rows_sha256": "c6c6ee510a48025906d93b2fbdbeb1569a2ec548379fca8977ae2794f30732f2"
+    }
+  ],
+  "ordinary_declared_edges_sha256": "8ea7a8ec7e0e264a4875054c92a32016e1b295f94437a676354165140317f7ce",
+  "ordinary_finalization_sha256": "6e1f02f9500ff880bbcdc419f0e07490a009d2691ce08eb154b90357a6552822",
+  "ordinary_native_nodes_sha256": "edeb4de9a7ccd4b759c7547bb64ddfb008425a8013d98ba1ccb4bff2d240cf62",
+  "original_source_sha256": "57344e55e5683d168b735b6f186fd239d5637820d0c1559a210945bca883cea2",
+  "profile": "bacdive-material-proposal-readback/v1",
+  "proposal_evidence_sha256": "76c38a823f6fe2449a93f3022df94ef6f1444ce475ebd553bb57db81f38d83b8",
+  "proposal_ledger_sha256": "78cbd309e297145194dcf947087e4213e0f6ce89aa76d2ad7caecc602fdd14f4",
+  "reviewed_release_sha256": "4094cbd487e9bf4eb286430e9524063e5b26eddafd45aedf632a9b49d823bb1d",
+  "selected_proposals": 1,
+  "source_catalogue_sha256": "bcbbae81696b41691da740f78ec292204f6551675ba01e8d95217a62699e7205",
+  "typed_inventory_sha256": "4a745aa2baca91b298daa35360de746b218ddf591c56fb7f14aef2828923f969",
+  "verified_graph_occurrences": 0
+}

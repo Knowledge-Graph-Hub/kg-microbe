@@ -1,0 +1,2117 @@
+{
+  "accepted_source_bindings": 0,
+  "distinct_selected_native_ids": 130,
+  "distinct_selected_native_ids_present": 130,
+  "enrolled_proposals": 131,
+  "inventory_source_keys": 1118,
+  "materials": [
+    {
+      "catalogue_identity_sha256": "0cb68770301eb2fc3af67261d2722f0314e53a8c6e2f81b80af6576fd71f5556",
+      "catalogue_position_zero_based": 155,
+      "native_chemical_id": "CHEBI:17521",
+      "ordinary_native_node_row_sha256": [
+        "c8f05f191385ac79c0d15c1acb6441baaac72f46119075309060666bf5e124ea"
+      ],
+      "owner_sha256": "ea2fef442cbfaa19e1a1dae2d201521e988a554894d25f8d5359940beac6288b",
+      "proposed_mim_owner": "MIM:0000002",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:%28-%29-quinic%20acid",
+      "source_key_sha256": "a9d9d4824e205c4db50821f0aad6123e9448f881fd3d2863f8736394c94bf34d",
+      "sssom_position": 2,
+      "sssom_row_sha256": "dd5def43b995bbdc92c7800557c0f1edfabfa82cf6ce07dad78933183aaa3ead",
+      "typed_material_rows_sha256": "c6c6ee510a48025906d93b2fbdbeb1569a2ec548379fca8977ae2794f30732f2"
+    },
+    {
+      "catalogue_identity_sha256": "c6f335256745c16057c9f0c8d7db892fda74ac0c5be108e019931cee353f9086",
+      "catalogue_position_zero_based": 298,
+      "native_chemical_id": "CHEBI:17019",
+      "ordinary_native_node_row_sha256": [
+        "a39ce8f1b6e71402aca0be0f3cfa2dcffa96519e1a857600b02c31b2dbe6c6fb"
+      ],
+      "owner_sha256": "305d76155da25f587cd43efaa5ffd5fdf4f73babb0bfb276a907e609c70f503e",
+      "proposed_mim_owner": "MIM:0000004",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:%28R%29-amygdalin",
+      "source_key_sha256": "605633ae2b17ad83394b1d18e0e761f99aa94492ad939fb2ae85b942c9ccdfa2",
+      "sssom_position": 4,
+      "sssom_row_sha256": "70f7943093e17b129f58eecab812fe1871d88e7c0607a69ae06eeffb007adfa9",
+      "typed_material_rows_sha256": "8d8e9eb81ed3522d589714d20ec4fd42dbfd57f1423bc7cda0062b11985ef9d9"
+    },
+    {
+      "catalogue_identity_sha256": "b2a2d9806482a16cc6f1c0142e1cbad6bd6385b24a85bf98271d6ae0c2ccd082",
+      "catalogue_position_zero_based": 463,
+      "native_chemical_id": "CHEBI:16004",
+      "ordinary_native_node_row_sha256": [
+        "815b9394bca9a8ce81542bbdfbd6dc0329a6506efceea9198f098886ac04bb47"
+      ],
+      "owner_sha256": "1dddae367af23f3a4402665e12fa6fdc7dc4eb254cd3b6ba7184ff8a3cbebee2",
+      "proposed_mim_owner": "MIM:0000005",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:%28R%29-lactate",
+      "source_key_sha256": "df42820b411b6f14c7a5e313a671b6835ddac512c7ad6bdabe5dc0af158ae48d",
+      "sssom_position": 5,
+      "sssom_row_sha256": "b1a3d7d536416d2e77f71705e99031f612dad6c705b5aafb94defbe724773891",
+      "typed_material_rows_sha256": "7470c73c82cfe2033eb77481ef004d313277c454fad833122d6de973c8b21e39"
+    },
+    {
+      "catalogue_identity_sha256": "6c699639f8409b139bf5a08ff31eaed852f0199406aa0aaa4a8e2fb132183af5",
+      "catalogue_position_zero_based": 468,
+      "native_chemical_id": "CHEBI:30796",
+      "ordinary_native_node_row_sha256": [
+        "ac30ab1091e27ccc7280776267f1bb566dffb7844466955f373eaad5d037d405"
+      ],
+      "owner_sha256": "d90bcdf7e671bed09fa5f54a82a11e6e354511edc0e3f979671535b666421211",
+      "proposed_mim_owner": "MIM:0000006",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:%28R%29-malic%20acid",
+      "source_key_sha256": "0fd9b306f5b474b5cd260bfad23de10c61d5fa8e602f32e6608e6eae4f1ce5b7",
+      "sssom_position": 6,
+      "sssom_row_sha256": "d7a638e310b51be6f0eec96d62bcf112f63079237f910d326c90f2a35c3b463d",
+      "typed_material_rows_sha256": "785f615afa2e4f5b62e8a614eb41cfd555586a9686bafa8fcd03411aca95c1cf"
+    },
+    {
+      "catalogue_identity_sha256": "5932a7475362e0fc7c20cd9fb9b8ad26c7ba18c3bc0ea5891c3fdc5a86e6c656",
+      "catalogue_position_zero_based": 398,
+      "native_chemical_id": "CHEBI:32800",
+      "ordinary_native_node_row_sha256": [
+        "8518f837d581c7f13ea5bbf2847110b045a7b4c23b47df95f60431aca7ec9b9f"
+      ],
+      "owner_sha256": "fde05e5ed5e27e947e4e3ecb93f8fb3b5a9a396e37eb9911c2fa220214d6d5c5",
+      "proposed_mim_owner": "MIM:0000008",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:%28S%29-mandelic%20acid",
+      "source_key_sha256": "0f1e008f610ddb5e0e2af65fc95efea784318fd3efb8f5c3080723a9b76f286c",
+      "sssom_position": 8,
+      "sssom_row_sha256": "6aa6787c680854d630fc64015a4041cf0fec5320f93bc1e0ee753bcc8bd9b177",
+      "typed_material_rows_sha256": "0e1f5e93ec27bb11fa320d31813ba3160d363623e328414feb03acd9a969d2a8"
+    },
+    {
+      "catalogue_identity_sha256": "c544791ab11b95fe67e9245ac1a03d3ea7b8777eabe3c2f12f4b068534adb70c",
+      "catalogue_position_zero_based": 1081,
+      "native_chemical_id": "CHEBI:36026",
+      "ordinary_native_node_row_sha256": [
+        "9d2dd6dba176b033ff90fc501f1bc4069fb70d9ac5abf399dd40390e9aeb3fdb"
+      ],
+      "owner_sha256": "e47bbbb0d0d2037a860be35c900dc66ea3fa73ad08e8d2eaf00d4efe456efeca",
+      "proposed_mim_owner": "MIM:0000028",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:1%2C1%2C2%2C2-tetrachloroethane",
+      "source_key_sha256": "60cc3fed38d642b59b00e232e86a9bf926758b6193ec011f76f547298c891b16",
+      "sssom_position": 2998,
+      "sssom_row_sha256": "263efc4cd1ddb06adaabef7c6ddec7984473ba4e17632517ff11bc321d00b9c2",
+      "typed_material_rows_sha256": "8bffef831086d9c01200c973df18910c3b80ba5ac935222010cc52b5a3eac1a0"
+    },
+    {
+      "catalogue_identity_sha256": "f967993c8bd114e1b1723f768947dfd1d020f757582aefc0ed17f38c5795e3c8",
+      "catalogue_position_zero_based": 990,
+      "native_chemical_id": "CHEBI:35860",
+      "ordinary_native_node_row_sha256": [
+        "febcac96395be355a6f3e487c79d046e436f8596d13fceca2333eb10b1d8cb5e"
+      ],
+      "owner_sha256": "3eac0815b9baeecd22ae29df8d59eb2f6f76586af728e83da2af0ca64e6a9b97",
+      "proposed_mim_owner": "MIM:0000020",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:1-methylphenanthrene",
+      "source_key_sha256": "b4cb5b2c786771b3c30c36a8864fd15d8f1194a7b58120e014bf52af598b65bc",
+      "sssom_position": 23,
+      "sssom_row_sha256": "3f03c3d695ce95d8112af01f74c9c712795363c947de54a7e731e90bd6b60e6e",
+      "typed_material_rows_sha256": "bc3b1630e537e2d78ed8cc7e6ae44bcc7580ba2b273c18d34c3a6c11823ba570"
+    },
+    {
+      "catalogue_identity_sha256": "9023cdfa1c402a34038c8bc163c43938dacaf14c79c1f03c8c88fb066eddb54d",
+      "catalogue_position_zero_based": 958,
+      "native_chemical_id": "CHEBI:86537",
+      "ordinary_native_node_row_sha256": [
+        "bb190aa5e9cc33ea5d23a8d891ea6aae5435f6a5fdf89e4f752d475a77d8ab4d"
+      ],
+      "owner_sha256": "3e5f300c8f8e4ba2facb93f020e1c5e2c144c2a78fd6248821320016c43e862c",
+      "proposed_mim_owner": "MIM:0000075",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:2%2C2-dimethylsuccinic%20acid",
+      "source_key_sha256": "3ad0678228fc262a871827ef8794b0bf6cb58a6e0ec7fb9abe85e6e7d4151d75",
+      "sssom_position": 2999,
+      "sssom_row_sha256": "ecfda00299dbb7b7c09e0f69422593724bc352c605a8d115ff669513bf74bc97",
+      "typed_material_rows_sha256": "af6c09b72174b4d8cab0dee739653f23c1b4a4e4f96ef87bd0f53aa5db394bd5"
+    },
+    {
+      "catalogue_identity_sha256": "66a04002e9c50fc3cb70115fe8d7bb21d9b79f75196872076663262ea69b3dc8",
+      "catalogue_position_zero_based": 600,
+      "native_chemical_id": "CHEBI:91043",
+      "ordinary_native_node_row_sha256": [
+        "d7e4748c5d604ae31b0a9fedfbdaee91e95e07c637254b041d7b4f0894ca2e4d"
+      ],
+      "owner_sha256": "3bdf920c482c50b859b742943ce3516681fe17048dac900e46b1a15f26cd6dc0",
+      "proposed_mim_owner": "MIM:0000084",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:2-naphthyl%20dihydrogen%20phosphate",
+      "source_key_sha256": "d1556e8fe43dcc8d6be8c1cdf7d03dc0742d65fba1151fc12047f10ae45b4cd7",
+      "sssom_position": 95,
+      "sssom_row_sha256": "468a5ca289a2cec808096c47071c9b0b9030317a24839f7c0797a511f077f45b",
+      "typed_material_rows_sha256": "3aef9e2cfc3ab2b07592eaca4282499a0dbf00a7139adbffb7f650b7e74b752d"
+    },
+    {
+      "catalogue_identity_sha256": "f150114538f7e3b2648b894d1fdef3ba1578c180a96e657c07c8b1c44579d5d5",
+      "catalogue_position_zero_based": 601,
+      "native_chemical_id": "CHEBI:90249",
+      "ordinary_native_node_row_sha256": [
+        "d4e61507810b32e61926b1dd9fe9f86c137290db6b62b98a411e41bb188f573b"
+      ],
+      "owner_sha256": "5da54267342a21d6ba583e9356f36b7402e9699e998e0cba8a9915ebf6f21eb5",
+      "proposed_mim_owner": "MIM:0000085",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:2-naphthyl%20tetradecanoate",
+      "source_key_sha256": "32461a1f93292f6fd667945ecc0f029e7956ab4125eaa62bb0a2b7c4e0a13b12",
+      "sssom_position": 96,
+      "sssom_row_sha256": "22eff0801557e10fe6f246c3eb29af810e950dba027b7b5e21bd94d51b67c554",
+      "typed_material_rows_sha256": "8b2d21017a74bacf2ff89ddc587634b2a8babc1d3874cce2d38538c5ebc96aab"
+    },
+    {
+      "catalogue_identity_sha256": "7796fc32817a604a1887ef36484876bd9f596294b22a0bfb51e902be414f4f7f",
+      "catalogue_position_zero_based": 110,
+      "native_chemical_id": "CHEBI:16763",
+      "ordinary_native_node_row_sha256": [
+        "dbb31c54b9b6318ee670b1e3dd107fbf6949b322e2e97406ea9c4a35487bf63a"
+      ],
+      "owner_sha256": "a33c8dcb661bc0c3692ffaf97e93e8b815ded7477dc42cac4eb5571090b47148",
+      "proposed_mim_owner": "MIM:0000086",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:2-oxobutanoate",
+      "source_key_sha256": "c9905163111a2b42a8f4371fab3b81ba2740bc12b8a4a2613cbe7a0a45c1148a",
+      "sssom_position": 97,
+      "sssom_row_sha256": "bf2e5dd8645753385a9f4a11170ab0f280eca2cb1721e3f47a2cecacba818908",
+      "typed_material_rows_sha256": "2b325c062ed9e6b0ccbad29fb5c45b1d04b637141a9e502c250d86310ceaf3f3"
+    },
+    {
+      "catalogue_identity_sha256": "d621bbd347b9596ad65df0a28d5b831cebedce84bae4a411308165b7850165d5",
+      "catalogue_position_zero_based": 274,
+      "native_chemical_id": "CHEBI:28644",
+      "ordinary_native_node_row_sha256": [
+        "d5da4c4b15e4b552d48a2cbe76273809fb950d72d18e4157570cc2a29b646721"
+      ],
+      "owner_sha256": "cd07024b40ce634476d5c97cccc3acb69abe33a9bdc17335d3df21cd13bd780e",
+      "proposed_mim_owner": "MIM:0000088",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:2-oxopentanoate",
+      "source_key_sha256": "138fc4b3b80e4fde5ca86b262fa20038f512eb9933e836f674d20a971fd49dde",
+      "sssom_position": 101,
+      "sssom_row_sha256": "94eb81ac87eebae12a2316022e7dc543b75e62bdd9a0a7846a956343035b953c",
+      "typed_material_rows_sha256": "9cae2d2f3a42a45e421640f2605c9f5351fda0d4208b0a81faf35047cc1b55bd"
+    },
+    {
+      "catalogue_identity_sha256": "23e930511a7f7632c974205cfc8ef2f363f7c73b5827ff252ddeac42beb8a068",
+      "catalogue_position_zero_based": 373,
+      "native_chemical_id": "CHEBI:30761",
+      "ordinary_native_node_row_sha256": [
+        "4f31df0bfd0b8f180e41b44bfaf5f30c00d763a3b42a250e6e1011cfd7da6d87"
+      ],
+      "owner_sha256": "31bdd5f15e8ebb8382020a87dc11580f39b408be933ef7b7e28e00f42d2c0b84",
+      "proposed_mim_owner": "MIM:0000125",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:3-aminobenzoate",
+      "source_key_sha256": "a58496fe689ff144b793ce70569d0d1df6d32548a9cdb0102977a2ff9713ae44",
+      "sssom_position": 139,
+      "sssom_row_sha256": "2519631165cb56c7e5a1246562770d2c625e145d87e3902217ab442c5065b04d",
+      "typed_material_rows_sha256": "8d7cc9132b7d3f0a8c50c8463f172a2b3fbbf994488cba583f5ad50b459b83c1"
+    },
+    {
+      "catalogue_identity_sha256": "343c0b396860e67fa414f6689d4707b0a725e3d25593d493d86006bb735de011",
+      "catalogue_position_zero_based": 407,
+      "native_chemical_id": "CHEBI:85256",
+      "ordinary_native_node_row_sha256": [
+        "c89e4caf3bcc872d9c547ae89f3d1c64f68e94728b80c9cd3239206c3bd0584f"
+      ],
+      "owner_sha256": "bda1fd4632953aec562623cf39b34567d8e1a6c82cf2a370e18f0839f4699954",
+      "proposed_mim_owner": "MIM:0000129",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:3-dehydro-D-gluconate",
+      "source_key_sha256": "d5af396d2e78f690d4a6804208227066c067d11596425ae17db4e58b1a064f5c",
+      "sssom_position": 143,
+      "sssom_row_sha256": "bbeb0b5ae82404e1cd32bfbd659ccbc6f3c36a6602d516d2b66dcd51dcfe5873",
+      "typed_material_rows_sha256": "2b7e9bdd672303fd4f7e2ece2354e5fef5c898ce6162aa0953455dbb62d43540"
+    },
+    {
+      "catalogue_identity_sha256": "c70cfa7101514bada10f11d4fcc38189916b97346cf6e665f5e3aca68e6a0f0c",
+      "catalogue_position_zero_based": 169,
+      "native_chemical_id": "CHEBI:16193",
+      "ordinary_native_node_row_sha256": [
+        "9b0235ebab7dec399cc9fbeee07e76fc7d1cd7569827025898c4c738dc26ce40"
+      ],
+      "owner_sha256": "56fd47165317a290dea018248638c4e62608a1bb7f18aeed8a1622d94b1bb9e5",
+      "proposed_mim_owner": "MIM:0000131",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:3-hydroxybenzoate",
+      "source_key_sha256": "4628e0213edcda3626ef5e820857da9c89c6db0e7e360354987cc7a67be21975",
+      "sssom_position": 146,
+      "sssom_row_sha256": "f62a27ddce00fac7025ca8525a2aa8460a4e877e93978ec9f2b4e3bd4fac2b0d",
+      "typed_material_rows_sha256": "a17613c1ca9c4a3d2cc90056bb48813f88d7f46c505c153b1976195574070fc1"
+    },
+    {
+      "catalogue_identity_sha256": "5462fe597d34cbb7c42ee53ed63e549b0fbec0b95498043ef1f1928def2fe37a",
+      "catalogue_position_zero_based": 486,
+      "native_chemical_id": "CHEBI:51057",
+      "ordinary_native_node_row_sha256": [
+        "916ce8828abe4b43e749f3a8b5d0cced0b8a8874f32719f4369b2dd9301c05ac"
+      ],
+      "owner_sha256": "3c30bc087a816061d70c38471d97fbd33613da6773fe852f0e9a162c2bd3dc1b",
+      "proposed_mim_owner": "MIM:0000142",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:3-phenylpropionate",
+      "source_key_sha256": "b2787937aff8a858108831fcf566c996c57194f732be25eb4d7cd2e3dc6bbb4b",
+      "sssom_position": 157,
+      "sssom_row_sha256": "396ea2722a56e112a96791c802d33253a391f65c89e4a3069fd4d4773dbebc55",
+      "typed_material_rows_sha256": "322a1412236ace545d7c67b3d05f247ba7b61c3a3a1e54e7af5d8e867acb3947"
+    },
+    {
+      "catalogue_identity_sha256": "986831899035be7312c9c2994af8b25171e38fac492a20ab0e627828034cb53b",
+      "catalogue_position_zero_based": 1002,
+      "native_chemical_id": "CHEBI:17597",
+      "ordinary_native_node_row_sha256": [
+        "8ccb2494132ef5310f0b97474a24fa630943452528cb0b3de9a58e0ee45fc32e"
+      ],
+      "owner_sha256": "a4cae166cb179956f61506db583c4a22160c2ee25172e691241f37706a7a6fd4",
+      "proposed_mim_owner": "MIM:0000159",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:4-hydroxybenzaldehyde",
+      "source_key_sha256": "9183d2558949ac14e725c1c40fd1e38fdbc042ac3b86f49b4fc912695e787705",
+      "sssom_position": 179,
+      "sssom_row_sha256": "ac65afa4b23100eca688310c35e2a76a16b0799ffbfdbe17cd55d0187ab4642d",
+      "typed_material_rows_sha256": "ef550d3b07f1150529b188c30cdb9229781fd520801b41d37d269075a8ce7519"
+    },
+    {
+      "catalogue_identity_sha256": "13ef6b4612c78902e729c847726b5302829648a061b0ef5c16db748ee9e8d8d9",
+      "catalogue_position_zero_based": 277,
+      "native_chemical_id": "CHEBI:17879",
+      "ordinary_native_node_row_sha256": [
+        "49164359fa0e7c60a7e56b1373eec4a8efd773992b5b41fdfe7cb85f9f1bad07"
+      ],
+      "owner_sha256": "aaef545f4ef641c3b63446be270240d750f5580ed8de6b109c7476698856745a",
+      "proposed_mim_owner": "MIM:0001968",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:4-hydroxybenzoate",
+      "source_key_sha256": "7690ca3e99f81f808f447c23f55d929d6d0fbe3b146bf352f1e75ddee2489e39",
+      "sssom_position": 2185,
+      "sssom_row_sha256": "a9879a5d1a1f37b6b575e5d9b3e826be26ef5a198c7e6123af11661d412b2861",
+      "typed_material_rows_sha256": "3d4a2bfcac5c79c9e8f4e7942b17b11523314eddf114481615137c41d737bb41"
+    },
+    {
+      "catalogue_identity_sha256": "fc9513d5268b42d86e576bbd7ce27e8fc05df7edcbea03d818a903f17ac4d9a2",
+      "catalogue_position_zero_based": 114,
+      "native_chemical_id": "CHEBI:16724",
+      "ordinary_native_node_row_sha256": [
+        "f5ebf9fbe08557baea7bd06290d2d8543bad43088ba2f24f6ca4214df6b78bdd"
+      ],
+      "owner_sha256": "721716fd586a2f5c00097a717ebd9977b1e59ea07aa03ff6fc9a61eb0c510a13",
+      "proposed_mim_owner": "MIM:0000179",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:4-hydroxybutyrate",
+      "source_key_sha256": "8b26c99750a84e657acfaf959af3dbde08f847a5d22a1d7e74f390f7d6c63284",
+      "sssom_position": 204,
+      "sssom_row_sha256": "41516432249c228a0e80f01ea998a42ba6ec1e3fa3bd620f93bf1bb232db2a37",
+      "typed_material_rows_sha256": "aef2349353cd8c0f8579bba31bdc284eda43e9d6c522fdb86a2376879320aedd"
+    },
+    {
+      "catalogue_identity_sha256": "658deee84cd133adc3ea186c1e30cbd50fe166d38d9875db9156f7861f87d59a",
+      "catalogue_position_zero_based": 478,
+      "native_chemical_id": "CHEBI:1904",
+      "ordinary_native_node_row_sha256": [
+        "ceda7364c368b9460bf6b8b49d4a57fda87558275aa5f9a9668c433e4b4171a7"
+      ],
+      "owner_sha256": "8c832c1f23b2956eb49653c7ca21a96e90eebc06ccc33144d1cbf3037f18ac9a",
+      "proposed_mim_owner": "MIM:0000183",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:4-methylumbelliferone%20beta-d-glucuronide",
+      "source_key_sha256": "1330d4a05f9232ba578e37abe6b22e7d02e9885b9bfeb7961d241ea7e8029836",
+      "sssom_position": 208,
+      "sssom_row_sha256": "37f0e801988742899fa31990dcbd9782656ac86f9ed1fd8dd0e560469f959e35",
+      "typed_material_rows_sha256": "0dfbc695ea6925541e5fc55755c9d41e9dcb1c4e68e78f420774976edcd169ca"
+    },
+    {
+      "catalogue_identity_sha256": "4a751fe86ea87c236f9c952edc31f6b765d5e88d38ffbee01cb59c52492228ca",
+      "catalogue_position_zero_based": 1053,
+      "native_chemical_id": "CHEBI:90128",
+      "ordinary_native_node_row_sha256": [
+        "bb549e1af53d63f52c49f4aba3af7af11034eda1c4149a161cdcba69adacc7ca"
+      ],
+      "owner_sha256": "25d9f7210a79b7f333a80f26eb7abfab49e366cb0a7f34a5ab9ab01f1d58840a",
+      "proposed_mim_owner": "MIM:0000184",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:4-nitrophenyl%206-O-phosphono-beta-D-galactoside",
+      "source_key_sha256": "b73d3ab5f4321813dbb40a96d073116f0cca1fb4c0c9967fc650ea05891eaa69",
+      "sssom_position": 209,
+      "sssom_row_sha256": "9dfebdc3619834fae2fefdcc072877bbd87a8312089c4aa34ed6a52e4026defe",
+      "typed_material_rows_sha256": "49a73b7d3ec42d5d08530970fed5558155d9caf18b28f75a79da8d4e1c400722"
+    },
+    {
+      "catalogue_identity_sha256": "eb8c2b1a3a27e3a3433adc6af183c66939705d7d920ceb75ef91c57419f27c17",
+      "catalogue_position_zero_based": 1068,
+      "native_chemical_id": "CHEBI:546840",
+      "ordinary_native_node_row_sha256": [
+        "ef11e539d428698c2f59c877b45dba463a12c0b732afd34e6a89321fe829e199"
+      ],
+      "owner_sha256": "574b8b4ecafa28575d5da4a1f43657e0c2dc9d89fe7a7736ef347103bd019e57",
+      "proposed_mim_owner": "MIM:0000185",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:4-nitrophenyl%20alpha-D-galactoside",
+      "source_key_sha256": "a8d4972b6f6007de703d29e0c6caa8aeec232fe0819b891dd95a8f27fef1f598",
+      "sssom_position": 210,
+      "sssom_row_sha256": "03009441f59fc4f85e1f0c8f11741733b898693cade3967acb53defcdb92d13b",
+      "typed_material_rows_sha256": "0a18f218c028fa44bb5e0c24ab2abb71d3350e5c482bf34cfa55252dc11eec8f"
+    },
+    {
+      "catalogue_identity_sha256": "a61d34e1d922aeba32bec3873cb4d6d27b91a8aaf53aa5caf015d0ba6c3b9180",
+      "catalogue_position_zero_based": 376,
+      "native_chemical_id": "CHEBI:39150",
+      "ordinary_native_node_row_sha256": [
+        "24c8b591117d9b702d65a33b2973bb1c03f604f82dd3014a23a5580c2bb6356e"
+      ],
+      "owner_sha256": "84b0bd3ba903b649add82e539ead5f30fd6584de4c6fd990a16903ea00bc99e4",
+      "proposed_mim_owner": "MIM:0000193",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:4-oxopentanoate",
+      "source_key_sha256": "03a1468d94b07fb19fe7edc215f7e9464e4a7559eaef3fe663254232cbda6d43",
+      "sssom_position": 218,
+      "sssom_row_sha256": "369869a081f63f6f9f99b5655b052468d0a6e8e989c612e275b556a13e0d08b4",
+      "typed_material_rows_sha256": "30747b2d5ac9fcac33d1ea4db7b33c5b10977c64780d3e9b775cf55883feddae"
+    },
+    {
+      "catalogue_identity_sha256": "fbb097abd61ee55cacf224ab3ccc0d7698459cb8273fa62949dd760efe6717cc",
+      "catalogue_position_zero_based": 418,
+      "native_chemical_id": "CHEBI:12931",
+      "ordinary_native_node_row_sha256": [
+        "d43f1ad87d71724263539ed0c0bc82f714e77ebaef6a659a0161193d1a54488a"
+      ],
+      "owner_sha256": "1e31c44ef2e9877f9b05a964b28d5d2a236956d80ee492e71ce64d4b9d594a46",
+      "proposed_mim_owner": "MIM:0000847",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:D-galactonate",
+      "source_key_sha256": "2c6d5883be88c994abdd4eaa30ee1f28d4344a0df232526d247c8a2c55021423",
+      "sssom_position": 938,
+      "sssom_row_sha256": "ddfcd6b6c98b4031c1145108b7535a2eca6c993a889e0b672a8cf1478757222f",
+      "typed_material_rows_sha256": "4ec05a49be49aa28edc61be81e3e109b61a360ce337eab08cc82862bcef02f41"
+    },
+    {
+      "catalogue_identity_sha256": "e415d3bb0043705dd7585dc99a8b81a8ff63806dedf74ed6fe41c4d4a7b92390",
+      "catalogue_position_zero_based": 1046,
+      "native_chemical_id": "CHEBI:16659",
+      "ordinary_native_node_row_sha256": [
+        "6224ebafb8146648242f613683c5c05ec73d3d2c3aded8fa9ad79fed44e367d5"
+      ],
+      "owner_sha256": "7356c8e33090b207cf6d030d2b65b84de4c0c4f9ce7cdae764c3067f403efb13",
+      "proposed_mim_owner": "MIM:0000860",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:D-glycerate",
+      "source_key_sha256": "d3b38a731c12c8e706070e4d0e11b69082fa11410bdd48d01c4aa9100e30efa2",
+      "sssom_position": 951,
+      "sssom_row_sha256": "a2e75a800cc3892e3a8ca59ac74ab0723d15da4d22e2be499858f59461f2daff",
+      "typed_material_rows_sha256": "0b76b6619ce6fcbd9c201cbbc0f2e20cc0749c7725f5f7927cf43cfb9940a547"
+    },
+    {
+      "catalogue_identity_sha256": "a0354477281a2d666bc543f77687a14cc9889f7af1f7224dcc7f56923bc09594",
+      "catalogue_position_zero_based": 272,
+      "native_chemical_id": "CHEBI:27605",
+      "ordinary_native_node_row_sha256": [
+        "093a3807c5b9c6d5416f48a5f1278ba95d603fb95431c3b8c316794109b94585"
+      ],
+      "owner_sha256": "163848f96e9979eb9becfbbd74b1420abb8b38466169c871734093ecdff982b5",
+      "proposed_mim_owner": "MIM:0000867",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:D-psicose",
+      "source_key_sha256": "338d99609a732dbe5ec96fd415a7286b0340202af76bd0c12ca2547ea83fd1a1",
+      "sssom_position": 958,
+      "sssom_row_sha256": "53465d3ab8a3484bf1128dcf1a8c60b8b540d8af3039d2e1288d2dd907e3141a",
+      "typed_material_rows_sha256": "200ecbce91b608e9051e7dc31a7d88cef43537c6d0915a0e87e78baf1b1d6270"
+    },
+    {
+      "catalogue_identity_sha256": "6877d8eb3baa2729b695091b3971bfde1142496e7c0ca5497d2178aadda35567",
+      "catalogue_position_zero_based": 132,
+      "native_chemical_id": "CHEBI:21217",
+      "ordinary_native_node_row_sha256": [
+        "36a8f62a0d5f723d42a29d73a22e224d7ba182a12278ff96c4cc39d05f123c58"
+      ],
+      "owner_sha256": "7ed679641f91c938805a0d0bd7c62f3f63a333d11cdf442a28cc98627d585766",
+      "proposed_mim_owner": "MIM:0001433",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:L-alaninamide",
+      "source_key_sha256": "df3bd732a0027f1e8d72e0f1c68fe060aa3e236b983488be2ce97fd3b3c52dc9",
+      "sssom_position": 1609,
+      "sssom_row_sha256": "2a12181a4ba712641743fb8cc3fc50fc1eda0d494ba4e12fdf2a1d0042d85357",
+      "typed_material_rows_sha256": "e9096e8997aac103231d26b622d63e2eb014c22b863d1dfd12bb3e9b27d8a9ed"
+    },
+    {
+      "catalogue_identity_sha256": "28ad8891b3c7c67632628e4f967872a1a3378fb36a02c7d1ce6d141cb8454ceb",
+      "catalogue_position_zero_based": 1033,
+      "native_chemical_id": "CHEBI:53071",
+      "ordinary_native_node_row_sha256": [
+        "0e29c23faf4472b1370580bd0362cb6a19463d8a37032e5aef4ee4deda6aced1"
+      ],
+      "owner_sha256": "a3e41c85bc05459d5f55e3259dcb82d24f15c8fa32e533b03ccd543517b2d43c",
+      "proposed_mim_owner": "MIM:0001454",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:L-galactonate",
+      "source_key_sha256": "20aff65124e6ccd897d6b2acf344a72d7d9a49d33a9699c1611e4bd36fe927b4",
+      "sssom_position": 1629,
+      "sssom_row_sha256": "72abfdf7552b67e1c709d8c89119a1d15a021ce2baf0e00a8a280b8197796064",
+      "typed_material_rows_sha256": "0a5a5a72448eb2a7ec4c2d9059dfdf7cbc0cec243224d5620781a6bbf70d3336"
+    },
+    {
+      "catalogue_identity_sha256": "f589117298d7b0743dbdbee7be7db41e0e210dc8ebd8083821eb1c6283e13bb5",
+      "catalogue_position_zero_based": 603,
+      "native_chemical_id": "CHEBI:90741",
+      "ordinary_native_node_row_sha256": [
+        "ae703b874ed1b2e2710e43d29db8658c1cdf80bced7644ae7d165a19dc52d2d1"
+      ],
+      "owner_sha256": "dcf803ec4bfbba97bfd29762521ed4d1b6f27d4d1f9978288aae4095ee5d0a4b",
+      "proposed_mim_owner": "MIM:0001464",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:L-leucylglycine%202-naphthylamide",
+      "source_key_sha256": "1dbe977abfe793152a87760a42797c68368ae0f07bfa0f43bb57851cf5aec218",
+      "sssom_position": 1639,
+      "sssom_row_sha256": "699cf9b0c8f1277aae93ac5a58fb1d147f3de3e6f0c445ee73e0e22b965beacd",
+      "typed_material_rows_sha256": "5b94acc122e6bdff262c14b3a994e54291f42720b486071ce453bc02a5aafc1c"
+    },
+    {
+      "catalogue_identity_sha256": "87eed854105a4a92f44c00f525be4f7542249f9854055b22c461abfed47d54b8",
+      "catalogue_position_zero_based": 1038,
+      "native_chemical_id": "CHEBI:90600",
+      "ordinary_native_node_row_sha256": [
+        "0e1eed3aa17a7eebdf927f5f5520da20da7dfacadae575f4603d69e34ebd651a"
+      ],
+      "owner_sha256": "3f63d79ff6cb5061e12397f8fb7300d931058a37e3a343bbfdf22beac08de1d7",
+      "proposed_mim_owner": "MIM:0001476",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:L-proline%202-naphthylamide",
+      "source_key_sha256": "90fc39332c7d4705e432bd858631c2d2791876fb946b09a691c025254d6cbb12",
+      "sssom_position": 1651,
+      "sssom_row_sha256": "8a0aaddee4383dd7b0d242780f5c1673a8beac5bd11bb9b9e3839fb916d97c25",
+      "typed_material_rows_sha256": "4f9b79c43e12d3b10cfa91d0452cf4835b59d18590214b5ad498a5c5fcfd9720"
+    },
+    {
+      "catalogue_identity_sha256": "fbfc16c38757a7a4af42b8491e5e04e44d11d2ba5ad4daa45473eb436608f910",
+      "catalogue_position_zero_based": 436,
+      "native_chemical_id": "CHEBI:90603",
+      "ordinary_native_node_row_sha256": [
+        "30f47959fcc8a0541b7067fbad15cead39c08b357f4c870328699f0c254dc905"
+      ],
+      "owner_sha256": "064babee0edf91869d2cdbc526c3fde2c44a845d6997b4e8d89862817eda9ac7",
+      "proposed_mim_owner": "MIM:0001480",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:L-serine%202-naphthylamide",
+      "source_key_sha256": "2d3b0ad0d8a4c359b46356a8b6e33bb5b41bab4c528a3245023cdea067eedd24",
+      "sssom_position": 1655,
+      "sssom_row_sha256": "3cf1e4fac63ddcf1cf565e1d051b9f38bf67104875a8cb88653a64612e27044a",
+      "typed_material_rows_sha256": "1d1f5651612bbeb2d8a3060ae6b3e602f77d3526116d7897cac91b90131f086f"
+    },
+    {
+      "catalogue_identity_sha256": "6aed954fa1c21da276056a8f07d35e45eace74b3f1f3b06b37d7be61571b8cf1",
+      "catalogue_position_zero_based": 1039,
+      "native_chemical_id": "CHEBI:90607",
+      "ordinary_native_node_row_sha256": [
+        "70179f2cc24e553ee1d014ac051fe8cfd4557d1c18dd766eade8ec78d62d9f2f"
+      ],
+      "owner_sha256": "1601f65a735243ba1fd901b91e1833b3b60f67e384b01e9ca939409883bbafab",
+      "proposed_mim_owner": "MIM:0001484",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:L-tyrosine%202-naphthylamide",
+      "source_key_sha256": "10f9a30b74078be6f0b3980227c67e7f6978ca389cba5d52cb25d2ba4db3f64f",
+      "sssom_position": 1659,
+      "sssom_row_sha256": "6a9e65db4870929131943ef48a4d4855cec48682067fe8d72c1fc2f8b5ed3d0f",
+      "typed_material_rows_sha256": "edcff7b6d6c9b302810d9ced0be30aca36826e8df177ba4d6b0cb17e8e0fdce3"
+    },
+    {
+      "catalogue_identity_sha256": "8f98ab8cb20aa9b82a02a358c421b455c053cfde0f8ab265b231a6ab602ce442",
+      "catalogue_position_zero_based": 472,
+      "native_chemical_id": "CHEBI:63154",
+      "ordinary_native_node_row_sha256": [
+        "87291b18d26a783cf8f1d2eb765a675468da718406a1f421dbe90bc642124981"
+      ],
+      "owner_sha256": "5f88a363360631ffd404a9f572a74f7de8576facc253ca546b42eeb510cb90b5",
+      "proposed_mim_owner": "MIM:0001747",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:N-acetyl-beta-D-mannosamine",
+      "source_key_sha256": "34fd79b48fe7282f7da9db2e15d761772b5c0893ed1eaac86d8e9007102cebaa",
+      "sssom_position": 1958,
+      "sssom_row_sha256": "7d3101d442897407459b6bcc65233a10f605efaa45975db55b91dd83966c03f3",
+      "typed_material_rows_sha256": "a8e8b5648a38e11b7d057245518bef7333bf6d879eea23f5dd635ea265b9516f"
+    },
+    {
+      "catalogue_identity_sha256": "b1581dbe415ad52a6bf59be7fcf0ff1c77f50655e5c323ae398ae4891d4054fe",
+      "catalogue_position_zero_based": 1232,
+      "native_chemical_id": "CHEBI:17814",
+      "ordinary_native_node_row_sha256": [
+        "9344bd318ca8a68879b02aa8c32b7a44665c45a8655b4e7e89b640677c765da2"
+      ],
+      "owner_sha256": "7a8d4cbb670105ff1ed76b6fe604779cd9ceaff93a4ae3c532d0a865dfdab9df",
+      "proposed_mim_owner": "MIM:0002232",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:Salicin",
+      "source_key_sha256": "03272af7e84aaf80179e1016412e7de5fb4e06329d3db4983b03983bfbe1c4f5",
+      "sssom_position": 2492,
+      "sssom_row_sha256": "f5df32c7730e940aa4c07c7152c3d43e659bd417a39abb7bdcec56023adab13f",
+      "typed_material_rows_sha256": "38848bce7a3b26d689390d6e46b09a67f8f9b2d3b59cf244d78223be66ec1711"
+    },
+    {
+      "catalogue_identity_sha256": "0053752a4f5262e7617f0e43e1e73d626576747dd5c24b53ff90b63525a17c73",
+      "catalogue_position_zero_based": 299,
+      "native_chemical_id": "CHEBI:13705",
+      "ordinary_native_node_row_sha256": [
+        "79fa05d21f0e83c8d71add4577afb82a722c66499d215211f5e47706f674fd92"
+      ],
+      "owner_sha256": "5d8fcc004025fd0fd074e0b3572455b42a25b74c58d2930fd3fd5064d9a8f882",
+      "proposed_mim_owner": "MIM:0000253",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:acetoacetate",
+      "source_key_sha256": "59f400db012defeb0c12a1f1ff46018e346518157d6a708b7dafab49da8e1925",
+      "sssom_position": 286,
+      "sssom_row_sha256": "7101ae022b7396d47ce7f5ae3981fa2d1a4e952c32860c391eb52f4db1332578",
+      "typed_material_rows_sha256": "e44d918b0288efd156d827ba5ba57f0de0d3f119aea03aed0ac9eeea15e967f3"
+    },
+    {
+      "catalogue_identity_sha256": "0cbcc150d7c8eb7a52954acf6f44387db71c90c3b009efef7c38e985f4199b7e",
+      "catalogue_position_zero_based": 501,
+      "native_chemical_id": "CHEBI:15347",
+      "ordinary_native_node_row_sha256": [
+        "893617ebf2334db1f9bc4ebc6ed454c38808a60b1a030580ddfe2fda431fe330"
+      ],
+      "owner_sha256": "33f976bf04cb3d8901583674615dc46392f4ec866f224aafaea3140b0065d973",
+      "proposed_mim_owner": "MIM:0000256",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:acetone",
+      "source_key_sha256": "a9bfed0f4096d98ecbe876b98809d165532bcf3a242ffac1239530aa3030ceec",
+      "sssom_position": 289,
+      "sssom_row_sha256": "368d2b874b32550551f0bc77c7a8dba95011d61288a44288f53b489c75e3f024",
+      "typed_material_rows_sha256": "0403fe229d9d0ce3251b2be6c84ee749b81bba93f514ec064ec6c16b4164fff4"
+    },
+    {
+      "catalogue_identity_sha256": "02ac5835c5b43784d3709e958eaa73eb7dd53f28319bfdfdc12d498283f959ca",
+      "catalogue_position_zero_based": 199,
+      "native_chemical_id": "CHEBI:27518",
+      "ordinary_native_node_row_sha256": [
+        "1ec96d24c360733439bc67558c852fc9f4b6d4a305af18bcfa357008d83699a2"
+      ],
+      "owner_sha256": "327907ab43876f78a5a8504dc8a27fe029297dedd05c584a67a973b7a9498db7",
+      "proposed_mim_owner": "MIM:0000260",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:acetylene",
+      "source_key_sha256": "9e31c7c94f33107677b27b4fc0889e7029ddeddeaed790e651fe0e88e57e6dfb",
+      "sssom_position": 293,
+      "sssom_row_sha256": "6c66096880e870b38d9fb9b06d61bd1a6ee34944add3046a6f96f63fe4f55f05",
+      "typed_material_rows_sha256": "d73a85fefa072b4f07b225a70fa52c75e95aac35256b566352cb361c99c6b548"
+    },
+    {
+      "catalogue_identity_sha256": "81b93b38f3f91b3516a01ece94c624d8012314e9ce078f26e81a7f01f75e37a8",
+      "catalogue_position_zero_based": 951,
+      "native_chemical_id": "CHEBI:16027",
+      "ordinary_native_node_row_sha256": [
+        "955d40354f43daba3513cae114703aca1c0b8376da6a35c5ce56256a639a7c68"
+      ],
+      "owner_sha256": "90a902c97231bf2e4562834acd3fa689e8171dc136902d27174aa6c2f4d3b569",
+      "proposed_mim_owner": "MIM:0000278",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:adenosine%205%27-monophosphate",
+      "source_key_sha256": "f46b564f82d59ada88242a8927cde00a2766874e101697a23fc177a6a48c2044",
+      "sssom_position": 313,
+      "sssom_row_sha256": "a175d76dafac4799d71ae3291d81bae2ea219008ed1e9afffdb76317a100e45d",
+      "typed_material_rows_sha256": "358201b5381c434e444002c9c97d8f8c59997f4ca05a09ff20550e40cd283cc0"
+    },
+    {
+      "catalogue_identity_sha256": "9d47f127ee1e95f7bae2069fb475877f18a2583db0b55555285fe8d0f2cf0bf2",
+      "catalogue_position_zero_based": 1210,
+      "native_chemical_id": "CHEBI:2637",
+      "ordinary_native_node_row_sha256": [
+        "f7383a518329ded20b3129facec142201ef0ed99eb242c46b10f366a3478ac61"
+      ],
+      "owner_sha256": "3b868b369f09ed9eae1fad7ad5366e05b59c4937c860085fa1a4fd84ded4b64b",
+      "proposed_mim_owner": "MIM:0000316",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:amikacin",
+      "source_key_sha256": "82bbfeef0e817779d20519ff614ca2900e379381c9095e3ee7279af731f56ce3",
+      "sssom_position": 354,
+      "sssom_row_sha256": "433f6e4c2b4dd546e13a621f11c4ef2e34038ee115aa29280cd482e6c61b9282",
+      "typed_material_rows_sha256": "1910172c37503232382568873885566b7b9fd158caa05ef20d39c42979fac0f0"
+    },
+    {
+      "catalogue_identity_sha256": "02576ab4f6d4a8987d54becccc4c4123bd4fc4c2137a5228703790ee1da1df5c",
+      "catalogue_position_zero_based": 551,
+      "native_chemical_id": "CHEBI:160246",
+      "ordinary_native_node_row_sha256": [
+        "07f322ad441e95c72e906e7521af80bf5c79e6d5fa92d4d2b5a56ea6848166e2"
+      ],
+      "owner_sha256": "ebf0a6bebcc16bbe039e231c7fbbfa04248b3836b4daf2849dca25381e268bbf",
+      "proposed_mim_owner": "MIM:0000321",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:aminophenazone",
+      "source_key_sha256": "7647fe08474f97e76e5f11de55101c4333e88e772663b1213013e62849099333",
+      "sssom_position": 359,
+      "sssom_row_sha256": "404d1cf8954fbe00f0fd048e989a7a44c19cad80cc8f0cb99f53cc396e1ee33f",
+      "typed_material_rows_sha256": "d7f552f2826f31ebe9f6101f368edd550f0dcda38aad7962c0f2086d7e0fd90f"
+    },
+    {
+      "catalogue_identity_sha256": "97dc297e7e7834277da47c692bc8111dd35af339bf87a74de6ba4ed5bb2cafb0",
+      "catalogue_position_zero_based": 552,
+      "native_chemical_id": "CHEBI:31225",
+      "ordinary_native_node_row_sha256": [
+        "fe4720ca0492b01613c796ca2945b040ed0b8f285d1605c6c6a2e64d658fcb81"
+      ],
+      "owner_sha256": "6d8a43fbbc1f01e1dba3bd7210c23c4223d8aa52566c43acafe2c2e4dd0a8246",
+      "proposed_mim_owner": "MIM:0000357",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:antipyrine",
+      "source_key_sha256": "d2dba6050602d5da4cda25df84d9eec4cefe05decb9ae4356d8836daf64cf595",
+      "sssom_position": 401,
+      "sssom_row_sha256": "d0cf8c253e2d996fa756f416f6def9cdb9cc14f6c277f720f42ad8c0d6e85c05",
+      "typed_material_rows_sha256": "e0ce3717f2a235f3563e615b4b48dff6eeddff5cc63f7d5f03c6badb68a62085"
+    },
+    {
+      "catalogue_identity_sha256": "1c4edca45fddb235c4d2dbec6a1d4bd7db9c9293aa084d2a0dfe2a59ba472b1c",
+      "catalogue_position_zero_based": 425,
+      "native_chemical_id": "CHEBI:16716",
+      "ordinary_native_node_row_sha256": [
+        "20fab515957beec1116a84d786cef0efdcb1a022211bec1af3d7c4ae3ef54a8b"
+      ],
+      "owner_sha256": "e51f32299794a72b64d7adc40a5b56367cc800f071b85befdd670a9d7ee26afd",
+      "proposed_mim_owner": "MIM:0000455",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:benzene",
+      "source_key_sha256": "aafb2b199ade5ff1bda7c26c4b81b941faacb84c98f0ad3d3c95a1d76166ab32",
+      "sssom_position": 511,
+      "sssom_row_sha256": "b52aa74abff94ddc5b5566604ad8efd788d5769e821622979171093ef63a2eac",
+      "typed_material_rows_sha256": "0b69e8826040df485c393d74d76cca91931fc0d391da06e2a547140d3c66cef6"
+    },
+    {
+      "catalogue_identity_sha256": "62e5fe405d7f874a30548af43d9e3b572a0e86784a4625d7a1017f5b29b6b95c",
+      "catalogue_position_zero_based": 63,
+      "native_chemical_id": "CHEBI:16150",
+      "ordinary_native_node_row_sha256": [
+        "fe3485bd72ac4e29ba85b30e84a67d53492968bb12cb7bc9b282193ca4741a94"
+      ],
+      "owner_sha256": "1ee86dab898ec0fb02c36797d7d31720a3ab7c149807f206bb37d7132c769cc9",
+      "proposed_mim_owner": "MIM:0000457",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:benzoate",
+      "source_key_sha256": "1f5e68c8daecdff85778dcb387f6f49bd477c611efdbaf6c4c9c28b6ddc4d8da",
+      "sssom_position": 513,
+      "sssom_row_sha256": "fb07e4f11784564f35a485e47eb566ff371e05809e62b98e5db294c77deb8a6a",
+      "typed_material_rows_sha256": "e6e8a3850d2ee10c67c51bc81e5270cde5fb546f07e3bb6a4644b6e30f527a63"
+    },
+    {
+      "catalogue_identity_sha256": "d5b25d16767412000ac7835be403274b13b6bbc5af59d13bcaff10e65ae0fcc7",
+      "catalogue_position_zero_based": 535,
+      "native_chemical_id": "CHEBI:27442",
+      "ordinary_native_node_row_sha256": [
+        "f8738413a4fb9772d5768320cfd8b797b226f7af9eca103c4c6183bab6ca5d56"
+      ],
+      "owner_sha256": "f302f5be1658f3b3cf6b0437442848d0e4a4ad2b419187cb4547978509d6e82e",
+      "proposed_mim_owner": "MIM:0000470",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:beta-D-fucose",
+      "source_key_sha256": "feaeaa9e3b5ed0f9371c92fb075067511ef45ca1b03f12680c9cc8c3afcc87db",
+      "sssom_position": 526,
+      "sssom_row_sha256": "04bacd8557b5dceaee8a66d43b2ae060574c884a1329898820c228506632349b",
+      "typed_material_rows_sha256": "d78b0e1bee475674a59e5f3ae290c7c93466f59f779b4d29ee6f6a9fe0c0add6"
+    },
+    {
+      "catalogue_identity_sha256": "e0ff729d89a25c7ec119faa7367d1cf0eb4817feebb6ad5ce93fc9b443cecf7b",
+      "catalogue_position_zero_based": 1012,
+      "native_chemical_id": "CHEBI:28860",
+      "ordinary_native_node_row_sha256": [
+        "577e2daa6281b103bad3ce22ecc59af70fe522e25fb7343031a859428d7eed53"
+      ],
+      "owner_sha256": "8ad9186da1fd0a7d07b957ab62c3846df69ef04d90df40969f0ce4372d99bb32",
+      "proposed_mim_owner": "MIM:0000473",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:beta-D-glucuronic%20acid",
+      "source_key_sha256": "bd8e496b3b99236c909beaeefb1f8ea87d116af7c96444eebfe9942c3ab67d48",
+      "sssom_position": 529,
+      "sssom_row_sha256": "c07c58641e2bf8e5cce72c3835629b828e713894858c961542ffd6ac7ee4be69",
+      "typed_material_rows_sha256": "621eb96d2611dbe76195b0aafb8abf305f55a13f8ea89164a1a45b818b3d0c3d"
+    },
+    {
+      "catalogue_identity_sha256": "d092740bbc6ca5a73bc41a7058568be6c327c9760a0ba3be643a0f0b55bd12b2",
+      "catalogue_position_zero_based": 1174,
+      "native_chemical_id": "CHEBI:17097",
+      "ordinary_native_node_row_sha256": [
+        "cc3dc4995f5030702cff13d2c8ebd6b6ed0c783de64359267ec09518d0e2062d"
+      ],
+      "owner_sha256": "67fef8d775066eaaa84bf35717ac06baed065616e45f6f361be8c80f86e99162",
+      "proposed_mim_owner": "MIM:0000498",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:biphenyl",
+      "source_key_sha256": "dc1b3a0c237f5259cdbda6180b3da4bd0ac8b130ad16dea0643bee4890561b3e",
+      "sssom_position": 558,
+      "sssom_row_sha256": "6a9e038d114342c65ce122773c3c07e419480a544c6e0eeb62556cf5fbf3871c",
+      "typed_material_rows_sha256": "dd0b2b7ac23d161c03ea8d0cc02cbddb77831e0e94c0881c7286fec01698b474"
+    },
+    {
+      "catalogue_identity_sha256": "aef1cd5f62702a557099aee2b5c5435aee512747fedb8b7a337a52f90e6bdcf5",
+      "catalogue_position_zero_based": 364,
+      "native_chemical_id": "CHEBI:3122",
+      "ordinary_native_node_row_sha256": [
+        "2f0ca4b53a87b021d72f779bd45827139ddaee19a47521b625f7ffa58f9b59b9"
+      ],
+      "owner_sha256": "bd5fc24ea7ae0033cb436b3d78538297a4ae2a3a693a8cd317b372db27200bb1",
+      "proposed_mim_owner": "MIM:0000502",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:bis-4-nitrophenyl%20phosphate",
+      "source_key_sha256": "339dfe0ca36e3facb5c831aae2b2af6e06bad03b92904fb8cce14695d597a807",
+      "sssom_position": 562,
+      "sssom_row_sha256": "5b6613f34fbc6d13c110964352e4700c9378d8518ee1b46ceb1eb1db7b8f1522",
+      "typed_material_rows_sha256": "049c8abb6fd5059aff9acb9369d3cf47da63e84556505bff507629a8a36e7863"
+    },
+    {
+      "catalogue_identity_sha256": "d53d162bb64ceffa00fb4808458cd13bb231c454b6c82717d3a6aa64c3916e54",
+      "catalogue_position_zero_based": 379,
+      "native_chemical_id": "CHEBI:43799",
+      "ordinary_native_node_row_sha256": [
+        "db294dba48aacc98ed2ddb5ef15393f0cf1125fe8c1885a2e7e5e639ee1ed7e7"
+      ],
+      "owner_sha256": "a0936b68312c0c1681396d8a86be16b8ef9d5ebeaf34bd1884a842f5f7bdcae0",
+      "proposed_mim_owner": "MIM:0000534",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:butan-1-amine",
+      "source_key_sha256": "3db2c946610ff8a22a11b999be1fbdcbf15e9beaccf52f39a5776c362158a7e5",
+      "sssom_position": 594,
+      "sssom_row_sha256": "e3755359ca7035af4fa783b89daf6bd0fd743d0e95768c85ce669a52f93ddefa",
+      "typed_material_rows_sha256": "cbc34ffd9ccaa4e91fd2fbd1abbe4a468c3a01f1b9b174097d1bc801a2ae4c5d"
+    },
+    {
+      "catalogue_identity_sha256": "79ee9ce4fd84320bb98d93f72d091bf44974fba5a2dc465d1265677fba127759",
+      "catalogue_position_zero_based": 20,
+      "native_chemical_id": "CHEBI:17968",
+      "ordinary_native_node_row_sha256": [
+        "bc1ef18cee0ac29e7207afd0b2eb8584958718b6dc18825c422d62f03fddaf08"
+      ],
+      "owner_sha256": "0c348bb51c9b24df7986c2a685f4d3757f7ebe6ad14e32708665918ce0bbe4ac",
+      "proposed_mim_owner": "MIM:0000539",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:butyrate",
+      "source_key_sha256": "33796efd898f9a9e612616712dacbdeccdc8ec5849fbeb47bded2dbc6c3f697a",
+      "sssom_position": 598,
+      "sssom_row_sha256": "1668851e587b4df80cd0adc9cfd65cf8f062c0469dcd14a6f4fc5449ee2e85ba",
+      "typed_material_rows_sha256": "a9fa8ea95e4274a8cda8568e567d821600a65a1bd4d8a5ad3ce6f6ce38dce9fc"
+    },
+    {
+      "catalogue_identity_sha256": "47f7266459aacdc940a75279630af29781653517ee73523667620445ede9ff7f",
+      "catalogue_position_zero_based": 573,
+      "native_chemical_id": "CHEBI:17245",
+      "ordinary_native_node_row_sha256": [
+        "1aa1b9926c7b3dba317bc891f9717b8722751e215f924af616c6589502cac85a"
+      ],
+      "owner_sha256": "7765d37aadeae598f71a331ebc57d11db6e16a40eeb059548f7c3b5c31d28552",
+      "proposed_mim_owner": "MIM:0000588",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:carbon%20monoxide",
+      "source_key_sha256": "de6b965dcae27bbb390d4921eb3150670909f62807346d637e6dd50436eaba68",
+      "sssom_position": 645,
+      "sssom_row_sha256": "19f8ba896623cd5585521e6160d86f4d27252880e161351567ce68adb439050d",
+      "typed_material_rows_sha256": "fb4394c489724c9b88c118cee668104561b99803bc4827c413c6da264f70d26b"
+    },
+    {
+      "catalogue_identity_sha256": "da2df4a4b35a180af2bd2e0851f54c8f4f6d1018a61663461b968832f5eb5d1b",
+      "catalogue_position_zero_based": 553,
+      "native_chemical_id": "CHEBI:81838",
+      "ordinary_native_node_row_sha256": [
+        "d932cbeb54419344beecc233e90493e28303b157298b66e5e5b31ee7e955987f"
+      ],
+      "owner_sha256": "8f29c9a0508e5a50cf2bb8fafc880df0b240c6821f9577932803c464ed1a5939",
+      "proposed_mim_owner": "MIM:0000681",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:chloridazon",
+      "source_key_sha256": "742d57f3d763ff6d86f295c03986e9c5db45597c84dd6f06d3fc7b7a1b45f9f6",
+      "sssom_position": 746,
+      "sssom_row_sha256": "399debf682fba764ccbd4829f7a09c72be1d101f4a6ca192a1cbb3ed56f0f169",
+      "typed_material_rows_sha256": "b63af2797523e0f7a9be4f9f7c7e2165f32a44693ce231e5f0b6fe20fac10718"
+    },
+    {
+      "catalogue_identity_sha256": "f51a6d4c3dfb88834a0e11cea24a98748caef1ca6fb2dd8a288315c7e3d21d1e",
+      "catalogue_position_zero_based": 574,
+      "native_chemical_id": "CHEBI:15354",
+      "ordinary_native_node_row_sha256": [
+        "a389d31e0b9ec2ceccab0750cc2b15983b99e0af3ffdc1736046c7eed148a9af"
+      ],
+      "owner_sha256": "79df7d481d3fce32fa0b47f3a512fee4056c8350ce6160a92c5caf952c499095",
+      "proposed_mim_owner": "MIM:0000690",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:choline",
+      "source_key_sha256": "e7b5f1d8139b7c85b5465653ccf2933e33b46becacc816f9136c751969899c22",
+      "sssom_position": 756,
+      "sssom_row_sha256": "566e6c73bc69a163e5342d9bf0142cb03bade346af8fc0a002a5b05ed8a20401",
+      "typed_material_rows_sha256": "de19d1173c567322cfb036f97a37d6c4489000fa05674e977de883ca5dd17296"
+    },
+    {
+      "catalogue_identity_sha256": "1d4a6e0d729b7ef34aa056701f81be3e55e40c9dca4c0facf4ef59beaff283f9",
+      "catalogue_position_zero_based": 309,
+      "native_chemical_id": "CHEBI:41808",
+      "ordinary_native_node_row_sha256": [
+        "e5507600c9009523ebe6e7f78e409d4a3c2a81a804b31da278e61fddac70ee73"
+      ],
+      "owner_sha256": "72ac9cdefa55d4af4a4a565c034cad33dfb6724083b3e79ac5e1c60dd91b577a",
+      "proposed_mim_owner": "MIM:0001759",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:decane",
+      "source_key_sha256": "5ff58ccab9c65b219099828c7ff5e194a2cf0062b02c27e17cb5456334ac8230",
+      "sssom_position": 1969,
+      "sssom_row_sha256": "afa2c58c473af85faf851cc4ccfab09daa7d4293c9bcb07e80b35db668eb6117",
+      "typed_material_rows_sha256": "cddf11f03c86a613dec8ae677672f9c3d0f40274e6e6e0ce79d157381d5a69ee"
+    },
+    {
+      "catalogue_identity_sha256": "6ad9b0e4a44fb8463c8e2063ccad23e438fc033867236a675ec558cb46296b6f",
+      "catalogue_position_zero_based": 120,
+      "native_chemical_id": "CHEBI:27689",
+      "ordinary_native_node_row_sha256": [
+        "12659e5936914932713563894b10f7991a86bbdf0e0e8bdc8c5eeff23574a443"
+      ],
+      "owner_sha256": "73e5b8f0de718c5f7a12f4e5a2b31c9a08ecf0d59d13ef7ad9b69911da3a88df",
+      "proposed_mim_owner": "MIM:0000905",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:decanoate",
+      "source_key_sha256": "ae5edea8eb5d683557a706d56f26cc19f878e1c143f59d6bb14563553c2d8f3b",
+      "sssom_position": 1014,
+      "sssom_row_sha256": "5abb88f73cbf565d1bc4bfb1d05b8b75fdbd7301b7895f80253eafde88aee56a",
+      "typed_material_rows_sha256": "a918aa8187608d4682029140eb5f522202076067a8254238affe109edf32b04e"
+    },
+    {
+      "catalogue_identity_sha256": "15573340dd1b32c33e322c2e4384dd400129aa1c30714ae54db7d14074d191ef",
+      "catalogue_position_zero_based": 974,
+      "native_chemical_id": "CHEBI:28834",
+      "ordinary_native_node_row_sha256": [
+        "8aefa6e9f973e20c2fe2e85a136843e7e4bc3b2f2f06c7f4713c681204fc3e88"
+      ],
+      "owner_sha256": "75d26a75788996fd3896f1fd84485a3ead5c00d63358b56bbe72c30733d39af5",
+      "proposed_mim_owner": "MIM:0000917",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:deoxycholic%20acid",
+      "source_key_sha256": "3acf9bb734828dcba1eca31389c0a135820ab7d0711eec2cd159946909195c5c",
+      "sssom_position": 1026,
+      "sssom_row_sha256": "f27e537cd05fb1eb9587d2b53fd7c161cbd22b181c35c96520b037e7813c4003",
+      "typed_material_rows_sha256": "554099c6c0d3b59cd519f97ac912f4e947e1622b17f48cc48a8d4de7c61a38c8"
+    },
+    {
+      "catalogue_identity_sha256": "d8c42d9b036e87b5c8da9d50d2442c5cc4f4d705e77384ac72d8f7230a14ddae",
+      "catalogue_position_zero_based": 1173,
+      "native_chemical_id": "CHEBI:28145",
+      "ordinary_native_node_row_sha256": [
+        "7c4310ddeb8276a0373b04a5251a02fd5dc3f2ec7509b5290d37f185ee0d1f2c"
+      ],
+      "owner_sha256": "57f566e999bfa6869a8f1ba685dfb2c26d219f560d0c7d327cad274f0a7e3f0d",
+      "proposed_mim_owner": "MIM:0000932",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:dibenzofuran",
+      "source_key_sha256": "d4f7ab4d7a4157d83dfbceac8c5f3d067dbd42105135efe171cd9d39086c2c92",
+      "sssom_position": 1041,
+      "sssom_row_sha256": "359abc35c73cc7db8ef239200d33006e19010ac1ca81518ddd4f82244c67fcda",
+      "typed_material_rows_sha256": "6e9c21633eb4fe2b27b008b78b82c02678c987d755acf87ef59613979a03ef32"
+    },
+    {
+      "catalogue_identity_sha256": "b9034024bd23caf58d3d9b495964c98ecc402568ac6aa6bba41f3765950967b2",
+      "catalogue_position_zero_based": 187,
+      "native_chemical_id": "CHEBI:16016",
+      "ordinary_native_node_row_sha256": [
+        "7b08f26cc8c6d828a28e82de102a44f12f986539f5ee1d96b4a714259db7a590"
+      ],
+      "owner_sha256": "ee262d3a3c76eaac74101ae067dd8d5ac84e8b8abf1af2015da228016a299709",
+      "proposed_mim_owner": "MIM:0000947",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:dihydroxyacetone",
+      "source_key_sha256": "c46088540fc3ec36d6bfd7078f895732f29d892c4646651ae400184a55cb018e",
+      "sssom_position": 1056,
+      "sssom_row_sha256": "f5f69b3edd0f013acdcea88301bdb0a03a7fec3495c10d17b13bc51c777d85d2",
+      "typed_material_rows_sha256": "66b7404e53906967fbf287ce21409a671c0f00abdf924b9508399ee105b0ea2e"
+    },
+    {
+      "catalogue_identity_sha256": "b9e042a1b67b0686ba00d9b1f52863161c566824d1e3eba65b6e50b4a8ca4092",
+      "catalogue_position_zero_based": 652,
+      "native_chemical_id": "CHEBI:4608",
+      "ordinary_native_node_row_sha256": [
+        "90db526f6612e1373baf55479450ec28aa48f6579b0924fa8254b895a23e3aa0"
+      ],
+      "owner_sha256": "87d4ae008ef5447c936f24074748c1ae0ef37b7b1a02b4305e83424f8f766d16",
+      "proposed_mim_owner": "MIM:0000948",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:dimethyl%20disulfide",
+      "source_key_sha256": "7199c042137f9f708e3a1abbaa52154622b670f6551c3749d88ca62ee031e673",
+      "sssom_position": 1057,
+      "sssom_row_sha256": "c0b769452a72d7ef6ad86bc677fe396fea76ea08dc158736d320d4ce73a7dc0f",
+      "typed_material_rows_sha256": "657ce9d1146c6fd5dafea5e655b3fd11165ae4b3d9e26bfef3600c07c5db71d0"
+    },
+    {
+      "catalogue_identity_sha256": "14e14e25cef7972dcda5c0494eb875567d4d08b392215f0752218a57adc4d79c",
+      "catalogue_position_zero_based": 651,
+      "native_chemical_id": "CHEBI:17437",
+      "ordinary_native_node_row_sha256": [
+        "ea025ce4b4aef89a8fd6c9e49e6391cf448913ca2cd3d9e5981b4b20f997466b"
+      ],
+      "owner_sha256": "3b97401fa910218aa54aed523e482222a67ba3e91da6568f9e157163c3de819d",
+      "proposed_mim_owner": "MIM:0000949",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:dimethyl%20sulfide",
+      "source_key_sha256": "5d1a7fa3ecd6a908130064af07026ea9884f5cc68a4f85d61003e4875f38e7e9",
+      "sssom_position": 1058,
+      "sssom_row_sha256": "a9ef24f0dde1ac0c6a5e64609ed861270602ca829dfdbf9a6f532483ec8297c6",
+      "typed_material_rows_sha256": "47a3ac3a77d41c2cc68cda1774b1e3e830a2a41d5e6ddc9e093e8c509143953e"
+    },
+    {
+      "catalogue_identity_sha256": "d6486aca9f0bfc5014227fa909af0bf9f146d296f7d7d2f1cf498f5462dac3b2",
+      "catalogue_position_zero_based": 545,
+      "native_chemical_id": "CHEBI:28262",
+      "ordinary_native_node_row_sha256": [
+        "d00518c7c8493f94c20197f9360691d154efb3bce3f34cad0c80090ac6786452"
+      ],
+      "owner_sha256": "c9fb820bee5f5f2336d9c911983bcfed35540b5073eab4330b53c7df200f239a",
+      "proposed_mim_owner": "MIM:0000951",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:dimethyl%20sulfoxide",
+      "source_key_sha256": "cdb60b37eccbd58c91a8352e10857c62be05bc5712a38400316c9fed67695364",
+      "sssom_position": 1060,
+      "sssom_row_sha256": "cb474975205bf5cdc6acecf57faec79b343d641ce417fc6ecbb8d5e9c6178b83",
+      "typed_material_rows_sha256": "9eb6c66d06f5016a44904dcbe9a8f6dea3b070ff72cb8baeec62fc3b429b53ae"
+    },
+    {
+      "catalogue_identity_sha256": "407bba30fa0428019fd4ea94be07df797fe84be250029b2c6104b113026e77fa",
+      "catalogue_position_zero_based": 456,
+      "native_chemical_id": "CHEBI:17170",
+      "ordinary_native_node_row_sha256": [
+        "712114597511efcc1e32fd75aa29e6f7603051ffced59143354c26dff50103bf"
+      ],
+      "owner_sha256": "a05d9e3911a52eb605c89c4f74fafc7f3ae28eb1aa2bdf088562f266ac81c865",
+      "proposed_mim_owner": "MIM:0000952",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:dimethylamine",
+      "source_key_sha256": "8925bbf0c17074aa42c323b1e56e239bbec3171b31961ce02fb670e5fea7c011",
+      "sssom_position": 1061,
+      "sssom_row_sha256": "66fbe12586224d73baf460f1cb79ec8673fe3ddf161f87241be2e2556ec0ba45",
+      "typed_material_rows_sha256": "d793099ddca1c0c7e9b7964993ac6bb8cdb69df3271fb9774c14f7598a38b287"
+    },
+    {
+      "catalogue_identity_sha256": "aa63e329c63457ecfa62dcc9870df9a546f7404448298c28ba9845dd70cb212f",
+      "catalogue_position_zero_based": 310,
+      "native_chemical_id": "CHEBI:46050",
+      "ordinary_native_node_row_sha256": [
+        "498f29a676b32cb050e5c5517cf84c3a3b13896deff58acd993c3b57b0247e80"
+      ],
+      "owner_sha256": "8f08554e2ec223b8c06cba8a8dc1a7e23f3f9e78743fd5cd7a68a7ff881629eb",
+      "proposed_mim_owner": "MIM:0000976",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:docosane",
+      "source_key_sha256": "ef6e82596905c7302086b9d10e901fdda9794bae9ef2560b91107a16d9ae84be",
+      "sssom_position": 1091,
+      "sssom_row_sha256": "26b943a0843d2423eea4b41d66b5fab467d1ef6aa1b42aaaa52257394f397b8f",
+      "typed_material_rows_sha256": "a31df3e417a893eaa1b4b8f87ee72ec91e158a379a07afcb9fc71d6da285b983"
+    },
+    {
+      "catalogue_identity_sha256": "7524b1bbefa7aaa21b9fb5c3c000631df3dd908c119f598b00c0d946032adbe4",
+      "catalogue_position_zero_based": 311,
+      "native_chemical_id": "CHEBI:28817",
+      "ordinary_native_node_row_sha256": [
+        "f7869518888d35140dee22c85bbe8e0ab014c87f0e934256890be970ae217f95"
+      ],
+      "owner_sha256": "f4c4e2cf32e802e2ef33d1c0323bc7c4a792266ff3bdbefaddb75f673fe3dc0f",
+      "proposed_mim_owner": "MIM:0000979",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:dodecane",
+      "source_key_sha256": "ba437c0faf987d86f5d5219759ca3dded85a9f736de8def73a267db0a60c816d",
+      "sssom_position": 1094,
+      "sssom_row_sha256": "a549765f2928405b4a1605d628bae3a513c758af61c59c93b61da7e62153f775",
+      "typed_material_rows_sha256": "f94f1b2781192c12f4f3536ae8e44034f22145524f8a8ccc4f52be4d450766b2"
+    },
+    {
+      "catalogue_identity_sha256": "74b65a0ccd86eb2508340f1af69dfc74b2d4c6bdb7a10ed0e4402a6608863142",
+      "catalogue_position_zero_based": 921,
+      "native_chemical_id": "CHEBI:18262",
+      "ordinary_native_node_row_sha256": [
+        "39bb466b5a9e17e0db334a90f1fb5fa30b35acd172da31cd4fb398aa19971497"
+      ],
+      "owner_sha256": "d5016e2aa7281a17adf3aea687950f74151c24b7467b223a77259b23a6ced4eb",
+      "proposed_mim_owner": "MIM:0000980",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:dodecanoate",
+      "source_key_sha256": "526d792de931d2f79e458ac7dda53ae44fdb040211e26e0a1266a141f513d779",
+      "sssom_position": 1095,
+      "sssom_row_sha256": "fde3282121dec01d5f01ec9ea6d08d15fe51bd517b187656e574b9cbe0912ed2",
+      "typed_material_rows_sha256": "e7db18d840d1ce5615aa5e3c9a93b85c1e0f4880acd4ec715f277e28fe86dec7"
+    },
+    {
+      "catalogue_identity_sha256": "b9ae5554f0208894c81069d09965617a44361ff237d695eb76def2607d5bed82",
+      "catalogue_position_zero_based": 312,
+      "native_chemical_id": "CHEBI:36020",
+      "ordinary_native_node_row_sha256": [
+        "c11be618bbdfc1ff4c5422084c0527a6ec4b13aa04bd128dae9d10e33c61da21"
+      ],
+      "owner_sha256": "efcd7eb86ce01912dc3abb0e9a7538a65ebabbbc46dbb47b81d7878f5a5290de",
+      "proposed_mim_owner": "MIM:0000985",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:dotriacontane",
+      "source_key_sha256": "2dded6ccdd848488bc199fd2fe3b9e034e6240115c3c6d55a30d76eac047ebcd",
+      "sssom_position": 1100,
+      "sssom_row_sha256": "21b7038e6a7d24e4d6c08af4850faaf27055ba97ca6d16cc3fbfaccb0bf8e965",
+      "typed_material_rows_sha256": "3e27f173b9c69d92dc8f25c34e4980a7d37c8e151c941f9c999539556098fd12"
+    },
+    {
+      "catalogue_identity_sha256": "fe7792c71a2db3b5af86719bcbbcb03ae1f50cbd7d40445c99ac4ee98ba076cd",
+      "catalogue_position_zero_based": 1211,
+      "native_chemical_id": "CHEBI:50845",
+      "ordinary_native_node_row_sha256": [
+        "43c28bcdeee3259b93bd5821d4f8180752a87699f5db34a0b2163a5e8ee2dfed"
+      ],
+      "owner_sha256": "560b57423e25195086f97c9f942117e1e01bdc8afbf427f1d536eb04d61a40d2",
+      "proposed_mim_owner": "MIM:0000988",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:doxycycline",
+      "source_key_sha256": "989c894452e93f9056b0d86bf89d44f187a565e572d34b28aaeda59abfce0b4d",
+      "sssom_position": 1103,
+      "sssom_row_sha256": "4d90468377c58b6af2d879e5811f643bf345fc5604a297b584e1eee280334a20",
+      "typed_material_rows_sha256": "0184a72fea792e4a42851ec1906a4bfbffaa35d5a9d5501525f4cb114b036ce8"
+    },
+    {
+      "catalogue_identity_sha256": "c33949a946f227c1ce27ffae22b7efc78fe7d342f34ee6ae7a5ea17b054fa1fe",
+      "catalogue_position_zero_based": 1107,
+      "native_chemical_id": "CHEBI:4885",
+      "ordinary_native_node_row_sha256": [
+        "00ea81243a9c8daf0dee2197731776331d055e011da0b7b21553e4db8c1826d6"
+      ],
+      "owner_sha256": "4cba4069704f908edc7efa6d9188d1cf108836b79c88aed842755a02fd7d0437",
+      "proposed_mim_owner": "MIM:0001033",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:ethionamide",
+      "source_key_sha256": "91f17b890d1a8bf96b0e0348fc6b380efb092185e22a389e14cd8e1d81b2c923",
+      "sssom_position": 1151,
+      "sssom_row_sha256": "95b018f44c29550a7e15932a76077c04d026a991c6ea23ba918a707df2e48fe2",
+      "typed_material_rows_sha256": "3eaa8171017027739877621df160b43509fbf254e38d0ce416cf9e2d2f7a091a"
+    },
+    {
+      "catalogue_identity_sha256": "617dc6bbb33b6884d448e26c0eaeaf15e2c110c59e48567b291e68d9adf0faa8",
+      "catalogue_position_zero_based": 984,
+      "native_chemical_id": "CHEBI:28266",
+      "ordinary_native_node_row_sha256": [
+        "777b4750a45a5d095495d82cf948dfe25f69aabbd084074dfcdded3685d553b4"
+      ],
+      "owner_sha256": "22071ef50e484ad105004eab52cf096bcf6bf2e76c3507dae7dcabebad4b5a05",
+      "proposed_mim_owner": "MIM:0001109",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:fluorene",
+      "source_key_sha256": "f39fd6009ff1b18d5114d6137093ef0ab9e9a4a4ff3fe810091f2a1f87e39b7d",
+      "sssom_position": 1233,
+      "sssom_row_sha256": "fe145931c97fdd2757f83d9e0c3e9725f4c7a5d94286d142162544bb2804fed7",
+      "typed_material_rows_sha256": "6be1db5845eb2870128e1c74fd68db1239c723e89972cb3abbf38f69845ce416"
+    },
+    {
+      "catalogue_identity_sha256": "1a1db8673c53be0e2d66144c3ac23c50513e8334bbca9e18008cdfdade19660a",
+      "catalogue_position_zero_based": 238,
+      "native_chemical_id": "CHEBI:16842",
+      "ordinary_native_node_row_sha256": [
+        "c737e9f5f1a7108d737aa4999f4aad3a84397eac0926cd279f9169ec64d71256"
+      ],
+      "owner_sha256": "a0c9e613e989e80f96f6636800ec265bbf736f02ba161db4d5f892a2c4514c43",
+      "proposed_mim_owner": "MIM:0001113",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:formaldehyde",
+      "source_key_sha256": "58be64791b43cedf64fe7af66f3b14f0c34d0f8f8a67f662859e8e1a460f7142",
+      "sssom_position": 1237,
+      "sssom_row_sha256": "5a4440921b602ad459c975cd3739ef6bf5b5c21f2afe2709720b0ca55c3f859a",
+      "typed_material_rows_sha256": "240e232082bb9d6cc88b79e13f059cf8a5293556a8325b2b9cc09b582041871a"
+    },
+    {
+      "catalogue_identity_sha256": "c0f8b76d3bdb993d742478c3375bade3214616ebbf425a3ce4fd19095c7bed9a",
+      "catalogue_position_zero_based": 68,
+      "native_chemical_id": "CHEBI:15740",
+      "ordinary_native_node_row_sha256": [
+        "9576d238a365b6622310564127e69ebfbbef013fcb1950c03246be4c76b30454"
+      ],
+      "owner_sha256": "f1a6fadde0a105e458c397a114051c62c2054baa11f2e10d17e206b89cbe58c2",
+      "proposed_mim_owner": "MIM:0001116",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:formate",
+      "source_key_sha256": "361fa0b25fca619622bc3df273d52ceb827719ad1233f0a482db01b6892315a2",
+      "sssom_position": 1240,
+      "sssom_row_sha256": "15707c253f0fe2ebfd96da739fe85db12b9f7aae1764a0e93a5b2ab449dd54ff",
+      "typed_material_rows_sha256": "3814f264c2ee1af6a9535051c04c001a41a3f64f688156b5c458418d65b121b7"
+    },
+    {
+      "catalogue_identity_sha256": "c194559db31e5ac1d11f377153a23922ea7825d568e199f96f069b0746addd4f",
+      "catalogue_position_zero_based": 51,
+      "native_chemical_id": "CHEBI:16813",
+      "ordinary_native_node_row_sha256": [
+        "283eb7f7dde64ac9a9d17c70190e6d57fe89b199bb3fe3f16f37900e8d3b692d"
+      ],
+      "owner_sha256": "91a2a362d246f735abbd31b3bfc88d4bde87e9b35681080ae09fab206e5e752f",
+      "proposed_mim_owner": "MIM:0001150",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:galactitol",
+      "source_key_sha256": "8bab7fd4e642b3586e5d1970ce36bbd40853c8072f43057e99fa6f45a2084c57",
+      "sssom_position": 1279,
+      "sssom_row_sha256": "7ef571ab772c24dc07ad33b61421676afa76a536c2910ec550c0fae6fafeb66a",
+      "typed_material_rows_sha256": "634f2bad71674c182cee3f4edaadc724e270c0fceb8f40547da5ff0ba662ee7c"
+    },
+    {
+      "catalogue_identity_sha256": "045d48d43d99f5811236852b3cada0a56afca26a9f7e3f8331b169c38dae261e",
+      "catalogue_position_zero_based": 621,
+      "native_chemical_id": "CHEBI:495056",
+      "ordinary_native_node_row_sha256": [
+        "fa4cc478d6e42cf463162f2891ef50b1d847ab95e6d805590770a1ee29697952"
+      ],
+      "owner_sha256": "74c5a129be82ff7e8a38e458901ad2bc8bd108a4404d72a81d7f296d5fe9d1ee",
+      "proposed_mim_owner": "MIM:0001161",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:gamma-cyclodextrin",
+      "source_key_sha256": "f7e5cc4908f677cebf0c78a478c212187fd7f90058e09fc9717a3bd897622ad8",
+      "sssom_position": 1294,
+      "sssom_row_sha256": "725aca48db4e76279b6626024acc40996d6e0088d871a7c9afaad6dce4fca71d",
+      "typed_material_rows_sha256": "3ad5d9dd1e14feb738c6d383d774d0cdeaafe2d10151f5ec207b45a42263d8ed"
+    },
+    {
+      "catalogue_identity_sha256": "c72b0e02ac7ed096179ad07685f968e3a1d6da2d494475c246a1a0b299182ad9",
+      "catalogue_position_zero_based": 267,
+      "native_chemical_id": "CHEBI:17859",
+      "ordinary_native_node_row_sha256": [
+        "171206b7c7a00dd85ade53222c38a81493666e9dd2e704f58389ffa0b8464453"
+      ],
+      "owner_sha256": "9621c19b65314c68932629a646b080e9003bec946d1f2cf92604a7f41032dd67",
+      "proposed_mim_owner": "MIM:0001201",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:glutaric%20acid",
+      "source_key_sha256": "96dd6501b2b35303d537f8760487a1bf937d851cff7569b1232038bd9f9b56ae",
+      "sssom_position": 1336,
+      "sssom_row_sha256": "ad292495249689128b6dc06c9ac79f606f03ec8aa168957cdd72ded51a06eb45",
+      "typed_material_rows_sha256": "ba8ebc61c44b92e76da4259cafc13435f41ae63fd527f8519189bfde5061eee0"
+    },
+    {
+      "catalogue_identity_sha256": "8f021e7b5f770c23ed066ce570511859467611fb25980f85c0392dc723e32bf8",
+      "catalogue_position_zero_based": 188,
+      "native_chemical_id": "CHEBI:29805",
+      "ordinary_native_node_row_sha256": [
+        "b980e07ad45c6aeb45f7bca01f645544c925e2aa47525fc2661a86b8696cfbbe"
+      ],
+      "owner_sha256": "7899f412790d0157d19f4c22344b1f8ea1916620691f363c9dbb24ae60caa321",
+      "proposed_mim_owner": "MIM:0001221",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:glycolate",
+      "source_key_sha256": "44a4f627145eba98a070da06ed153f7bdb0dd15a2ec8c7b76e398171cfc6c01c",
+      "sssom_position": 1361,
+      "sssom_row_sha256": "345925080804333dd399e93b546c11dfd1114ad9dd0ffe2820b4ef1f0fe14536",
+      "typed_material_rows_sha256": "de2f0a4ea485379676348d1e90501d799e5c4ed1788d839c2495f3c83c0ee07d"
+    },
+    {
+      "catalogue_identity_sha256": "df3a3779a6fc73f414664b9dc86bcc603b8f42463b81faf231a9b4f627e9b55b",
+      "catalogue_position_zero_based": 506,
+      "native_chemical_id": "CHEBI:36655",
+      "ordinary_native_node_row_sha256": [
+        "871afa25fc5f1062768e74626242474be2037ab453c8254e515f855aa47c168d"
+      ],
+      "owner_sha256": "165dba1dec602d052c7b0e21d7c9611f962aeaa5eb4dfdcfefcf2a7cf3c2d0d1",
+      "proposed_mim_owner": "MIM:0001229",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:glyoxylate",
+      "source_key_sha256": "616ae4746c4eb069a1c3af8100623add299ed4d92f438ad82437d876bdcea0ab",
+      "sssom_position": 1370,
+      "sssom_row_sha256": "3ce31a460d866d43469917de390122aed40f6751ab6a146b341e570288675bf4",
+      "typed_material_rows_sha256": "90cc0e25307d1e5b7a6dbe2b87ca345047f87cf3e0fe56eb6871d4a8b03d9d1c"
+    },
+    {
+      "catalogue_identity_sha256": "8dcca3b93b5ae57c8b9da1e9fa9b819b869f637fb9c159c4547fe0f30183e97e",
+      "catalogue_position_zero_based": 543,
+      "native_chemical_id": "CHEBI:28591",
+      "ordinary_native_node_row_sha256": [
+        "4af6d3d62477fc21d58fbade59f5f1804389f39dfc7519b82aedf23aa9e7b984"
+      ],
+      "owner_sha256": "d732f012a996bff66bd5dbdc566eca3f1195ddc9cf196c04aec1802456523c3d",
+      "proposed_mim_owner": "MIM:0001243",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:guaiacol",
+      "source_key_sha256": "fd8df9de76153bf01245cd6a1d59dc632a40a8837a2b53d8375330703586168b",
+      "sssom_position": 1388,
+      "sssom_row_sha256": "3fa789d2aace0a07737d262deb83f9a649d617138cc867de52545e06551e565b",
+      "typed_material_rows_sha256": "0a0ea13c8bddebed47cd0767d55a8afd91bc8997b07cc165ed9bbb6f31c1b21a"
+    },
+    {
+      "catalogue_identity_sha256": "577f840377c370cc6e893b15372ad0017dd37f6bf7ff88e6f72aaaac5691c7eb",
+      "catalogue_position_zero_based": 313,
+      "native_chemical_id": "CHEBI:32931",
+      "ordinary_native_node_row_sha256": [
+        "cd21f9e626115bde6840369735f30077adfe9b53ee64bc98b3e5361b0ce14279"
+      ],
+      "owner_sha256": "5d78faa5034d5a9b9cd9abc760b18e2a321873169a60fe83cd71e46235bdeaae",
+      "proposed_mim_owner": "MIM:0001279",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:henicosane",
+      "source_key_sha256": "67b9c4835c4b58a19e26f470e722555771dbb070aec8fa53d4cb07f1c15ba691",
+      "sssom_position": 1428,
+      "sssom_row_sha256": "225c2230c3bfa0d2b4b06446a19bfef0e3ad838cb6e50ede2c8a0b243cffdd8b",
+      "typed_material_rows_sha256": "dbdbfad9856974a4fad6ca6d3240fa7a56d7be2c3c8012e9c77e46f722cf1db0"
+    },
+    {
+      "catalogue_identity_sha256": "337edbef8b62c9cb49f79aaa1c466d0fc6a7366278ba6a58f90b036cba45a48c",
+      "catalogue_position_zero_based": 316,
+      "native_chemical_id": "CHEBI:16148",
+      "ordinary_native_node_row_sha256": [
+        "b37ca80a95bf5e6b43aebdf11db90471060d5aacf67d762e0f0893490b3a4bda"
+      ],
+      "owner_sha256": "2f2d86e2d9cec27ee52961a83783f866b5b03814181edcfc50a33842f9b755ee",
+      "proposed_mim_owner": "MIM:0001282",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:heptadecane",
+      "source_key_sha256": "78975f769bf7308b0795ce7b8ecbf04ada294270e43197c3ff52bceea7f0a284",
+      "sssom_position": 1432,
+      "sssom_row_sha256": "2d6d28e0436d6aa7d14ef6d8d157079987a98b9f5c63bef5006817c967d3600c",
+      "typed_material_rows_sha256": "e745d733f946d32534fe1f142033cec218f53a25364650c650fc472b7ffd1f8f"
+    },
+    {
+      "catalogue_identity_sha256": "95081fd6b16a03e34ddaa707d46ba18c963030bcfb3a838b63056b33c0ab15f7",
+      "catalogue_position_zero_based": 319,
+      "native_chemical_id": "CHEBI:45296",
+      "ordinary_native_node_row_sha256": [
+        "d64dccc85036983a0f3bed5664d9800264a3315562348fff53779f04c16acd11"
+      ],
+      "owner_sha256": "7c208e22df80e075109433cc8f79648336ea5fd5e4311038e9d410a02a0e2d79",
+      "proposed_mim_owner": "MIM:0001288",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:hexadecane",
+      "source_key_sha256": "1545728f9e09e4df613392dfb43413e183229593707b7e6f0b6659e75d5e74a1",
+      "sssom_position": 1438,
+      "sssom_row_sha256": "6e220f9bc9d8a9d39d3c3cfb16db205f7c2ba6dcda99396d4c195a4cb903c116",
+      "typed_material_rows_sha256": "1e736720467e770ea37405954844a7597f5b22bcafd9dc6105dc622a7b71b119"
+    },
+    {
+      "catalogue_identity_sha256": "3ba03b53f7c77b25043a0558054abc22e62d32de3ad2a38aa269f3fb25ecf505",
+      "catalogue_position_zero_based": 607,
+      "native_chemical_id": "CHEBI:7896",
+      "ordinary_native_node_row_sha256": [
+        "171147144e4e0ae1c16f44ab3267da635d1364c4f10b25c13ffcf3b55d9538b1"
+      ],
+      "owner_sha256": "3fcc89ca9b40ca23073a8aa9f9933ab80de7021bba7a5937b0dd8fef67c673af",
+      "proposed_mim_owner": "MIM:0001289",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:hexadecanoate",
+      "source_key_sha256": "3f5d45569678f070c82b1931cce8ebdfe8f3703a975d5312e861ec207133018b",
+      "sssom_position": 1439,
+      "sssom_row_sha256": "19ba78001db0a1bb5389c53bd912fb48b5fa32a6932b08e317a8cb02e75a78ec",
+      "typed_material_rows_sha256": "8f3866dcf34719c2f86e6242ef4d4e403e951b7978159b92db7d1b912c09eb0d"
+    },
+    {
+      "catalogue_identity_sha256": "0cfeaf066284e484993d49ba692862098dc5d0bc6fc01bb15b7258f342bf4e2a",
+      "catalogue_position_zero_based": 320,
+      "native_chemical_id": "CHEBI:29021",
+      "ordinary_native_node_row_sha256": [
+        "39c8d2548f13a6c0bb09a7bb86525cb6fa8313c502d29fb77acb10c999bbedc4"
+      ],
+      "owner_sha256": "71265c6180bbb92703e834cfc5550afc543f4639460ec8b56c107d51e0030e48",
+      "proposed_mim_owner": "MIM:0001290",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:hexane",
+      "source_key_sha256": "3eb8882edf512fc7a72f765b620a8995b876d815820f76e2986bc909e1914ce8",
+      "sssom_position": 1440,
+      "sssom_row_sha256": "8a774a5624613f3b8d8a987fdf446a26ddac528702443fe52f2652966fd36fec",
+      "typed_material_rows_sha256": "c3003ffa57d1ad70154ea7f7d8e06aadc853dd4ce13506a99285fe5f06b46297"
+    },
+    {
+      "catalogue_identity_sha256": "59ebe07f4ccc12c27649128bb23ae0793f94f12900b928a0a24243b31cb680c3",
+      "catalogue_position_zero_based": 70,
+      "native_chemical_id": "CHEBI:17120",
+      "ordinary_native_node_row_sha256": [
+        "a3b65a7803e639b0749758da8dd00d1fa7f4397cee6fac2449083d88a87c4393"
+      ],
+      "owner_sha256": "b2617c1f4f26a0d9be1960b46d07aa534837894dc590d34a6eb448ddeb45a964",
+      "proposed_mim_owner": "MIM:0001291",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:hexanoate",
+      "source_key_sha256": "8697f8861424660c6349e4ec1afd8f63d9870b6936dbb90777c48a1c2710617d",
+      "sssom_position": 1441,
+      "sssom_row_sha256": "ccc9f09f448501f6a6df286c45a382d3319f806030499b0cd62d861ab0d2d950",
+      "typed_material_rows_sha256": "651b3b79c044ee713a6ab1fc6559f1e4177318688e8db14a91efce6ec1c80434"
+    },
+    {
+      "catalogue_identity_sha256": "803310ccbd8eafe4e2a3fb6938cb62f813704bcc3a7ff00447ddbde3228f7f7e",
+      "catalogue_position_zero_based": 643,
+      "native_chemical_id": "CHEBI:27612",
+      "ordinary_native_node_row_sha256": [
+        "8d571c61305b3aa712c982d453ad9d599e7f4c92151da1ee29f630c945302434"
+      ],
+      "owner_sha256": "4663371ac03fc6734a714a15fb044ebe231eae74365b843f997c8f88a2a8a8e8",
+      "proposed_mim_owner": "MIM:0001305",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:hydantoin",
+      "source_key_sha256": "5187a4d447434d5ce4deff68cd96fc9de4325d483212dd6ea58ba7786d7615aa",
+      "sssom_position": 1457,
+      "sssom_row_sha256": "a8190f81ebd2a7910ebbd0496c78cea9cce9bbc1a1dd909d69f29bb808747455",
+      "typed_material_rows_sha256": "9776a6d27cc7f167644a2e3a016e92146c4b0c799eab940afc30787257848222"
+    },
+    {
+      "catalogue_identity_sha256": "5ded98d630b2258711be4aea274412691ac4d44951437f22d6c149e1c2ca4679",
+      "catalogue_position_zero_based": 322,
+      "native_chemical_id": "CHEBI:43619",
+      "ordinary_native_node_row_sha256": [
+        "c5308a006471ec0dd1b9d7494706deefa4ec930c768d3ddb43c7c1d2d7502fb8"
+      ],
+      "owner_sha256": "61165e070054dead5246d563494e1eb20040a0a19e15df39c02fbf94eb089c63",
+      "proposed_mim_owner": "MIM:0001328",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:icosane",
+      "source_key_sha256": "719d2bbbdcc45b371b171c1bb66657b1ad70ffcca2211cb31ff9fb67b1a7eb50",
+      "sssom_position": 1482,
+      "sssom_row_sha256": "b81527c0239417e75aaadbe394ba9beceff4e2e6786ff76404deae0d978ab427",
+      "typed_material_rows_sha256": "6093644265dcf9ebe6ff4fa87b98648a26c3a35c883226e577609a6d612e70ec"
+    },
+    {
+      "catalogue_identity_sha256": "c0f6043fe8ef07f4bbb9e0028f185c5ec6e3b063737b307e5fbd9a7999196dfb",
+      "catalogue_position_zero_based": 1018,
+      "native_chemical_id": "CHEBI:16382",
+      "ordinary_native_node_row_sha256": [
+        "58fe7f8cce7f8a23c9be68697e03fe8c9c9000908324ea5e3da164461324b061"
+      ],
+      "owner_sha256": "f84e2903b737817214e3f38154b8984a857505a3f1a116ad14b077676104e16d",
+      "proposed_mim_owner": "MIM:0001346",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:iodide",
+      "source_key_sha256": "93a2a5abb175005f34609b4a2b168694582320b9f034b43f845f8d5b7ca08d51",
+      "sssom_position": 1502,
+      "sssom_row_sha256": "6d68a37eb3dd5967ecd27ac20cf2332d2d633e284209513a3aa6b9f3e5196b38",
+      "typed_material_rows_sha256": "24928532d632a12d1050d7f15805f2f27dd32a4966dc7aaec6441d9c45e36d9f"
+    },
+    {
+      "catalogue_identity_sha256": "900d3a9c60c79476115ea4583e97c4881806d6e4ae0505de95badb7378326b1b",
+      "catalogue_position_zero_based": 403,
+      "native_chemical_id": "CHEBI:48944",
+      "ordinary_native_node_row_sha256": [
+        "c587766aa48007167d6ed93b2826c9257e6286993830bee22e04e80cba5895c9"
+      ],
+      "owner_sha256": "6d13e960563dcf9abc05853a6c769803d3be82bf400677e5e7558d4f51e1fc20",
+      "proposed_mim_owner": "MIM:0001356",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:isobutyrate",
+      "source_key_sha256": "049fc9257ae97b1259d1c7c2b1e413145fcddc696471fc23fd50745df7c0f29c",
+      "sssom_position": 1511,
+      "sssom_row_sha256": "fec2b2d0d5ede7ceb3cb0dadb0ccae67e5d6b5e4762155aa8ac36678cdf70b45",
+      "typed_material_rows_sha256": "087e76ce61850fa403a5e9ccf443e70d6ae057aa6b65bbbd9e73bd81beea578d"
+    },
+    {
+      "catalogue_identity_sha256": "108db61552fa17ea7c0833ee9e37490ca30559ff897c32357775d7eeb1f06a47",
+      "catalogue_position_zero_based": 1090,
+      "native_chemical_id": "CHEBI:17965",
+      "ordinary_native_node_row_sha256": [
+        "37bf23ae4f0e2cff2ffe8a57a568b092fb937666d83bd843d961f1801cfce4b5"
+      ],
+      "owner_sha256": "9c519f78c16b0acf497c4a8ba03a24eb47abf31512dee003881aa90ec5f6732b",
+      "proposed_mim_owner": "MIM:0001363",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:isoorientin",
+      "source_key_sha256": "e751b785e4447d962ba8b81cafdde4af5a355569979573e4f9eb0043c1e6d5e0",
+      "sssom_position": 1518,
+      "sssom_row_sha256": "916676e3bd77c2d2220dc8c93152346cbb2c36fb7a5d09f7e25b5e82612886c1",
+      "typed_material_rows_sha256": "45823617f7e42d030f5802cd12e34dd56a3c8bdde382d6e56d2a7cfb75f4c9e1"
+    },
+    {
+      "catalogue_identity_sha256": "693bddd11f658ecbe66f931e969adb5782e0cab54ae566fdac296672fcd0dea9",
+      "catalogue_position_zero_based": 406,
+      "native_chemical_id": "CHEBI:48942",
+      "ordinary_native_node_row_sha256": [
+        "37a640543b1d1b2e8989442915bf545920186307a3f9096f3ee3c08d05b98a5d"
+      ],
+      "owner_sha256": "fdc518b246a8b2636c766b53c08cb1f34114d8997836387448acb8e3c04403f9",
+      "proposed_mim_owner": "MIM:0001368",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:isovalerate",
+      "source_key_sha256": "e7a4278945d75509befaaecc9684e950cd7278c2d1b95ab1ca1f0b3249a1418d",
+      "sssom_position": 1523,
+      "sssom_row_sha256": "2d9781b133981e315ff8c7d3a524ce7b02ac6f0a284c6e3e9fb4c5fd97170ce6",
+      "typed_material_rows_sha256": "72d2f8a510911672d9d9e5e791059c2cf4b8d21816058ebd380c7863c677a67f"
+    },
+    {
+      "catalogue_identity_sha256": "d9b6b3230173464e3f066c6f7403dc96567aac0592fceef46dd9be04d868b580",
+      "catalogue_position_zero_based": 1091,
+      "native_chemical_id": "CHEBI:18330",
+      "ordinary_native_node_row_sha256": [
+        "2eaea92271cde465eadf82904dde30c930a387af38ebcb67077f62865f9e99ec"
+      ],
+      "owner_sha256": "c6384a7134c8f0ad1ff0a5e77277c247c7cbb33e4b97a0db8b9483e594d4b475",
+      "proposed_mim_owner": "MIM:0001372",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:isovitexin",
+      "source_key_sha256": "370057b03ba14bbdccb03f4a7c02289351601ae7decb65a9bde91b9b50abdc07",
+      "sssom_position": 1527,
+      "sssom_row_sha256": "c9af0f58353eca34d337dcd85afa817635c53d5d31045dee5efd6748e0b377ac",
+      "typed_material_rows_sha256": "2e496cfde76553b42c991b00f2aed512b8b57739a0c7b551b644b4472759dfcd"
+    },
+    {
+      "catalogue_identity_sha256": "ede179e44a4576fb930a020ed953385094aef45bfec889509e9c555ec5860c32",
+      "catalogue_position_zero_based": 622,
+      "native_chemical_id": "CHEBI:75323",
+      "ordinary_native_node_row_sha256": [
+        "5406abda616cf9d243facea65a62dd049ca074bc7edf68265d5bc30f60f3ade5"
+      ],
+      "owner_sha256": "2f84cc32a8da4b6cd8f99c05bedb20a8c857f678cc43469995bea4dbc923b571",
+      "proposed_mim_owner": "MIM:0001494",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:lactitol",
+      "source_key_sha256": "9065aa4a4283fe20cb99d6d65a117b03ed113a34c5afb591f8756fa4a7d06d37",
+      "sssom_position": 1670,
+      "sssom_row_sha256": "d919df40f2ba10071d7c4ca34c3b54c9140e8a07f86206da0e74c4b6d7ed9270",
+      "typed_material_rows_sha256": "a62b1b7446a122838d16bc7ad3696ebb3b005e9f90cff41c082d26c8819dbb61"
+    },
+    {
+      "catalogue_identity_sha256": "4d154cdd9621a7fe36dd786c8ca3bea2abb39ef9c09fd50ebe9aaea1eca7ff3c",
+      "catalogue_position_zero_based": 237,
+      "native_chemical_id": "CHEBI:6359",
+      "ordinary_native_node_row_sha256": [
+        "70b406e769969a135eb6248f4ccd51cfcbe99e136e42a2808b1ea2f59edf851b"
+      ],
+      "owner_sha256": "8249fcce6b5afbcaa7d1525912285a8e544e88775e758b8679ec904ba87db484",
+      "proposed_mim_owner": "MIM:0001502",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:lactulose",
+      "source_key_sha256": "04edd3787623a638cb59efb215100cbee1f80120dc7b494de970cfb08056cd63",
+      "sssom_position": 1683,
+      "sssom_row_sha256": "89b719a7dbb4f95ee5e87555ec748e7fd8831b0dbbad10d821529ca3b6fed945",
+      "typed_material_rows_sha256": "caa8ae5ddfed67c974e1ea032d9fdfe8780f1ace0374573803d2a5ea026c543f"
+    },
+    {
+      "catalogue_identity_sha256": "0e41078bbc8517b9353a6ae179609b98464ef181c9cf48806b4516eb73ef14c7",
+      "catalogue_position_zero_based": 960,
+      "native_chemical_id": "CHEBI:6472",
+      "ordinary_native_node_row_sha256": [
+        "2d79a1a55e8a9ccf9c5d7ddef7484e923e9905660f20bcf6c061ad3d00be8962"
+      ],
+      "owner_sha256": "bac01b513ff3ffe1e57b6a4df398bcdc9952f23903ed0cf15d6f4a3a24d767c2",
+      "proposed_mim_owner": "MIM:0001530",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:lincomycin",
+      "source_key_sha256": "7ac0b191c9deb4b59c23a6cb2c09da9da7d7d168b1e2e3878f64280a1896dd5a",
+      "sssom_position": 1714,
+      "sssom_row_sha256": "80212a2eb3f10642a9877969689dabcd217249a36dce65baa75b5925086e91e9",
+      "typed_material_rows_sha256": "79d09f3301e48cd915eef30f24625aa7e00d5d59ad0524e9ecd483047f3ecaaa"
+    },
+    {
+      "catalogue_identity_sha256": "56f4310cdb7e7e36b7ca86f01717e8376b39965ff7a06e24ade8df294a69b2fb",
+      "catalogue_position_zero_based": 345,
+      "native_chemical_id": "CHEBI:48537",
+      "ordinary_native_node_row_sha256": [
+        "18316e48a1a9588ce1787271d46ad27bf3563a3d15104bcb784e29cfa085b6e3"
+      ],
+      "owner_sha256": "8a72898053ef6168b8955ad9820eac6cad4fe755600611f84ff918f9dcdb195c",
+      "proposed_mim_owner": "MIM:0001578",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:malonamide",
+      "source_key_sha256": "6fdae4d4a33f986075b8f770349d5a81e1c1c73d58ea50f35be89620d16493ce",
+      "sssom_position": 1768,
+      "sssom_row_sha256": "e13a30560ae949bfaf55fafb7534ebe5cb7a9aac51b049b55a1e2dcf982b511b",
+      "typed_material_rows_sha256": "f4174d787e11503195eb465c4e0066d2ce42d1714e1d72ec516f36e667b8c9bd"
+    },
+    {
+      "catalogue_identity_sha256": "d486761103ad50c0562c6359fe06237ddb209810d376487a0bd6b5fed97fb74f",
+      "catalogue_position_zero_based": 281,
+      "native_chemical_id": "CHEBI:68428",
+      "ordinary_native_node_row_sha256": [
+        "daf27ab040d7b7318faf4af3f5c7f2da9db7b18388203573901244a1971ea626"
+      ],
+      "owner_sha256": "1b84233a8bb11047514e15d8a95fa4d40f807f2751eabb89d33bcd698b127286",
+      "proposed_mim_owner": "MIM:0001587",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:maltitol",
+      "source_key_sha256": "bab7d80e729e02fb07cf4b88373c2fd7e98da454caad338e6072c5842c97f143",
+      "sssom_position": 1783,
+      "sssom_row_sha256": "6e5b21dd3c16d026349962c13078806908bd704b6140b0ca3d512d80718843eb",
+      "typed_material_rows_sha256": "48d29b4513a92c0fa3a92eb1267d0b7eb256daeb5a2d53d72253444523c88585"
+    },
+    {
+      "catalogue_identity_sha256": "9aa7a25f5a473f0c282c74b448054ace3e6aa8f0023514182fc9737690925cbf",
+      "catalogue_position_zero_based": 474,
+      "native_chemical_id": "CHEBI:74611",
+      "ordinary_native_node_row_sha256": [
+        "9310f1cf5dd6981f9ebf9b6e405ad973011231f117a5c59ab8ee8d114f576e8b"
+      ],
+      "owner_sha256": "827f7a6434d569db97b495b74bd59a377f4dfe933b3ef21fefddbf02dae3fa37",
+      "proposed_mim_owner": "MIM:0001646",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:methyl%20%28R%29-lactate",
+      "source_key_sha256": "77bf955af1fe2079a6161ddefcff455307aa08ab06b27bd39e1db6ea97ab3003",
+      "sssom_position": 1850,
+      "sssom_row_sha256": "f28b7bf28dc5fa4239bfc99122c0d7ec183116ff67bc74049162ba81510987c3",
+      "typed_material_rows_sha256": "79602dafa156a458f7781a09be92ee6f7476f1aa64f8591112a59412b4628237"
+    },
+    {
+      "catalogue_identity_sha256": "9df169aa0282d0ad0256c46795afe9e3b373b7baa309d4435999e6a5af9de0b9",
+      "catalogue_position_zero_based": 47,
+      "native_chemical_id": "CHEBI:43943",
+      "ordinary_native_node_row_sha256": [
+        "90ed7640ba6dad0a0fe1517da074ec63e39b3657e63b06eaffc86764ff6ba08c"
+      ],
+      "owner_sha256": "eb62db530da52e5f04c40e93e73ae8c7e8c55e05e0ad975aac87b28743b88556",
+      "proposed_mim_owner": "MIM:0001650",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:methyl%20alpha-D-mannoside",
+      "source_key_sha256": "207c570e445c7af6e9dca2376c7bc7a05d5247737552822af6337726399cdd5c",
+      "sssom_position": 1854,
+      "sssom_row_sha256": "bd724a286f7ad1b4100a5bd6309f790b9155dac8a56d874b67d3098718de979a",
+      "typed_material_rows_sha256": "19fbbeaa3794a3673f86b8c0ff6ece8a3149ca5da3810266eac5a3901bf471a0"
+    },
+    {
+      "catalogue_identity_sha256": "9ea1c02c5b494f0e1f8098254fa9a8ae3a1aaf7eeba95c89ef1ac220b6cce9d0",
+      "catalogue_position_zero_based": 227,
+      "native_chemical_id": "CHEBI:320055",
+      "ordinary_native_node_row_sha256": [
+        "c34540d3623c534120426de9eb955f08d4be0fff9696cc5a8bd6ff1efa76df99"
+      ],
+      "owner_sha256": "e884338c7ab59403e6aca46f9d650b7e8e716523eaf8362c5ff94605bc7bf705",
+      "proposed_mim_owner": "MIM:0001651",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:methyl%20beta-D-glucopyranoside",
+      "source_key_sha256": "04ed13ac76586b8be44c9e07d2e4bd262bf5ba758960515173faec168a28c4d4",
+      "sssom_position": 1855,
+      "sssom_row_sha256": "7e74af6bfcbe108b430008076066416f9c183659ba4c447dc01a7d2bf5ec343a",
+      "typed_material_rows_sha256": "68a54cbc801f587fe226d622320bc007cafbdc4c138cd0f626360303d378213a"
+    },
+    {
+      "catalogue_identity_sha256": "42ceba804e7dfb34fbc5343a16c2829168921d7dabe0471c4f7230af127f6f6c",
+      "catalogue_position_zero_based": 55,
+      "native_chemical_id": "CHEBI:74863",
+      "ordinary_native_node_row_sha256": [
+        "d52080e155f1cdb3f8247cb88acf16f3531ac1af0e10aef80a14b5a2272a75df"
+      ],
+      "owner_sha256": "441ed02907fb467895c5cf4abcd55c4975ea0169bfbcac294136ad7072557c72",
+      "proposed_mim_owner": "MIM:0001652",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:methyl%20beta-D-xylopyranoside",
+      "source_key_sha256": "8eb8bcc6f38683c0ccac1bbb2e0aa84c006153d901e9a3578cd737e0f60a6dc2",
+      "sssom_position": 1856,
+      "sssom_row_sha256": "2bf3fb8229b220f2bb03c005c95f2c0612576653ee66ac3a836b2a9636f68195",
+      "typed_material_rows_sha256": "af88ad485b03d22598796ea1fd5a4a1d74723ceb92c6f3bd63008c3d1799bcdc"
+    },
+    {
+      "catalogue_identity_sha256": "33a640385cc10115cd4f994bbd495fa2d0aa91a082e568362b35f6915bbab533",
+      "catalogue_position_zero_based": 143,
+      "native_chemical_id": "CHEBI:51850",
+      "ordinary_native_node_row_sha256": [
+        "821fa789f5d94b7d51c906b6b2b9e864d15ccbb16f5da17e0dcf49be53763fad"
+      ],
+      "owner_sha256": "cce8325de4f3c01c1a2856fbd97e81f6818c1ad93c44bdfd47a560848e95660b",
+      "proposed_mim_owner": "MIM:0001657",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:methyl%20pyruvate",
+      "source_key_sha256": "44f81f34edbad30038b5220dd8769db73f61c5876dd2f7eb0b892bfdbf4d77e4",
+      "sssom_position": 1862,
+      "sssom_row_sha256": "b907ba0bf0b78d4acac236697b9c8387fe69cf27ffcf5f6e8edea76ec4c2a0db",
+      "typed_material_rows_sha256": "44de4fdf3716c319a2b980abb96e0cd37491d4abf25a07ce98cd609e93fec1bb"
+    },
+    {
+      "catalogue_identity_sha256": "0b19af329244d7fe2af5f900fc11a23bd0ba36962537925fa49794a8c268da91",
+      "catalogue_position_zero_based": 427,
+      "native_chemical_id": "CHEBI:16830",
+      "ordinary_native_node_row_sha256": [
+        "e14a465b3c1ad1db4b5d8349bde1d0bbb6692cd1e25d8372ead0757528b91e34"
+      ],
+      "owner_sha256": "fc00e5ca0671d778d98b1229f30f516cda371d579d945a4f2228461263da2b82",
+      "proposed_mim_owner": "MIM:0001658",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:methylamine",
+      "source_key_sha256": "a63258cd674990c6e9fb6ac1bbe0cf0b95943501b11e2ddc9dd54867dff3e4bf",
+      "sssom_position": 1863,
+      "sssom_row_sha256": "9f593cb9efc9f76e8267b2dabef8179be7dd0e154fec3fdcca0be6fd233cf036",
+      "typed_material_rows_sha256": "12064fa846e6772d9e313bf0352ec5da903b1f28733e9c3761ff7c3f64f4bd71"
+    },
+    {
+      "catalogue_identity_sha256": "a8a1b8c7028d45f8cfaf8c3d1a89b97a1de1abc8a3ded4beaf6591388714aefc",
+      "catalogue_position_zero_based": 1212,
+      "native_chemical_id": "CHEBI:31845",
+      "ordinary_native_node_row_sha256": [
+        "a33363277c1c33a30013209bb315c3269728ed07e1dbc15a8c795ea909de713f"
+      ],
+      "owner_sha256": "c625f930e4a62bbb03aa8b2fe5e23e3f2b78644c0fafb16ebd874219b5388528",
+      "proposed_mim_owner": "MIM:0001686",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:midecamycin",
+      "source_key_sha256": "6b91c0a98f5659e1a32ff09d423246a8297e6ed2b5f81af0e2cf1121a0b0df93",
+      "sssom_position": 1895,
+      "sssom_row_sha256": "c4178f7c9137df38475c0d1643cc4cb5ad15dc2a491d80e167fe0048f93ff297",
+      "typed_material_rows_sha256": "5a770e87c2010a8eb971fc214572ef6f93bcdead073920a0c168a84901d9037f"
+    },
+    {
+      "catalogue_identity_sha256": "c7d04266e22c46e222026c8cc6b03e8876d6b171a57e0f2bb6801d5a0d3c89c0",
+      "catalogue_position_zero_based": 144,
+      "native_chemical_id": "CHEBI:75146",
+      "ordinary_native_node_row_sha256": [
+        "089659fcbb23a50c8b1b3bfbff72148c66cacb7ca2f3ae6e9c593b2256a49a36"
+      ],
+      "owner_sha256": "3e16ea77b13748382c7a923d2b8b042e4a263deeb908cbcb5e1cfc21d2b6913d",
+      "proposed_mim_owner": "MIM:0001721",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:monomethyl%20succinate",
+      "source_key_sha256": "cdd24a64e621afe6b436304e92970f9dd5955957c1abc8ff65b2da536502d0d8",
+      "sssom_position": 1930,
+      "sssom_row_sha256": "0b9f6f7d79a7f802d243d47860eb0c192fc5ba84c4d301d9d2b1b1184551ae86",
+      "typed_material_rows_sha256": "a9c42be4ba2fc476696155d923e14f7cde9b08494cf9f88d595682ec9dc971b0"
+    },
+    {
+      "catalogue_identity_sha256": "449ae4dc363c7de868029a6d774f6e82c0edcda316b5c79353b167af848b046b",
+      "catalogue_position_zero_based": 16,
+      "native_chemical_id": "CHEBI:16301",
+      "ordinary_native_node_row_sha256": [
+        "4b2f20b78e6ffce359743d9c2bed9f806b3bd2d777ad0f683bf1ab07f8b1ec3f"
+      ],
+      "owner_sha256": "ace082613a6b0541ed06959802fae03bbe8959301453492b4f8f0aeeb49a162d",
+      "proposed_mim_owner": "MIM:0001904",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:nitrite",
+      "source_key_sha256": "6a7c50311ef723e57c68033a8b6e9405a91dd333b6dde3da573207f803e6463d",
+      "sssom_position": 2121,
+      "sssom_row_sha256": "5ad2e616206ee189f69a7198cf19c92a472200320bcac047e53a1c58533fe80a",
+      "typed_material_rows_sha256": "bc53a714a441511f34f32153afdab958757786fac64acf68d664829bfd1b5d57"
+    },
+    {
+      "catalogue_identity_sha256": "169ab5f87c82e64cd92cb7954ec475de4db2c92d7050195fa1a3c42fc8fb5235",
+      "catalogue_position_zero_based": 328,
+      "native_chemical_id": "CHEBI:17590",
+      "ordinary_native_node_row_sha256": [
+        "26e7e0a47bc5f85e17e186dd9c92b9e115fdf0c9ed2b1687e501fa04ff8b528f"
+      ],
+      "owner_sha256": "eadbd92511f6c01cb43cfe0403f1590a32a16d129876236fa0fbc677b3354443",
+      "proposed_mim_owner": "MIM:0001939",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:octane",
+      "source_key_sha256": "5f25e35cb71135de46b70d6c64388c6115a8c5d94d291e8e96cbc95cb7c3a825",
+      "sssom_position": 2156,
+      "sssom_row_sha256": "3213ab984938c3bced3c24deacdad52d9540e9f5099a790365f5033e77d09e89",
+      "typed_material_rows_sha256": "c6fc7c526d9bf58ef00168ef398dd6805bce4ece9e9d2f3467b8e50e89e261cf"
+    },
+    {
+      "catalogue_identity_sha256": "55138973f6a3cc8011037a2d3f07ef01e4b049837744fe69e7d711e4410a04ef",
+      "catalogue_position_zero_based": 1216,
+      "native_chemical_id": "CHEBI:7809",
+      "ordinary_native_node_row_sha256": [
+        "1ffae12c6861d754279c05a2477e28f6e668a4ec465accb90753e1d0bcb96e73"
+      ],
+      "owner_sha256": "85e3e6c6e3103f6f96b44c7479e3abb779f75c805e796fe59dc43239494fd355",
+      "proposed_mim_owner": "MIM:0001953",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:oxacillin",
+      "source_key_sha256": "0dfa3c6f6aa60697b71184cbd35bf748dfb5dc1cb2d37b6dbca81a3645456c25",
+      "sssom_position": 2170,
+      "sssom_row_sha256": "88d06dfe4e15e3d0fe5a6184675566f330394aa485419f145864ad065a48e108",
+      "typed_material_rows_sha256": "1ac36497e7c73399e15177814ad6e53c373bdb9b5d5a36445862bb6b43503a0d"
+    },
+    {
+      "catalogue_identity_sha256": "89b263ccfa1bc99e145c95c5ba9f4476bbe0516d26c6391e00a9fa8b8a2467db",
+      "catalogue_position_zero_based": 219,
+      "native_chemical_id": "CHEBI:28851",
+      "ordinary_native_node_row_sha256": [
+        "97fdab4c82ffc51285f0af8cd1bd2fd6ca1cf81ef4ac2382d752f361218fde0a"
+      ],
+      "owner_sha256": "39ab9eaf9895207d1d73f07c134297fc18cd0af7f92fbfc5fd1fe1c4c4ab3d05",
+      "proposed_mim_owner": "MIM:0002023",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:phenanthrene",
+      "source_key_sha256": "4950b19e5820c4ed2583ab7463f61c703ebac62947d35c626ad13f991e8c627e",
+      "sssom_position": 2248,
+      "sssom_row_sha256": "db8c7d7fa2b49bc6fb52183e670d26cb901092fad463714461b401b98557afe0",
+      "typed_material_rows_sha256": "57a888ae1a92bf0ba99813d825faa4af657baa05312d3545a729ff50b4fc020d"
+    },
+    {
+      "catalogue_identity_sha256": "c0cbe98b3b06711fcfaa72fcc66994b9819ae43739ebb427cf8b4df7aa558192",
+      "catalogue_position_zero_based": 530,
+      "native_chemical_id": "CHEBI:18132",
+      "ordinary_native_node_row_sha256": [
+        "27d4e5f2de1aec704e6bdb5e4df783090277e748b83b51fcaa5798b64de09d96"
+      ],
+      "owner_sha256": "65cc1febdb54f352529ca7750e990a3d22c724f0d94ac23d42bcbf744dbf438a",
+      "proposed_mim_owner": "MIM:0002044",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:phosphocholine",
+      "source_key_sha256": "c2ba633f881d6dc187783145a3cba49ec0cd9ebc2f5442dd9f1dc43764dabb20",
+      "sssom_position": 2270,
+      "sssom_row_sha256": "75cd66ad6e6c683c7856df7cc19171f59a1d2697b1e03b2aaf08d38149d95098",
+      "typed_material_rows_sha256": "a689dd8733c8b863ebb37021bc76a2d34bc8c1f0021832cd63a5e40c9b771646"
+    },
+    {
+      "catalogue_identity_sha256": "08f0ecaac37f7fd7dac8002ae7b125fad78d037a4c8ba7d5de372a05d040813a",
+      "catalogue_position_zero_based": 346,
+      "native_chemical_id": "CHEBI:45422",
+      "ordinary_native_node_row_sha256": [
+        "ee2a0fdc08159b4615869c161f5d6137ff9dcc45410ec6cd1f32e5b1f3649bf6"
+      ],
+      "owner_sha256": "9695a4a3b9e6258f7a6fe9725020567c581f08519dcda515ae15e004aa8303f3",
+      "proposed_mim_owner": "MIM:0002126",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:propionamide",
+      "source_key_sha256": "8aeea5b4eb3d61e911594db5a1aab113fe22c1dcd6f74846c232165741723c1e",
+      "sssom_position": 2374,
+      "sssom_row_sha256": "e21f5dbf798879b171a1343d9227cc90146a46a62af31e18f9b7f1341849729a",
+      "typed_material_rows_sha256": "2981a7c3d25b8964ebec38c3ab4e4a9495470c9f1bc1af8c31d7d642e355370c"
+    },
+    {
+      "catalogue_identity_sha256": "cf27de41184c8fc321cc7a0fd4e75af538dd7e60d676a1908290ddb7801b1442",
+      "catalogue_position_zero_based": 148,
+      "native_chemical_id": "CHEBI:17148",
+      "ordinary_native_node_row_sha256": [
+        "af6e00d1f281c80b27eddeea57ca6f7aa0fa52fe006617eb72c0dc161ac6133f"
+      ],
+      "owner_sha256": "70024e967df74f8fd96cca15e942790c10103edc1dc9629531f0674f7dc96e31",
+      "proposed_mim_owner": "MIM:0002143",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:putrescine",
+      "source_key_sha256": "4516335d54b42b5f051f26188ee99a0021111772e742b08578af1d34766bd729",
+      "sssom_position": 2393,
+      "sssom_row_sha256": "66294e27d75b571cc967a7eb0aa8edb3ae376da8c8d90ad81f2750fd6dba4be1",
+      "typed_material_rows_sha256": "666a14cfeb934a572f96fa7bfc31f2b093d1e8d571be7ef01f4fcfb594c2954d"
+    },
+    {
+      "catalogue_identity_sha256": "c785625d5d15df95d31147a18109b5291c1f02cb2e2ce7fd7a5635cf09f10805",
+      "catalogue_position_zero_based": 985,
+      "native_chemical_id": "CHEBI:39106",
+      "ordinary_native_node_row_sha256": [
+        "a26a0e918e50f698612fbc1dc70a311140a7836a0ae644507bbd8ea3463bb1ea"
+      ],
+      "owner_sha256": "478f0681e19a0b66fec9d18fa71020eaf1b6fcd9055027a142d6176a96288a3f",
+      "proposed_mim_owner": "MIM:0002147",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:pyrene",
+      "source_key_sha256": "7e990441763f9679a60d6ad8767ab0a5a11c368d3582e6a907aac9d02e0d0e36",
+      "sssom_position": 2399,
+      "sssom_row_sha256": "a042956c0a99298a88353118b957d1b51fade633da9ce681134057d604a7971f",
+      "typed_material_rows_sha256": "45ee752c99a41e7144a19c17cb233ea85cb0686cf6aae5a7b8102a4e351dcb3d"
+    },
+    {
+      "catalogue_identity_sha256": "8753e0a151e83a1b1fabf2c179f0b86cc72834842bcbae6c35d03f2a0cbe4b49",
+      "catalogue_position_zero_based": 90,
+      "native_chemical_id": "CHEBI:15361",
+      "ordinary_native_node_row_sha256": [
+        "8af9d2eca6e2b36f81e193c3649bdecf89b9a936136ed59ff8d2a1503beda52c"
+      ],
+      "owner_sha256": "c4edc3b07b3c6eda9ab425b50f4b0f8814d0af2164dfb0b4338b513a0822cfe8",
+      "proposed_mim_owner": "MIM:0002165",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:pyruvate",
+      "source_key_sha256": "5e3d934b8198a3b8bc937f2c7ca0c9fbc3ec73efa5a98c7b8a3fa60c2c3fb3df",
+      "sssom_position": 2417,
+      "sssom_row_sha256": "f4141e739e3dafd1b0f9b755798956ea7e031a1af1fbccd3aba6699a212b4363",
+      "typed_material_rows_sha256": "8b3fa684f8322f9ec6676c0e3943508de1c92b775518f0db2e92f37014133d74"
+    },
+    {
+      "catalogue_identity_sha256": "548c91808f3744c672d1813251aaee72ee21782d2006011b9e2eecf12fb79095",
+      "catalogue_position_zero_based": 1114,
+      "native_chemical_id": "CHEBI:16243",
+      "ordinary_native_node_row_sha256": [
+        "810d1445c1a363070655263042a324d3b8148924446df67d3bd0b355014a89b6"
+      ],
+      "owner_sha256": "5230d8e734a00c044b3a261f7f90d138799f0c912278aafc8c8d95dd8ddd47c0",
+      "proposed_mim_owner": "MIM:0002169",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:quercetin",
+      "source_key_sha256": "ba087807eb5a167700c5413cc2a1c55b0fbacd7266fc272489a0af619742a4dd",
+      "sssom_position": 2421,
+      "sssom_row_sha256": "554c25194dc73a05a5427d23591f542408ffe24da7512e0403e6640a21808c5b",
+      "typed_material_rows_sha256": "376348ea55358d3b9b133007a5862f24df2344d7b995f2a8035fb27ddfb9a3ca"
+    },
+    {
+      "catalogue_identity_sha256": "85df1cf852feebb69ca6cd380ed12965dd76a656c2b1813d3fbfa5ccd7b3a961",
+      "catalogue_position_zero_based": 3,
+      "native_chemical_id": "CHEBI:16634",
+      "ordinary_native_node_row_sha256": [
+        "3c84176b54afad099dcb0033beedb5fbc9ff356bb5fa9acf01c5dd7f63fd97ca"
+      ],
+      "owner_sha256": "eaaa782a69ba4da67c9ae68d3b0bac5b6a03ac94603647f356da2bffee6750d0",
+      "proposed_mim_owner": "MIM:0002181",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:raffinose",
+      "source_key_sha256": "2fc906e1fd67a7c95d52d63ddb3d82791d42912144d67be952230788ae260722",
+      "sssom_position": 2436,
+      "sssom_row_sha256": "800fdd11d1686798016757467d6b540aef010d9461c3d47f0954d1b600c78601",
+      "typed_material_rows_sha256": "265b1397ff3bbe2e8a8c99bdc4d2e2f68f7d875e26640a7b9af9a0b96197e524"
+    },
+    {
+      "catalogue_identity_sha256": "13642f9b5ecfe0a7981d926f7225a7ec489f72d2e8492030118ba42a0b12a716",
+      "catalogue_position_zero_based": 13,
+      "native_chemical_id": "CHEBI:17814",
+      "ordinary_native_node_row_sha256": [
+        "9344bd318ca8a68879b02aa8c32b7a44665c45a8655b4e7e89b640677c765da2"
+      ],
+      "owner_sha256": "7a8d4cbb670105ff1ed76b6fe604779cd9ceaff93a4ae3c532d0a865dfdab9df",
+      "proposed_mim_owner": "MIM:0002232",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:salicin",
+      "source_key_sha256": "399754949bd86c27b120c6214a8d741b5f3ac2c9c01fea835666996139b569b0",
+      "sssom_position": 2492,
+      "sssom_row_sha256": "f5df32c7730e940aa4c07c7152c3d43e659bd417a39abb7bdcec56023adab13f",
+      "typed_material_rows_sha256": "6652ee309d6625e4fae6bbc8a075f55097e541358127bc1d6eb55e838d80bb10"
+    },
+    {
+      "catalogue_identity_sha256": "e07549addc6fbed83d0ad28cfd0a22be9b574fceb70e25b063a5ab42861eeb9d",
+      "catalogue_position_zero_based": 430,
+      "native_chemical_id": "CHEBI:30762",
+      "ordinary_native_node_row_sha256": [
+        "baa64e9067e510cc724b2e243c03795def53effe9f5e02cd87f057199a599f28"
+      ],
+      "owner_sha256": "06575e2fd1051cdb564c6c0cc06ff82894ad0e2f65ee37d8c2a7626ec7f61600",
+      "proposed_mim_owner": "MIM:0002233",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:salicylate",
+      "source_key_sha256": "84bda0173c0546bdad67e260dd1aa7da591b21e3e7fba6678e9452b96713d78a",
+      "sssom_position": 2493,
+      "sssom_row_sha256": "2361c1220067edd9daf389d531671ec1b161d7c09d039189e2eea4c75ba3ac5c",
+      "typed_material_rows_sha256": "853784b10da546be2744a47f5c502a1ce85f2aa7969739a8bc6dda938b1d2a45"
+    },
+    {
+      "catalogue_identity_sha256": "0548bb27fcc1113e81fbd3f54c57bd8ada76c193094fccf7806459e8ea86324a",
+      "catalogue_position_zero_based": 149,
+      "native_chemical_id": "CHEBI:41865",
+      "ordinary_native_node_row_sha256": [
+        "3d7e00051ff0e0b9269f71eaaf7fc16d446461614d5dfa18edd0adddb1c8a506"
+      ],
+      "owner_sha256": "5cd66416405c4effce88fd9cdac4c374aabdfad8791f44a2e498baf5735f63f0",
+      "proposed_mim_owner": "MIM:0002250",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:sebacic%20acid",
+      "source_key_sha256": "b69d55e894aa59f69e2c57982fcd8458459ee9f39e1a27681541424f80845b95",
+      "sssom_position": 2511,
+      "sssom_row_sha256": "8cf65897f944efc569a141c7e7c6058f754c3743625c3a4cb31049f2202051d3",
+      "typed_material_rows_sha256": "dc51bae69983d5f4effad5977db20b882313bfc0e68237f9ac3ec0bf024b0f16"
+    },
+    {
+      "catalogue_identity_sha256": "235382cf6404bd0050caaa880792808d62770649f05eee46ae94951d9290d049",
+      "catalogue_position_zero_based": 548,
+      "native_chemical_id": "CHEBI:15075",
+      "ordinary_native_node_row_sha256": [
+        "7bee8d0baead7cc042a321c619531c8638c0e290554083cda8edaea3c9f6190e"
+      ],
+      "owner_sha256": "0580ac587a12120b73da6f1771a899eb5fb0b8eacec51ab4e5f4b6ab009f96db",
+      "proposed_mim_owner": "MIM:0002251",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:selenate",
+      "source_key_sha256": "0dc93608337ea110610f92fe35187bae9bc2e80c3ef7825f316d4580f1f5e6e0",
+      "sssom_position": 2512,
+      "sssom_row_sha256": "c5979cb43b6b115e510431cfa84884ed44ef68b1cfc1d2af3705159501f45e87",
+      "typed_material_rows_sha256": "e06e6b070de840d512dd6ebb2ed0db15d06c41f8cbe649111163b8515416393b"
+    },
+    {
+      "catalogue_identity_sha256": "a07c09613ac45b264118982c3e3e3797d0b2021cbdf1c219fb5609fbd2cd685d",
+      "catalogue_position_zero_based": 738,
+      "native_chemical_id": "CHEBI:9215",
+      "ordinary_native_node_row_sha256": [
+        "46ec989acbb1aef8fa96aa832249f32eeee33d2f5c6011695fc4e79a24ae67ad"
+      ],
+      "owner_sha256": "bedfae4d2efb4404514c571c6d0118228f1530c4f285d4475ba6a054aa4a786e",
+      "proposed_mim_owner": "MIM:0002370",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:spectinomycin",
+      "source_key_sha256": "229cbf2453ac4266d155689d5ee8b16f1a23f73b243e9c1d775aca1d591fb110",
+      "sssom_position": 2652,
+      "sssom_row_sha256": "f092073dcc567a8ea6487dce947227dfc937d890ca53fe7b6df3351423b71b76",
+      "typed_material_rows_sha256": "4b5d68a01a12f4a0dcd495b1551d95e7356dac4e35887f0c3fd44866b138e62a"
+    },
+    {
+      "catalogue_identity_sha256": "901c8c0a442c8bcece2491c97f9bf422312416da453bb2f39e64a4ccaecb22de",
+      "catalogue_position_zero_based": 170,
+      "native_chemical_id": "CHEBI:9300",
+      "ordinary_native_node_row_sha256": [
+        "f4b41fbd03cf477639eb060dd1e36683c6b33db6de5f5a38af5c6873948ce6cc"
+      ],
+      "owner_sha256": "8d7287f9cb56fc9cc6cda0356adc451c0ff477d2d76c9a3e86948fdcb4cc549a",
+      "proposed_mim_owner": "MIM:0002397",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:suberic%20acid",
+      "source_key_sha256": "de99b89cec410e6071c2b94e755914a1efacc911b156d027067ae384f9537600",
+      "sssom_position": 2683,
+      "sssom_row_sha256": "1208aa3a275764a7a4c761e75418aaf315d46413146c7a0d54998965987fd204",
+      "typed_material_rows_sha256": "75a2bc84a089849efda0e0680e22e45cfbe2546e8582983d0f530d21a86e9e9a"
+    },
+    {
+      "catalogue_identity_sha256": "533a8ba73db1a10f2f98a45a51be3c7f4dfcb49e7f20e80e4462f96f3a57612d",
+      "catalogue_position_zero_based": 150,
+      "native_chemical_id": "CHEBI:143136",
+      "ordinary_native_node_row_sha256": [
+        "1b2ccb7c227fcc8caa69e1772e591c744cb5251804b59327c3d595d4769548c2"
+      ],
+      "owner_sha256": "d35b4b762732fdf9e15d475ad7bb5bc3f4efc30d989967857083627f9153f017",
+      "proposed_mim_owner": "MIM:0002399",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:succinamate",
+      "source_key_sha256": "55f4c76f2689ec0d5c6a07a074b2029ea362b6b28d20fa7d9a884cbbe5d9250a",
+      "sssom_position": 2685,
+      "sssom_row_sha256": "9e3ba7bfad50c7cc3a8374cd29af1c8bc29db404d0fb1466fe66920eb0f165e8",
+      "typed_material_rows_sha256": "90f88303c8373553208cc82edaf5ec79f096da0dcf9b4ea0c057b63906755712"
+    },
+    {
+      "catalogue_identity_sha256": "00947ea1c55dca51a32a43e16db95736e4921b33442815790fc08314d645c649",
+      "catalogue_position_zero_based": 1236,
+      "native_chemical_id": "CHEBI:9321",
+      "ordinary_native_node_row_sha256": [
+        "e780304c282a506f3b5867360230cf75845a9149d374c09b4281a86e7c2aeb0d"
+      ],
+      "owner_sha256": "013e66b908c25ca789b1ae06e3c3af89f301a87f023be69b9b5ad27ea7e80fa1",
+      "proposed_mim_owner": "MIM:0002408",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:sulbactam",
+      "source_key_sha256": "54be0ffe55da0d0aef2347356e3589c2a98615eae10dcb5dd3485c689fb4eb04",
+      "sssom_position": 2695,
+      "sssom_row_sha256": "c1eab5f083d55bd7413f5bea5d786868e7a2effbc110b8b81eb874fc1ff73fef",
+      "typed_material_rows_sha256": "83fe301728ef7c5e42d3adaf448d3f68c646f52b80209e636115b09a5b5cf58d"
+    },
+    {
+      "catalogue_identity_sha256": "15d0a7cf4ffd82d205600bc4ab1a762a078b47d1ed36d465281387d665230ad9",
+      "catalogue_position_zero_based": 510,
+      "native_chemical_id": "CHEBI:45373",
+      "ordinary_native_node_row_sha256": [
+        "fa8a32c0eda8800824d311cca817f8cc6ea581c99d757f09a9593286b25f343f"
+      ],
+      "owner_sha256": "cec4df5067aa547e4155ed60d49e693a317e59d605a1c5d5ddceb1ea95d01d74",
+      "proposed_mim_owner": "MIM:0002416",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:sulfanilamide",
+      "source_key_sha256": "91e58bfc6f7211018376448945717f7b555655a35009cd23f8ce3096ead63e82",
+      "sssom_position": 2705,
+      "sssom_row_sha256": "e22a744d42fed1cb8c0d75b19be4d8e494dee937d24f34ea1265eea7f868e5cb",
+      "typed_material_rows_sha256": "7b63fcfe190953bf05b726c3658e67deeaedefa66f850c8e690fed47b7e495ae"
+    },
+    {
+      "catalogue_identity_sha256": "8b2da88fd430de001036b45393c533fee6d1130058dcde39bd069dbc1da02c3d",
+      "catalogue_position_zero_based": 264,
+      "native_chemical_id": "CHEBI:16189",
+      "ordinary_native_node_row_sha256": [
+        "241f440cf63f565dea30ed0d3684b3a2a076135002751b4904d89b34c6ad05f8"
+      ],
+      "owner_sha256": "aa0049e7ab2f5934994a47786c22f0109341422d3b62d9946a042d8b2828dc74",
+      "proposed_mim_owner": "MIM:0002420",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:sulfate",
+      "source_key_sha256": "4fe28040a6c7a6b6a365d2957b113453964db7ca44318a91a8b634e0f73379ec",
+      "sssom_position": 2712,
+      "sssom_row_sha256": "8e993fc23c505cab5ae60dab00ed62812ad70fb4bcb7bdeaaea44f310a65db8a",
+      "typed_material_rows_sha256": "7d0e350abe92f6dbe37ad00fa02a4b690c880ea46354f78059bd2b8b126b750f"
+    },
+    {
+      "catalogue_identity_sha256": "8857d9607f8c433cd9469d4e927317fa6e3ab52b6e2c2119d5edd3228af55605",
+      "catalogue_position_zero_based": 1072,
+      "native_chemical_id": "CHEBI:30477",
+      "ordinary_native_node_row_sha256": [
+        "29aa1145b8e0e472e01025649eaf3ebe74c159319eafef18bf743223ceb7a83d"
+      ],
+      "owner_sha256": "147a60a6be4b0e979f00dbf1be6164da3a68487bc563db6e5cee0ffd11d7642c",
+      "proposed_mim_owner": "MIM:0002459",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:tellurite",
+      "source_key_sha256": "250573fe833435635810c79e7dfaf920f2b928492dbcad2f2572d1197b5751a6",
+      "sssom_position": 2752,
+      "sssom_row_sha256": "a14af215899264412d710352c4f4cb7b06e092f7002ea90180afb64d16b0a9f1",
+      "typed_material_rows_sha256": "064aa33c0758000c57b7033aadcf9db169a422784593fc468f4830e557494c43"
+    },
+    {
+      "catalogue_identity_sha256": "33aab7704422db0c3f60a86c99d24cc6baa8c539d637f0b7df8a84de740f6960",
+      "catalogue_position_zero_based": 445,
+      "native_chemical_id": "CHEBI:17347",
+      "ordinary_native_node_row_sha256": [
+        "fd364da3e58359396935e76fbda2cc611c5578f411444c224e534cda5564a31c"
+      ],
+      "owner_sha256": "8cc9542f79a792206df7ad196d1f22e6103a7b6b94d6e7de6a148af46c06d4e1",
+      "proposed_mim_owner": "MIM:0002465",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:testosterone",
+      "source_key_sha256": "a55b02cb211c288ad6f10e4a67de028e8a1f493b70f88256d019574ffbf307cc",
+      "sssom_position": 2759,
+      "sssom_row_sha256": "63c202bea0c699c1f4ba00635a0ccbdcf3e556818d9df2ac59e49a377b88dc75",
+      "typed_material_rows_sha256": "e03706eeb63f40b0332c006c7489fa129d6a54a1b60c77770b4c1e46cf0b357f"
+    },
+    {
+      "catalogue_identity_sha256": "0674505f9cbd79b0919e6fcc44607c4ba644ad6522f237ccc6f4221b19e8593a",
+      "catalogue_position_zero_based": 986,
+      "native_chemical_id": "CHEBI:51348",
+      "ordinary_native_node_row_sha256": [
+        "f2aa24f485f1e1f8052d96eaa872a1d4fcffe7caa2272b6e2439d073038c0e69"
+      ],
+      "owner_sha256": "4cbeacf9fec6a135e1a047f644cf713fb48796b2af1ddd3ad8fe00b952ec4c23",
+      "proposed_mim_owner": "MIM:0002474",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:tetraphene",
+      "source_key_sha256": "db555c15ad28c99839e9d55dfd5cf6843a0a3549119b52c18be01ee3c3185f7b",
+      "sssom_position": 2770,
+      "sssom_row_sha256": "a608ece4b3ed051e7ef6e7c8beb8482e2e20f7266ac35f314b9d07e334c4d83b",
+      "typed_material_rows_sha256": "f897a768287a524d0085f68adb3889fc15898b2ea89be04d7647c30982533f7b"
+    },
+    {
+      "catalogue_identity_sha256": "48d2bf5766a302f392623ee0e4e72845690bc30961355d9da08657223e53e489",
+      "catalogue_position_zero_based": 273,
+      "native_chemical_id": "CHEBI:17578",
+      "ordinary_native_node_row_sha256": [
+        "1327d013340dd0be9709d08497b524af550ce2f259912c3d8353895fc8009c66"
+      ],
+      "owner_sha256": "baf6669d9e6027f43fbd5386408b0ec2009bc443b66fdcb9adae2c9b940097c3",
+      "proposed_mim_owner": "MIM:0002516",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:toluene",
+      "source_key_sha256": "0a19a2306ae433b4a774e05601fe423032112e73866a4ec257ad29c18b908d1a",
+      "sssom_position": 2816,
+      "sssom_row_sha256": "1aaa2de82d6e12974b16c3312f74f70f8cb2938172d135850ed5bb159fc46ea1",
+      "typed_material_rows_sha256": "9b0d25807f8b7874217823cb1cbd76613e8678a7c359eaa2364fb2c52318446e"
+    },
+    {
+      "catalogue_identity_sha256": "fba44e6ff729470815eee682ff22198f1fc5c930b4aa2fcdcbc9d5afbdb431db",
+      "catalogue_position_zero_based": 229,
+      "native_chemical_id": "CHEBI:35020",
+      "ordinary_native_node_row_sha256": [
+        "2df71195eee0bacf1461dc3009b8595a623d68d3856f009488cbbe9be8ddce4d"
+      ],
+      "owner_sha256": "59beeada5da2015bbee78663cf8b904931276b2414cc0e9d99ffb942382d6132",
+      "proposed_mim_owner": "MIM:0002539",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:tributyrin",
+      "source_key_sha256": "69d378daab4e10e01fa6808718876d1d9557ce580083e4929fcb3151089d3913",
+      "sssom_position": 2844,
+      "sssom_row_sha256": "89606917381bd65d6bf81bdb2f3827f3bc2562df7b4dee01087132fbc3c0893d",
+      "typed_material_rows_sha256": "ab0748eff61d2801dfd0a057d893767d9147d03d6b8ca6c7ed9ea2268f631b03"
+    },
+    {
+      "catalogue_identity_sha256": "255a9d6acda94711319ff537ac2c170b1d92bbc4be05616a7295bbb5a8d50fcf",
+      "catalogue_position_zero_based": 964,
+      "native_chemical_id": "CHEBI:45735",
+      "ordinary_native_node_row_sha256": [
+        "d126dc292e86c45f741add3b3e441d7f581cedf8f3f161dc3fda84ec648b84c6"
+      ],
+      "owner_sha256": "6388e1265024299fb60aa532fa01ca8ad04d4fb7c686f69c2c6ec077462f0172",
+      "proposed_mim_owner": "MIM:0002559",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:troleandomycin",
+      "source_key_sha256": "227784ddb8ccffb991e54175fb138e32efa2388bb1f46a38ec3e15a9a307d352",
+      "sssom_position": 2863,
+      "sssom_row_sha256": "3e10b3c4770d2b1b5711b87f171f98b094052a4e9505d1b965d6fafeae76bee1",
+      "typed_material_rows_sha256": "911a23f22022c01925336278eed3e265794ae43f6ff207261940fb9185b4279f"
+    },
+    {
+      "catalogue_identity_sha256": "d0d2d6825bdf6db82ba842e2c83e07f2c4c6c0071072d767bbf2086c8fb8ed7f",
+      "catalogue_position_zero_based": 183,
+      "native_chemical_id": "CHEBI:31011",
+      "ordinary_native_node_row_sha256": [
+        "50e04f29323e6c7380f18502aab95093fbf76923f8e02221a4904bdf31fb6aed"
+      ],
+      "owner_sha256": "c48dcb9ed9f82305dcfd61db7aac790c1d033a5107f77bbcc2cb94bdbdcf9a30",
+      "proposed_mim_owner": "MIM:0002598",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:valerate",
+      "source_key_sha256": "a3c0938aac64d6ff224c957af9b12661b8c800a77bc6586f7f1fb677dd0868cf",
+      "sssom_position": 2906,
+      "sssom_row_sha256": "cdf0490dfeed9cf5d54f8219d102599e8f5f33e18941379708a7c9e8c16b77f5",
+      "typed_material_rows_sha256": "08a282b3c235459a08b34cdc7670ec3b776b9f22238602a37cd6f14395b58ba8"
+    },
+    {
+      "catalogue_identity_sha256": "783c2628df4f880d65360283e89a382b08d95765d2ef85062f77a06a44ead3d6",
+      "catalogue_position_zero_based": 599,
+      "native_chemical_id": "CHEBI:28001",
+      "ordinary_native_node_row_sha256": [
+        "b217db81cba21e6b389b2c2cc4af678203d8688d9f742494755fa52ba1059a4f"
+      ],
+      "owner_sha256": "d69e6ef848d8f9376ab03c5a3e8ea70a3093c61d4aa8fdfb58e1262666d7e212",
+      "proposed_mim_owner": "MIM:0002602",
+      "source_action": "proposal_for_source_review",
+      "source_key": "bacdive.material-label:vancomycin",
+      "source_key_sha256": "b83a77cdc9952b6f4cf74d9498c2934ca8193223acd3ad4ff299da57a2463be2",
+      "sssom_position": 2910,
+      "sssom_row_sha256": "9066b75b83b82806b4388dba81a8f51b8fb98d0f75a731ca5db09e4a8ecbf980",
+      "typed_material_rows_sha256": "befe81281867690c0d244b054cfdfdd14ebd792f09b97dd31df7e0d2e6a3b0b1"
+    }
+  ],
+  "ordinary_declared_edges_sha256": "8ea7a8ec7e0e264a4875054c92a32016e1b295f94437a676354165140317f7ce",
+  "ordinary_finalization_sha256": "6e1f02f9500ff880bbcdc419f0e07490a009d2691ce08eb154b90357a6552822",
+  "ordinary_native_nodes_sha256": "edeb4de9a7ccd4b759c7547bb64ddfb008425a8013d98ba1ccb4bff2d240cf62",
+  "original_source_sha256": "57344e55e5683d168b735b6f186fd239d5637820d0c1559a210945bca883cea2",
+  "profile": "bacdive-material-proposal-readback/v1",
+  "proposal_evidence_sha256": "76c38a823f6fe2449a93f3022df94ef6f1444ce475ebd553bb57db81f38d83b8",
+  "proposal_ledger_sha256": "78cbd309e297145194dcf947087e4213e0f6ce89aa76d2ad7caecc602fdd14f4",
+  "reviewed_release_sha256": "4094cbd487e9bf4eb286430e9524063e5b26eddafd45aedf632a9b49d823bb1d",
+  "selected_proposals": 131,
+  "source_catalogue_sha256": "bcbbae81696b41691da740f78ec292204f6551675ba01e8d95217a62699e7205",
+  "typed_inventory_sha256": "4a745aa2baca91b298daa35360de746b218ddf591c56fb7f14aef2828923f969",
+  "verified_graph_occurrences": 0
+}

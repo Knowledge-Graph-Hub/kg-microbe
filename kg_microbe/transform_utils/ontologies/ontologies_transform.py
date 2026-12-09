@@ -17,6 +17,7 @@ from kg_microbe.transform_utils.constants import (
     AGENT_TYPE_COLUMN,
     BIOLOGICAL_PROCESS_CATEGORY,
     CATEGORY_COLUMN,
+    CHEBI_PREFIX,
     DEPRECATED_COLUMN,
     DESCRIPTION_COLUMN,
     EXCLUSION_TERMS_FILE,
@@ -459,6 +460,11 @@ class OntologiesTransform(Transform):
         source_name = ONTOLOGIES
         super().__init__(source_name, input_dir, output_dir)
 
+    def begin_consumed_inputs(self):
+        """Start a fresh native ChEBI acquisition with the other producer inputs."""
+        super().begin_consumed_inputs()
+        self._chebi_category_admission = None
+
     @property
     def producer_native_inputs(self):
         """Expose the versioned audit-driven native contract for source finalization."""
@@ -541,9 +547,20 @@ class OntologiesTransform(Transform):
         self._finalization_members = tuple(sorted(names))
 
     def verify_native_inputs(self, *, byte_verified=False, output_dir=None):
-        """Preserve native RO role identities after run completion and during finalization."""
+        """Preserve selected ChEBI and native relation authorities through finalization."""
+        from kg_microbe.transform_utils.ontologies.chebi_input import verify_bindings as verify_chebi_bindings
         from kg_microbe.utils import native_ro_retention
         from kg_microbe.utils.source_finalization import SourceFinalizationRequired
+
+        chebi_admission = getattr(self, "_chebi_category_admission", None)
+        if chebi_admission is not None:
+            chebi_admission.verify(metadata_only=True)
+        verify_chebi_bindings(
+            self.input_base_dir,
+            self.consumed_input_snapshots,
+            output_dir or self.output_dir,
+            getattr(self, "_finalization_members", ()),
+        )
 
         contract = getattr(self, "_native_relation_input_contract", None)
         if contract is not None:
@@ -630,12 +647,20 @@ class OntologiesTransform(Transform):
     @classmethod
     def verify_recorded_native_inputs(cls, report, report_path, *, admission=None):
         """Validate persisted audit/native bindings; never rewrite graph rows at merge time."""
+        from kg_microbe.transform_utils.ontologies.chebi_input import verify_bindings as verify_chebi_bindings
         from kg_microbe.utils.native_ro_retention import native_input_contract, verify_audit_input_bindings
         from kg_microbe.utils.ontology_parent_quarantine import native_input_contract as parent_contract
         from kg_microbe.utils.ontology_parent_quarantine import verify_audit_bindings as verify_parent_bindings
         from kg_microbe.utils.source_finalization import SourceFinalizationRequired
 
         member_names = report.get("members", {})
+        verify_chebi_bindings(
+            report.get("raw_input_locator") or report.get("raw_input_directory"),
+            report.get("consumed_inputs", {}),
+            Path(report_path).parent,
+            member_names,
+            admission,
+        )
         parent_members = sorted(
             name
             for name in member_names
@@ -686,6 +711,7 @@ class OntologiesTransform(Transform):
         # ontologies, including a single --data-file run. Per-file reports are
         # retained for inspection, but this producer-bound copy is the evidence
         # that finalization and admission must preserve, even when it is empty.
+        from kg_microbe.transform_utils.ontologies.chebi_input import registered_filename
         from kg_microbe.utils.foodon_kernel_producer import FoodonKernelQuarantine
         from kg_microbe.utils.foodon_kernel_quarantine import AUDIT_FILE as KERNEL_AUDIT
         from kg_microbe.utils.native_ro_retention import AUDIT_FILE, NativeROPredicateRetention
@@ -732,7 +758,7 @@ class OntologiesTransform(Transform):
                     # The selected module set is unchanged.
                     ordered = sorted(ONTOLOGIES_MAP.items(), key=lambda item: item[0] != "ro")
                     for k, filename in ordered:
-                        self.parse(k, self.input_base_dir / filename, k)
+                        self.parse(k, self.input_base_dir / registered_filename(self, filename), k)
                 self._native_relation_authority.verify_complete()
                 self._foodon_kernel_authority.verify_complete()
                 self._ontology_parent_authority.verify_complete()
@@ -758,6 +784,10 @@ class OntologiesTransform(Transform):
         :param source: Source name.
         :return: None.
         """
+        if name == "chebi" and data_file.name in {"chebi.owl", "chebi.owl.gz"}:
+            from kg_microbe.transform_utils.ontologies.chebi_input import bind_graph_source
+
+            bind_graph_source(self, data_file)
         if not data_file.suffix == ".json":
             if data_file.suffixes == [".owl", ".gz"]:
                 # if NCBITAXON_PREFIX.strip(":").lower() in str(data_file):
@@ -1286,24 +1316,18 @@ class OntologiesTransform(Transform):
             # small molecules default to CHEBI_CATEGORY (biolink:ChemicalEntity)
             print("  Fixing ChEBI categories (detecting roles/macromolecules; default → CHEBI_CATEGORY)...")
 
-            # Create ChEBI adapter once to avoid file descriptor leaks. Goes
-            # through get_chebi_adapter so chebi.db is built from (and checked
-            # against) the chebi.owl these nodes are emitted from.
-            from kg_microbe.utils.ontology_utils import get_chebi_adapter
+            from kg_microbe.transform_utils.ontologies.chebi_input import selected_adapter
 
-            chebi_adapter = get_chebi_adapter()
-
-            def fix_chebi_category(row):
-                """Fix ChEBI category (SmallMolecule/ChemicalRole) and replace deprecated categories."""
-                chebi_id = row["id"]
-                if pd.notna(chebi_id) and chebi_id.startswith("CHEBI:"):
-                    # Get appropriate category (SmallMolecule or ChemicalRole)
-                    # Pass the adapter to avoid creating new connections
-                    return get_chebi_category(chebi_id, chebi_adapter)
-                # For non-CHEBI IDs, just replace deprecated categories
-                return replace_deprecated_categories(str(row["category"]))
-
-            df["category"] = df.apply(fix_chebi_category, axis=1)
+            category_ids = df[ID_COLUMN].astype(str).map(compact_identifier)
+            chebi_rows = category_ids.str.startswith(CHEBI_PREFIX)
+            df.loc[~chebi_rows, CATEGORY_COLUMN] = (
+                df.loc[~chebi_rows, CATEGORY_COLUMN].astype(str).map(replace_deprecated_categories)
+            )
+            if chebi_rows.any():
+                with selected_adapter(self) as chebi_adapter:
+                    df.loc[chebi_rows, CATEGORY_COLUMN] = category_ids[chebi_rows].map(
+                        lambda identifier: get_chebi_category(identifier, chebi_adapter)
+                    )
 
         elif ontology_name == "uberon":
             # Reviewed temporal IDs deliberately remain generic here until

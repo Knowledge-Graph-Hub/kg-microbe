@@ -208,9 +208,17 @@ def test_changed_selected_authority_invalidates_finalized_output(tmp_path):
 def _native_run(tmp_path, monkeypatch, *, selected="chebi.json", during_parse=None, native_authority=None):
     """Exercise the real native run and normalization with only the KGX reader stubbed."""
     from kg_microbe.transform_utils.ontologies import ontologies_transform as module
+    from kg_microbe.utils import ontology_utils
+    from tests.db_helpers import hold_semsql_toolchain
+    from tests.test_chebi_db_build import OWL_VERSION_IRI, _make_db
 
     raw = tmp_path / "raw"
     raw.mkdir()
+    if selected in ("chebi.json", None):
+        hold_semsql_toolchain(monkeypatch)
+        monkeypatch.setattr(ontology_utils, "_CHEBI_DB_MIN_SIZE", 1)
+        (raw / "chebi.owl").write_text(OWL_VERSION_IRI.format(v=249))
+        _make_db(raw, "249")
     # This synthetic importer exercises metadata, not the independently pinned
     # UBERON native-RO retention contract. HP is an unprotected importer here.
     for name in ("chebi", "hp"):
@@ -260,13 +268,15 @@ def _native_run(tmp_path, monkeypatch, *, selected="chebi.json", during_parse=No
             during_parse(Path(inputs[0]))
 
     monkeypatch.setattr(module, "_run_kgx_transform", kgx)
-    monkeypatch.setattr(
-        transform,
-        "post_process",
-        lambda name: transform._normalize_schema(
-            transform.output_dir / f"{name}_nodes.tsv", transform.output_dir / f"{name}_edges.tsv"
-        ),
-    )
+
+    def post_process(name):
+        """Categorize the fixture's retained chemical before native annotation normalization."""
+        nodes = transform.output_dir / f"{name}_nodes.tsv"
+        if name == "chebi":
+            transform._fix_node_categories(nodes, name)
+        transform._normalize_schema(nodes, transform.output_dir / f"{name}_edges.tsv")
+
+    monkeypatch.setattr(transform, "post_process", post_process)
     transform.run(data_file=selected)
     return transform
 

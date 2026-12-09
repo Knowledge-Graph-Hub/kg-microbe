@@ -50,6 +50,8 @@ def test_transform_scopes_shared_directory_verification_to_bound_members(tmp_pat
     seen = []
     monkeypatch.setattr(native, "verify_audit_input_bindings", lambda *args, **kwargs: seen.append(kwargs))
     transform = OntologiesTransform.__new__(OntologiesTransform)
+    transform.input_base_dir = tmp_path / "raw"
+    transform.input_base_dir.mkdir()
     transform.output_dir = tmp_path
     transform._consumed_input_snapshots = {}
     transform._producer_audit_snapshots = {native.AUDIT_FILE: {}}

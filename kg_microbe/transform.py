@@ -352,9 +352,11 @@ def _run_one(
     # A single ontology (#690). OntologiesTransform.run(data_file) has always
     # scoped to one file; the CLI branch meant to reach it tested a source
     # name against ONTOLOGIES_MAP, whose keys never overlapped DATA_SOURCES.
+    from kg_microbe.transform_utils.ontologies.chebi_input import registered_filename
+
     t = DATA_SOURCES[ONTOLOGIES](input_dir, output_dir)
     _invalidate_fingerprint(t)
-    t.run(_ontology_map()[source], show_status=show_status)
+    t.run(registered_filename(t, _ontology_map()[source]), show_status=show_status)
     _finalize_output(t, file_prefix=f"{source}_")
     written = _describe_output(t, source, file_prefix=f"{source}_")
     # Deliberately no fingerprint: the marker covers the whole ontologies

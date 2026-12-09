@@ -574,7 +574,7 @@ def test_multiple_supported_targets_survive_and_runtime_resolves_an_approved_tar
     directory = inputs["release_directory"]
     supported_path = directory / release_fixtures.release.SUPPORTED_FILE
     supported = dict(zip(release_fixtures.FIELDS, release_fixtures.SUPPORTED, strict=True))
-    second = dict(supported, object_id="cas:7732-18-5")
+    second = dict(supported, object_id="cas:7732-18-5", mapping_justification="semapv:CompositeMatching")
     metadata = release_fixtures._metadata("supported")
     metadata["curie_map"]["cas"] = "https://example.org/cas/"
     supported_path.write_text(release_fixtures._sssom(metadata, [supported, second]))
@@ -588,12 +588,50 @@ def test_multiple_supported_targets_survive_and_runtime_resolves_an_approved_tar
     result = refresh.build_conservative_candidate(**inputs)
     approved = {"CHEBI:15377", "cas:7732-18-5"}
     assert {row["object_id"] for row in _read(result.candidate_path) if row["subject_id"] == "MIM:Water"} == approved
+    assert {
+        row["object_id"]: row["mapping_justification"]
+        for row in _read(result.candidate_path)
+        if row["subject_id"] == "MIM:Water"
+    } == {"CHEBI:15377": "semapv:ManualMappingCuration", "cas:7732-18-5": "semapv:CompositeMatching"}
     assert result.report["supported_xref_lookup_conflicts"] == []
     assert set(result.report["supported_multitarget_subjects"]["MIM:Water"]) == approved
     monkeypatch.setattr(runtime, "_LOADED", False)
     monkeypatch.setattr(runtime, "_CACHED_PATH", None)
     runtime.load_unified_mappings(result.candidate_path)
     assert runtime.find_chebi_by_xref("MIM:Water") in approved
+
+
+@pytest.mark.parametrize(
+    "methods, conflicts, expected",
+    [
+        (["semapv:LexicalMatching"] * 2, (), "semapv:LexicalMatching"),
+        (["fixture:ReviewedMethod"], (), "fixture:ReviewedMethod"),
+        ([None], (), "semapv:UnspecifiedMatching"),
+        (["semapv:ManualMappingCuration", ""], (), "semapv:UnspecifiedMatching"),
+        (["semapv:ManualMappingCuration", "semapv:LexicalMatching"], (), "semapv:UnspecifiedMatching"),
+        (["fixture:ReviewedMethod"], {"fixture"}, "semapv:UnspecifiedMatching"),
+        (["semapv:ManualMappingCuration|semapv:LexicalMatching"], (), "semapv:UnspecifiedMatching"),
+    ],
+)
+def test_reviewed_method_requires_agreement_on_the_same_xref(methods, conflicts, expected):
+    """Conflicting or absent evidence for a given assertion cannot supply a manual method."""
+    example = dict(zip(release_fixtures.FIELDS, release_fixtures.SUPPORTED, strict=True))
+    evidence = refresh._Evidence({"CHEBI", "MIM", "cas"})
+    for ordinal, method in enumerate(methods):
+        row = {**example, "mapping_justification": method}
+        evidence.add_reviewed_exact(row, f"source{ordinal}", conflicting_prefixes=conflicts)
+    entity = evidence.records[example["object_id"]]
+    rows = list(refresh._fresh_rows(example["object_id"], entity, FIELDS, "2026-12-09"))
+    (owner,) = (r for r in rows if r["subject_id"] == example["subject_id"])
+    assert owner["mapping_justification"] == expected and owner["confidence"] == ""
+    assert owner["source"] == "|".join(f"source{i}" for i in range(len(methods)))
+    assert all(
+        r["mapping_justification"] == "semapv:LexicalMatching" for r in rows if r["subject_id"].startswith("kgm.name:")
+    )
+    if expected == "semapv:UnspecifiedMatching":
+        assert "missing or ambiguous" in owner["comment"]
+    with pytest.raises(ValueError, match="exact MIM assertion"):
+        evidence.add_reviewed_exact({**example, "predicate_id": "skos:broadMatch"}, "different")
 
 
 @pytest.mark.parametrize("which", ["ontology", "independent", "release"])

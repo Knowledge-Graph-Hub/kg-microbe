@@ -274,6 +274,7 @@ class _Entity:
     labels: set = field(default_factory=set)
     names: dict = field(default_factory=lambda: defaultdict(set))
     xrefs: dict = field(default_factory=lambda: defaultdict(set))
+    reviewed_methods: dict = field(default_factory=lambda: defaultdict(set))
     formulas: set = field(default_factory=set)
     categories: set = field(default_factory=set)
 
@@ -333,6 +334,37 @@ class _Evidence:
             record.formulas.add((-priority, clean(formula)))
         if clean(category):
             record.categories.add((-priority, clean(category)))
+
+    def add_reviewed_exact(self, row, source, native_hydrate_names=(), conflicting_prefixes=()):
+        """Add an eligible MIM assertion with its own target, names and reported method."""
+        subject, curie = row["subject_id"], row["object_id"]
+        if row["predicate_id"] != "skos:exactMatch" or not subject.startswith("MIM:"):
+            raise ValueError("The reviewed MIM xref inlet requires an exact MIM assertion")
+        if (
+            not ingredient_context_pair_allowed(subject, curie)
+            or not ingredient_mapping_allowed(row["subject_label"], curie)
+            or not ingredient_xref_allowed(subject, curie)
+        ):
+            raise ValueError(f"Supported MIM assertion conflicts with current identity policy: {subject}")
+        declared_label = self.records.get(curie, _Entity()).label or row["object_label"]
+        if not runtime.ingredient_hydration_compatible(row["subject_label"], declared_label, native_hydrate_names):
+            raise ValueError(f"Supported MIM assertion changes declared hydration scope: {subject}")
+        self.add(
+            curie,
+            row["subject_label"],
+            [row["object_label"], *row.get("other", "").split("|")],
+            source=source,
+            priority=110,
+        )
+        record = self.records[curie]
+        record.xrefs[subject].add(source)
+        method = (row.get("mapping_justification") or "").strip()
+        if (
+            not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]*:[^\s|]+", method)
+            or method.partition(":")[0] in conflicting_prefixes
+        ):
+            method = ""
+        record.reviewed_methods[subject].add(method)
 
 
 class _Collector(consolidator.ChemicalMappingConsolidator):
@@ -519,13 +551,19 @@ def _fresh_rows(curie, entity, fields, date):
             source="|".join(sorted(sources)),
         )
     for xref, sources in sorted(entity.xrefs.items()):
+        methods = entity.reviewed_methods.get(xref, set())
+        method = "semapv:UnspecifiedMatching"
+        comment = ""
+        if len(methods) == 1 and "" not in methods:
+            (method,) = methods
+        elif methods:
+            comment = "Reviewed source matching method missing or ambiguous"
         yield dict(
             base,
             subject_id=xref,
             predicate_id="skos:exactMatch",
-            mapping_justification="semapv:ManualMappingCuration"
-            if xref.startswith("MIM:")
-            else "semapv:UnspecifiedMatching",
+            mapping_justification=method,
+            comment=comment,
             source="|".join(sorted(sources)),
         )
     if not names and not entity.xrefs:
@@ -886,26 +924,7 @@ def build_conservative_candidate(
                 category=row["category"],
             )
     for row in exact_rows:
-        curie = row["object_id"]
-        if (
-            not ingredient_context_pair_allowed(row["subject_id"], curie)
-            or not ingredient_mapping_allowed(row["subject_label"], curie)
-            or not ingredient_xref_allowed(row["subject_id"], curie)
-        ):
-            raise ValueError(f"Supported MIM assertion conflicts with current identity policy: {row['subject_id']}")
-        declared_label = evidence.records.get(curie, _Entity()).label or row["object_label"]
-        if not runtime.ingredient_hydration_compatible(
-            row["subject_label"], declared_label, native_hydrate_names.get(curie, ())
-        ):
-            raise ValueError(f"Supported MIM assertion changes declared hydration scope: {row['subject_id']}")
-        evidence.add(
-            curie,
-            row["subject_label"],
-            [row["object_label"], *row.get("other", "").split("|")],
-            source=mim_source,
-            priority=110,
-        )
-        evidence.records[curie].xrefs[row["subject_id"]].add(mim_source)
+        evidence.add_reviewed_exact(row, mim_source, native_hydrate_names.get(row["object_id"], ()), prefix_differences)
     for row in broader_rows:
         if not consolidator.is_accepted_primary(row["object_id"]):
             raise ValueError(f"Unsupported current MIM broader target: {row['object_id']}")

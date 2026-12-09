@@ -12,6 +12,7 @@ from pathlib import Path
 PREDECESSORS = {
     777: "163a8e723fb1784bc036444d53946903d6209d947fba4e28ddd162bfa376a5f7",
     241: "a3a9534d3bc597d6731786a24b3906386b28b35d78e669eda828a103eef87a5d",
+    4178: "16ee32e192b1b859f356893adeb3371babdb52fabad00b488d0aa1810d66a260",
 }
 INPUTS = (
     "data/raw",
@@ -74,6 +75,10 @@ def stage(source, target, stock=777):
     marker_bytes = marker.read_bytes()
     if hashlib.sha256(marker_bytes).hexdigest() != PREDECESSORS[stock]:
         raise ValueError("different finalized stock predecessor")
+    if stock == 4178:
+        from scripts.adhoc.stage_nacl_successor import review_documents
+
+        review_documents(source, target, json.loads(marker_bytes))
     clone = ctypes.CDLL(None, use_errno=True).clonefile
     clone.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint32]
     clone.restype = ctypes.c_int

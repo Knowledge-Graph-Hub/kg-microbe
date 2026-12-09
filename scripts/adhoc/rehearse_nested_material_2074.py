@@ -21,8 +21,11 @@ COMPANION = "a34f256f107a92147cbc081a5dcd2239b514b66be5e8f3541f39aefd1459144c"
 V4 = "6b50e9e1374aef6f0e5fcaf7db47c3481cb78e04a9eb8b92edb80f8f70d5c63a"
 V4_MARKER = "a3a9534d3bc597d6731786a24b3906386b28b35d78e669eda828a103eef87a5d"
 STOCK_241 = "0e2d05b50c26103af76cc3a25b4e17465e180acfdd8a3b90d1b18fc6242dc964"
-REGISTRATION = {5980: (PREVIOUS, PACKET), 777: (V3, STOCK_777), 241: (V4, STOCK_241)}
-CANARY_MARKERS = {777: (V3_MARKER, "5980"), 241: (V4_MARKER, "777")}
+V6 = "336cfed81544dc31795fbe56bb7fa0f03b40a341fb67322fab899312373a58a6"
+V6_MARKER = "16ee32e192b1b859f356893adeb3371babdb52fabad00b488d0aa1810d66a260"
+STOCK_4178 = "c296287fd98694ff2c1b63ee36ef71e98791d4e58b6be057084c69d33c4bb1ec"
+REGISTRATION = {5980: (PREVIOUS, PACKET), 777: (V3, STOCK_777), 241: (V4, STOCK_241), 4178: (V6, STOCK_4178)}
+CANARY_MARKERS = {777: (V3_MARKER, "5980"), 241: (V4_MARKER, "777"), 4178: (V6_MARKER, "v6")}
 
 
 def register(args):
@@ -59,7 +62,12 @@ def register(args):
     else:
         spec["nested_stock"] = entry
     spec["artifacts"][role] = {"filename": f"stock-{args.stock}-intake.json", "sha256": packet_sha}
-    nested.Positions(spec, body, entry)
+    release_body = None
+    if args.stock == 4178:
+        roster.require(args.release is not None, "stock 4178 requires the original mapping archive")
+        entry["external_mapping_commitments"] = owner["external_mapping_commitments"]
+        release_body = args.release.read_bytes()
+    nested.Positions(spec, body, entry, release_body)
     return spec
 
 
@@ -123,6 +131,8 @@ def main():
         case.add_argument("--stock", type=int, choices=tuple(REGISTRATION), default=5980)
         if name == "canary":
             case.add_argument("--locator")
+        else:
+            case.add_argument("--release", type=Path)
         for key in (*fields, "output"):
             case.add_argument("--" + key, type=Path, required=True)
     args = parser.parse_args()

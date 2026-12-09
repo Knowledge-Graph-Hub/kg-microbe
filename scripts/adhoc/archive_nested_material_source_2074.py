@@ -36,6 +36,11 @@ REHEARSALS = {
         "18b5119f0f931cad20a355cab334a1a7c8f17cf272145ae091350607e5635305",
         "v5_sha256",
     ),
+    4178: (
+        "16ee32e192b1b859f356893adeb3371babdb52fabad00b488d0aa1810d66a260",
+        "b0e97e45accb33ba6e5f332cedda5e362fe446a580274db435a2bcb11d59eb48",
+        "v7_sha256",
+    ),
 }
 BASE = "mediadive_source"
 
@@ -107,7 +112,11 @@ def package(args):
             dest = stage / f"{BASE}_{src.name}"
             shutil.copyfile(src, dest)
             expected[dest.name] = file_identity(src)
-            input_manifest.require(file_identity(dest) == expected[dest.name], "staged graph differs from source")
+            input_manifest.require(
+                file_identity(dest) == expected[dest.name]
+                and expected[dest.name]["sha256"] == marker["members"][src.name]["sha256"],
+                "staged graph differs from finalized source",
+            )
             members.append(dest)
         provenance = {
             "scope": "finalized_mediadive_source_only",

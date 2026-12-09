@@ -1,0 +1,44 @@
+{
+  "source_finalization_sha256": "163a8e723fb1784bc036444d53946903d6209d947fba4e28ddd162bfa376a5f7",
+  "source_fingerprint_sha256": "e4edae011e445a0be9896104731bb7d5e24f968abbd7f2e2d007ff992da89ce7",
+  "kgm_gate_revision": "1cd708253d877b17edda21cbf4f97274022db9ee",
+  "kgm_producer_checkout_revision": "1cd708253d877b17edda21cbf4f97274022db9ee",
+  "ingredient_input_manifest_sha256": "053eb2855359a810cefb31f20311f17ccc4e4ae309d11f637a0dc1d9324a5009",
+  "mim_download_pair": {
+    "sssom_sha256": "1e5357160774064ae652e6494dbc20cc3906a70117019b8be526053847c16ea9",
+    "companion_sha256": "a34f256f107a92147cbc081a5dcd2239b514b66be5e8f3541f39aefd1459144c",
+    "registered_identities": 9980,
+    "ingredient_nodes": 9896,
+    "source_sssom_counts": {
+      "source": 9620,
+      "supported": 8312,
+      "withhold": 1308
+    }
+  },
+  "direct": {
+    "occurrences": 35133,
+    "occurrences_by_identity_evidence": {
+      "missing_current_source_identity_review": 34967,
+      "reviewed_exact_same_material": 4,
+      "reviewed_permanent_mim": 162
+    }
+  },
+  "nested": {
+    "occurrences": 4821,
+    "source_solution_ids": 1960,
+    "source_solution_ids_with_definition": 1957,
+    "reviewed_whole_material_occurrences": 308,
+    "unverified_whole_material_occurrences": 4513,
+    "reviewed_occurrences_by_source_solution": {
+      "mediadive.solution:5980": 308
+    }
+  },
+  "production_ready": false,
+  "archive": "unverified",
+  "blockers": [
+    "unverified_ingredient_occurrence_identities",
+    "unverified_nested_solution_material_identities",
+    "complete_build_producer_ingredient_role_coverage_unverified",
+    "final_archive_ingredient_occurrences_unverified"
+  ]
+}

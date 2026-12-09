@@ -5,8 +5,10 @@ import csv
 import json
 import os
 import shutil
+import sys
 import tempfile
 from collections import Counter
+from contextlib import redirect_stdout
 from pathlib import Path
 
 from kg_microbe.merge_utils.artifact_manifest import file_identity, write_graph_archive, write_loose_manifest
@@ -128,7 +130,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("source", "previous", "output"):
         parser.add_argument("--" + key, type=Path, required=True)
-    print(json.dumps(package(parser.parse_args()), indent=2, sort_keys=True))
+    args = parser.parse_args()
+    with redirect_stdout(sys.stderr):
+        receipt = package(args)
+    print(json.dumps(receipt, indent=2, sort_keys=True))
 
 
 if __name__ == "__main__":

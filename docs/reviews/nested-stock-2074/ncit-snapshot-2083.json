@@ -1,0 +1,8 @@
+{
+  "distinct_inode": true,
+  "free_before_bytes": 1595437056,
+  "input_bytes": 2725195776,
+  "private_single_link_readonly": true,
+  "source_sha256": "7d1245d10a80ab29ba02e7eab03b37dd9940cdd18f92855d44c95578584f6eb5",
+  "sqlite_schema_version": 272
+}

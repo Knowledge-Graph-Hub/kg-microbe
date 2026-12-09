@@ -3,6 +3,7 @@
 import csv
 import io
 import tarfile
+from contextlib import contextmanager
 from pathlib import Path
 
 from kg_microbe.ingredient_review_profiles import JCM as PROFILE
@@ -165,8 +166,35 @@ def water_artifacts(profile, base):
     return declarations
 
 
+class _GraphBytes(io.BufferedIOBase):
+    """Let the CSV decoder consume the same counted binary stream as the manifest writer."""
+
+    def __init__(self, stream):
+        from kg_microbe.merge_utils.artifact_manifest import _CountedReader
+
+        super().__init__()
+        self.counted = _CountedReader(stream)
+
+    def readable(self):
+        return True
+
+    def read1(self, size=-1):
+        return self.counted.read(size)
+
+
+@contextmanager
+def _graph_member(open_member, members, name):
+    """Verify the identity of every byte while consuming the graph rows once."""
+    with open_member(name) as raw, _GraphBytes(raw) as binary:
+        with io.TextIOWrapper(binary, encoding="utf-8", newline="") as text:
+            yield csv.DictReader(text, delimiter="\t", quoting=csv.QUOTE_NONE)
+            require(members.get(name) == binary.counted.summary(), "physical member identity differs: " + name)
+
+
 def _verify_package(manifest, base, open_member, physical_names, expected_profile=None):
     """Reopen the published bodies through the same contract for tar and loose TSV outputs."""
+    from kg_microbe.merge_utils.artifact_manifest import stream_identity
+
     provenance = manifest["provenance"]
     require(provenance["source_finalization"] == {"required": True, "diagnostic_opt_out": False}, "unfinalized archive")
     reviews = [
@@ -192,7 +220,6 @@ def _verify_package(manifest, base, open_member, physical_names, expected_profil
         found = {name for name in names if name.startswith(base + "_mim_water_") and name.endswith(".json")}
         require(found == coordinate_names, "archive water coverage members differ from the selected profile")
     if declarations:
-        from kg_microbe.merge_utils.artifact_manifest import stream_identity
         from kg_microbe.merge_utils.source_qualifications import QUALIFICATION_SUFFIX
 
         audit_name = f"{base}{QUALIFICATION_SUFFIX}"
@@ -221,17 +248,18 @@ def _verify_package(manifest, base, open_member, physical_names, expected_profil
         "archive lost its selected review",
     )
     with open_member(ledger_name) as ledger_handle:
-        ledger = positions(ledger_handle.read())
+        ledger_data = ledger_handle.read()
+    ledger = positions(ledger_data)
+    members = manifest["members"]
+    require(
+        members.get(ledger_name) == stream_identity(io.BytesIO(ledger_data)),
+        "physical member identity differs: " + ledger_name,
+    )
     with (
-        io.TextIOWrapper(open_member(f"{base}_nodes.tsv"), encoding="utf-8", newline="") as nodes,
-        io.TextIOWrapper(open_member(f"{base}_edges.tsv"), encoding="utf-8", newline="") as edges,
+        _graph_member(open_member, members, f"{base}_nodes.tsv") as nodes,
+        _graph_member(open_member, members, f"{base}_edges.tsv") as edges,
     ):
-        verify_members(
-            csv.DictReader(nodes, delimiter="\t", quoting=csv.QUOTE_NONE),
-            csv.DictReader(edges, delimiter="\t", quoting=csv.QUOTE_NONE),
-            ledger,
-            coordinates,
-        )
+        verify_members(nodes, edges, ledger, coordinates)
 
 
 def verify_archive(path, base, expected_profile=None):

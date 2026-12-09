@@ -7,6 +7,7 @@ import tarfile
 
 import pytest
 
+from kg_microbe.merge_utils import artifact_manifest
 from kg_microbe.merge_utils.artifact_manifest import file_identity, write_graph_archive, write_loose_manifest
 from kg_microbe.merge_utils.source_qualifications import package_qualifications
 from kg_microbe.transform_utils.mediadive import reviewed_ingredient as jcm
@@ -116,7 +117,7 @@ def test_package_rejects_wrong_source_set_before_creating_any_member(tmp_path, s
 
 
 @pytest.mark.parametrize("compressed", [True, False])
-def test_composed_physical_archive_and_scope_rejections(tmp_path, source, synthetic_products, compressed):
+def test_composed_physical_archive_and_scope_rejections(tmp_path, source, synthetic_products, compressed, monkeypatch):
     """Reopen both certified bodies and refuse a changed, unselected or misattributed archive."""
     record, row = source
     _, products = synthetic_products
@@ -158,6 +159,22 @@ def test_composed_physical_archive_and_scope_rejections(tmp_path, source, synthe
     verify(dest, "kg", water.COMBINED_PROFILE)
     with pytest.raises(SourceFinalizationRequired):
         verify(dest, "kg", water.PROFILE)
+
+    native_manifest = artifact_manifest._manifest
+    for name in (nodes.name, edges.name, selected["ledger"]):
+        for field in ("sha256", "bytes"):
+
+            def stale_identity(members, provenance, name=name, field=field):
+                doc = native_manifest(members, provenance)
+                identity = doc["members"][name]
+                identity[field] = "0" * 64 if field == "sha256" else identity[field] + 1
+                return doc
+
+            with monkeypatch.context() as patch:
+                patch.setattr(artifact_manifest, "_manifest", stale_identity)
+                write(dest, files, provenance)
+            with pytest.raises(SourceFinalizationRequired, match="physical member identity differs: " + name):
+                verify(dest, "kg", water.COMBINED_PROFILE)
 
     for fault in (
         "swapped-claims",

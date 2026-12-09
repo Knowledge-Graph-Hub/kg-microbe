@@ -606,29 +606,33 @@ def check_domain_range(node_rows: list, edge_rows: list, verbose: bool) -> list:
     for r in node_rows:
         nid = r.get("id", "")
         raw = r.get("category") or ""
-        cats = tuple(c.strip() for c in raw.split("|") if c.strip())
+        cats = tuple(sorted({c.strip() for c in raw.split("|") if c.strip()}))
         if nid and cats:
             id_to_cats[nid] = cats
 
     violations: dict = defaultdict(list)   # (pred, side, cat, source) -> examples
     house_saved: dict = defaultdict(int)   # (pred, side, cat, why) -> count
     checked_edges = 0
+    edges_with_allowance = 0
+    edges_with_violation = 0
 
     def _judge(pred, side, cats, allowed, source, ex, edge, subject_cats, object_cats):
-        """Record a violation unless a house allowance covers it."""
+        """Record the endpoint diagnostic and return its disposition."""
         if any(c in allowed for c in cats):
-            return
+            return "conformant"
+        category_profile = "|".join(cats)
         reason = _class_level_house_reason(edge, side, subject_cats, object_cats)
         if reason:
-            house_saved[(pred, side, cats[0], reason)] += 1
-            return
+            house_saved[(pred, side, category_profile, reason)] += 1
+            return "allowance"
         extra = HOUSE_ALLOWANCES.get(pred)
         if extra is not None:
             extra_cats, why = (extra[0], extra[2]) if side == "subject" else (extra[1], extra[2])
             if extra_cats and any(c in _expand_allowed(extra_cats) for c in cats):
-                house_saved[(pred, side, cats[0], why)] += 1
-                return
-        violations[(pred, side, cats[0], source)].append(ex)
+                house_saved[(pred, side, category_profile, why)] += 1
+                return "allowance"
+        violations[(pred, side, category_profile, source)].append(ex)
+        return "violation"
 
     for e in edge_rows:
         pred = (e.get("predicate") or "").strip()
@@ -645,10 +649,12 @@ def check_domain_range(node_rows: list, edge_rows: list, verbose: bool) -> list:
         subj, obj = e.get("subject", ""), e.get("object", "")
         ex = f"{subj} → {obj}"
         subj_cats, obj_cats = id_to_cats.get(subj), id_to_cats.get(obj)
-        if subj_cats and domain_allowed is not None:
-            _judge(pred, "subject", subj_cats, _expand_allowed(domain_allowed), source, ex, e, subj_cats, obj_cats)
-        if obj_cats and range_allowed is not None:
-            _judge(pred, "object", obj_cats, _expand_allowed(range_allowed), source, ex, e, subj_cats, obj_cats)
+        dispositions = set()
+        for side, cats, allowed in (("subject", subj_cats, domain_allowed), ("object", obj_cats, range_allowed)):
+            if cats and allowed is not None:
+                dispositions.add(_judge(pred, side, cats, _expand_allowed(allowed), source, ex, e, subj_cats, obj_cats))
+        edges_with_allowance += "allowance" in dispositions
+        edges_with_violation += "violation" in dispositions
 
     if not checked_edges:
         return findings  # nothing constrained in this batch
@@ -659,7 +665,8 @@ def check_domain_range(node_rows: list, edge_rows: list, verbose: bool) -> list:
                  for (pred, side, cat, why), n in sorted(house_saved.items(), key=lambda kv: -kv[1])]
         findings.append(Finding(
             "INFO", "DomainRange",
-            f"{total:,} edges conform only under a house allowance, not the model ({len(house_saved)} rules)",
+            f"Domain/range house allowance counts (edge rows {edges_with_allowance:,}, "
+            f"endpoint checks {total:,}, diagnostic groups {len(house_saved):,})",
             lines if verbose else [],
         ))
 
@@ -670,11 +677,12 @@ def check_domain_range(node_rows: list, edge_rows: list, verbose: bool) -> list:
                     for (pred, side, cat, source), exs in ranked]
         findings.append(Finding(
             "WARNING", "DomainRange",
-            f"{total_bad:,} edges violate predicate domain/range across {len(violations)} distinct constraints",
+            f"Domain/range violation counts (edge rows {edges_with_violation:,}, "
+            f"endpoint checks {total_bad:,}, diagnostic groups {len(violations):,})",
             examples if verbose else [],
         ))
     else:
-        findings.append(Finding("INFO", "DomainRange", f"Domain/range OK across {checked_edges:,} constrained edges"))
+        findings.append(Finding("INFO", "DomainRange", f"No domain/range warnings (constrained edge rows {checked_edges:,})"))
     return findings
 
 

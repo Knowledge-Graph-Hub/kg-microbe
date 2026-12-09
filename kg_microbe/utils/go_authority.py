@@ -19,6 +19,7 @@ from kg_microbe.transform_utils.constants import (
     CELLULAR_COMPONENT_CATEGORY,
     DEPRECATED_COLUMN,
     DESCRIPTION_COLUMN,
+    GO_DATABASE_MEMBER,
     GO_REFERENCE_CONTEXT_COLUMN,
     HAS_PART,
     HAS_PART_PREDICATE,
@@ -287,7 +288,7 @@ def _prepare_go_database(raw_dir: Path) -> Path:
     """Validate/build the selected local authority before any producer uses it."""
     from kg_microbe.utils.ontology_utils import OntologyDbUnavailableError, _ensure_go_db
 
-    path = raw_dir / "go.db"
+    path = raw_dir / GO_DATABASE_MEMBER
     if not _ensure_go_db(str(path), source_path=raw_dir / "go.owl"):
         raise OntologyDbUnavailableError(f"No usable local GO authority at {path}")
     return path
@@ -328,7 +329,7 @@ def load_go_authority(raw_dir: Path) -> GoAuthority:
 
     raw_dir = Path(raw_dir)
     try:
-        path = raw_dir / "go.db"
+        path = raw_dir / GO_DATABASE_MEMBER
         if path.exists():
             key = _authority_key(path, raw_dir)
             if key in _CACHE:
@@ -454,6 +455,7 @@ def _authority_fingerprint(authority):
     return {
         "path": authority.authority_path,
         "sha256": authority.authority_sha256,
+        "graph_history_authority": {"file": GO_DATABASE_MEMBER, "version": 2},
         "metadata_sha256": digest.hexdigest(),
         "structural_edges_sha256": structural_digest,
         "structural_policy_version": _STRUCTURAL_POLICY_VERSION,
@@ -461,6 +463,35 @@ def _authority_fingerprint(authority):
         "imported_subject_restriction_policy_sha256": REVIEWED_POLICY_SHA256,
         "imported_subject_restriction_runtime_version": RUNTIME_VERSION,
     }
+
+
+def portable_graph_row(row, authority):
+    """Publish the GO artifact name and the digest recorded for each individual replacement."""
+    raw = row.get(GO_REFERENCE_CONTEXT_COLUMN)
+    if not raw:
+        return row
+    history = json.loads(raw)
+    if not isinstance(history, list) or any(not isinstance(event, dict) for event in history):
+        raise GoReferenceError("Invalid GO graph replacement history")
+    changed = False
+    for event in history:
+        locator = event.get("authority")
+        if not isinstance(locator, str) or not locator:
+            continue
+        if locator != authority.authority_path and Path(locator).name != GO_DATABASE_MEMBER:
+            continue
+        digest = event.get("authority_sha256")
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise GoReferenceError("Cannot publish a GO database path without its original digest")
+        if locator != GO_DATABASE_MEMBER:
+            event["authority"] = GO_DATABASE_MEMBER
+            changed = True
+    if changed:
+        return {
+            **row,
+            GO_REFERENCE_CONTEXT_COLUMN: json.dumps(history, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
+        }
+    return row
 
 
 def _replacement_structural_axiom(row):
@@ -803,7 +834,7 @@ def normalize_go_bundle(
                                 counts["quarantined_structural_edges"] += 1
                                 continue
                             counts["supported_replacement_structural_edges"] += 1
-                        output.writerow(row)
+                        output.writerow(portable_graph_row(row, authority))
                 replacements.append((target, path))
             for identifier, result in resolutions.items():
                 record("", "resolution", identifier)

@@ -23,7 +23,7 @@ from kg_microbe.transform_utils.constants import (
     SUBJECT_COLUMN,
 )
 from kg_microbe.utils.atomic_io import atomic_write
-from kg_microbe.utils.go_authority import GoAuthority, GoReferenceError
+from kg_microbe.utils.go_authority import GoAuthority, GoReferenceError, portable_graph_row
 from kg_microbe.utils.release_binding import graph_release, is_release_source, semsql_go_release
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired
 from kg_microbe.utils.sqlite_read import read_only_sqlite
@@ -821,7 +821,12 @@ def verify_audit_bindings(directory, snapshots, *, members, raw_dir, admission=N
         guard.capture(actual_path)
         actual = [row for row in _rows(actual_path, quoting=graph_quoting) if _family(row)]
         actual_counter = _row_counter(actual)
-        if actual_counter not in (_row_counter(prior), _row_counter(_project_go(row, authority) for row in prior)):
+        projected = [_project_go(row, authority) for row in prior]
+        if actual_counter not in (
+            _row_counter(prior),
+            _row_counter(projected),
+            _row_counter(portable_graph_row(row, authority) for row in projected),
+        ):
             raise SourceFinalizationRequired("UPA current graph differs from its original/identity-only projected rows")
     expected = [{"record_kind": "candidate", "evidence_json": canonical(row)} for row in candidates]
     for item in generated:

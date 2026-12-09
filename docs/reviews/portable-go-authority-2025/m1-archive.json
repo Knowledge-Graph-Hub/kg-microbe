@@ -1,0 +1,25 @@
+{
+  "actual_go_sha256": {
+    "go.db": "88ee695a8ff04781d1f39648dfd4e62f3a1c6d91574f291f7235a2ee37c38935",
+    "go.owl": "6200169cab2fe30be09aac3cf9c96a84e3193b6a3c6d6e0e53dd05bce74e395c"
+  },
+  "members": {
+    "ec": {
+      "go_history_events": 39,
+      "original_sha256": "061826b21a01b3bdbedd13092387db105c076c33f71fc0b23774c8a378888092",
+      "portable_sha256": "2752d7ef58d742f52785b9d1b8eeb37664b8f1a51ed3801438e12b5fd26d0224"
+    },
+    "pato": {
+      "go_history_events": 49,
+      "original_sha256": "8ed2f521a8ec8cf81e2ee98adaae4e95614ee40045379f40730f446d75f45057",
+      "portable_sha256": "4954a74218eec74083f94072d62cc19f44635cdaf24fa28ee2c102061091859a"
+    },
+    "upa": {
+      "go_history_events": 25,
+      "original_sha256": "3d48732ffc2dd7bda2df7da1606782503f1852fd04459c79abee5f1e7736d13e",
+      "portable_sha256": "10221107d1538468e4b69d64a78bca5600b43e9ad91c6c9fef40e55ac894995e"
+    }
+  },
+  "original_host": "m1",
+  "source_receipt_sha256": "ec8802775754b48bec2d7cb702238da26c6f843d4c79cdeda9fdcd2c32ba7d0c"
+}

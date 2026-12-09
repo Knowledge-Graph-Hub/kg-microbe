@@ -254,3 +254,88 @@ def test_authority_identity_change_forbids_reuse_but_retains_verified_audit(tmp_
     assert all(row in _audit_rows(report) for row in old_events)
     key = "path" if identity == "authority_path" else "sha256"
     assert _checkpoint(report)["authority"][key] == getattr(authority, identity)
+
+
+@pytest.mark.parametrize("linked", [False, True])
+def test_portable_edges_bind_both_hosts_to_their_actual_go_databases(tmp_path, monkeypatch, linked):
+    """Match whole graph bytes across independent roots and retain each native authority receipt."""
+    members = []
+    for host in ("first", "second"):
+        root = tmp_path / host
+        root.mkdir()
+        producer = _prepare(root, monkeypatch, "GO:9999002")
+        actual = producer.input_base_dir / "go.db"
+        if linked:
+            versioned = root / (host + "-release.sqlite")
+            actual.rename(versioned)
+            actual.symlink_to(versioned)
+        producer.finalize(fresh_run=True)
+        nodes, edges = producer.output_node_file, producer.output_edge_file
+        marker = json.loads((producer.output_dir / "source_finalization.json").read_bytes())
+        identity = {"path": str(actual.resolve()), "sha256": _digest(actual)}
+        assert identity in marker["inputs"]
+        checkpoint = _checkpoint(producer.output_dir / "go_reference_resolution.tsv")
+        assert checkpoint["authority"]["path"] == identity["path"]
+        assert checkpoint["authority"]["sha256"] == identity["sha256"]
+        events = [event for row in _read(edges) for event in json.loads(row.get("go_reference_context") or "[]")]
+        assert events and all(
+            event["authority"] == "go.db" and event["authority_sha256"] == identity["sha256"] for event in events
+        )
+        verify_finalized_source_files([nodes, edges])
+        members.append((nodes.read_bytes(), edges.read_bytes()))
+    assert members[0] == members[1]
+    with actual.open("ab") as stream:
+        stream.write(b"changed after native finalization")
+    with pytest.raises(ValueError, match="authority changed|changed or missing"):
+        verify_finalized_source_files([nodes, edges])
+
+
+def test_historical_native_checkpoint_migrates_only_the_graph_locator(tmp_path, monkeypatch):
+    """Reopen authentic local authority evidence and prevent a legacy cache from bypassing the portable writer."""
+    producer = _prepare(tmp_path, monkeypatch, "GO:9999002")
+    producer.finalize(fresh_run=True)
+    nodes, edges = producer.output_node_file, producer.output_edge_file
+    report = producer.output_dir / "go_reference_resolution.tsv"
+    authority = go_authority.load_go_authority(producer.input_base_dir)
+    modern = edges.read_bytes()
+    old_receipts = _audit_rows(report)
+    edges.write_bytes(
+        modern.replace(b'"authority":"go.db"', b'"authority":"' + authority.authority_path.encode() + b'"')
+    )
+    assert edges.read_bytes() != modern
+    _set_checkpoint(report, 2, nodes, edges)
+    old = _read(report, csv.QUOTE_MINIMAL)
+    for row in old:
+        if row["record_kind"] == "bundle_checkpoint":
+            checkpoint = json.loads(row["bundle_fingerprint"])
+            del checkpoint["authority"]["graph_history_authority"]
+            row["bundle_fingerprint"] = json.dumps(checkpoint, sort_keys=True)
+    _write(report, list(old[0]), old, csv.QUOTE_MINIMAL)
+    assert go_authority.normalize_go_bundle([nodes], [edges], authority, report) != {"already_normalized": 1}
+    assert edges.read_bytes() == modern
+    assert all(row in _audit_rows(report) for row in old_receipts)
+    assert go_authority.normalize_go_bundle([nodes], [edges], authority, report) == {"already_normalized": 1}
+
+
+@pytest.mark.parametrize("invalid", [None, "", "g" * 64, 12])
+def test_portable_history_requires_a_digest_on_an_ordinary_edge(tmp_path, monkeypatch, invalid):
+    """An existing bare GO locator cannot bypass the graph writer's content-identity check."""
+    producer = _prepare(tmp_path, monkeypatch, "GO:9999002")
+    producer.finalize(fresh_run=True)
+    nodes, edges = producer.output_node_file, producer.output_edge_file
+    authority = go_authority.load_go_authority(producer.input_base_dir)
+    report = producer.output_dir / "go_reference_resolution.tsv"
+    rows = _read(edges)
+    row = next(item for item in rows if item.get("go_reference_context"))
+    history = json.loads(row["go_reference_context"])
+    assert history[0]["authority"] == "go.db"
+    if invalid is None:
+        del history[0]["authority_sha256"]
+    else:
+        history[0]["authority_sha256"] = invalid
+    row["go_reference_context"] = json.dumps(history)
+    _write(edges, _header(edges), rows)
+    before = nodes.read_bytes(), edges.read_bytes(), report.read_bytes()
+    with pytest.raises(go_authority.GoReferenceError, match="original digest"):
+        go_authority.normalize_go_bundle([nodes], [edges], authority, report)
+    assert (nodes.read_bytes(), edges.read_bytes(), report.read_bytes()) == before

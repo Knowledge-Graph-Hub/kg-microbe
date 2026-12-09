@@ -7,8 +7,10 @@ from types import MappingProxyType
 from kg_microbe.ingredient_review_profiles import JCM_WATER_IRON_AND_MATERIAL as PROFILE
 from kg_microbe.transform_utils.mediadive import iron_coordinates as iron
 from kg_microbe.transform_utils.mediadive.water_coordinates import EQUIVALENCE, ORIGINAL_ROLES
+from kg_microbe.utils.graph_canonicalization import compact_identifier
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired, snapshot_consumed_input
+from kg_microbe.utils.stable_ingredient_kgx import stable_graph_id, stable_identifier_uri
 
 ROLE = "reviewed_permanent_material_coordinate_coverage"
 COVERAGE_SHA = "05b327d2106fffc6548dd2ad8d7a93a13a45373e46a4f9ce2027606151a7b359"
@@ -37,7 +39,7 @@ class MaterialEnrollment:
     @property
     def graph_owner(self):
         """Return the registered KG spelling of the permanent MIM owner."""
-        return self.native_owner.replace("MIM:", "MIM.ingredient:", 1)
+        return stable_graph_id(self.native_owner)
 
 
 MATERIAL = MaterialEnrollment(
@@ -96,6 +98,12 @@ class Positions:
         """Freeze the authenticated coordinate membership for this enrollment."""
         self.enrollment = enrollment
         self._records = MappingProxyType(records)
+        self._owner_ids = {
+            enrollment.graph_owner,
+            enrollment.native_owner,
+            stable_identifier_uri(enrollment.native_owner),
+        }
+        self._withheld_ids = {enrollment.source_id, enrollment.held["object"]}
 
     def keys(self):
         """Expose the complete enrolled denominator for physical graph conservation."""
@@ -127,8 +135,12 @@ class Positions:
         if row["id"] == material.graph_owner:
             require(row["name"] == material.name and not aliases, "unreviewed permanent owner name or alias")
             return 1
-        if row["id"] in {material.source_id, material.held["object"]}:
-            require(not aliases.intersection({material.graph_owner, material.native_owner}), "unreviewed owner alias")
+        if compact_identifier(row["id"]) in self._withheld_ids:
+            require(not aliases.intersection(self._owner_ids), "unreviewed owner alias")
+        if row["id"] in self._owner_ids:
+            require(
+                not any(compact_identifier(alias) in self._withheld_ids for alias in aliases), "held external alias"
+            )
         return 0
 
     def observe_edge(self, row, seen):
@@ -137,8 +149,8 @@ class Positions:
         terms = {row["subject"], row["object"]}
         require(
             not (
-                terms.intersection({material.graph_owner, material.native_owner})
-                and terms.intersection({material.source_id, material.held["object"]})
+                terms.intersection(self._owner_ids)
+                and any(compact_identifier(term) in self._withheld_ids for term in terms)
                 and any(row.get(key) in EQUIVALENCE for key in ("predicate", "relation"))
             ),
             "held source or external mapping became active",
@@ -147,7 +159,7 @@ class Positions:
         ingredient = row["predicate"] == "biolink:has_part" and row["subject"].startswith("mediadive.solution:")
         if key not in self._records:
             if ingredient:
-                require(row["object"] != material.graph_owner, "unreviewed owner outside native coordinates")
+                require(row["object"] not in self._owner_ids, "unreviewed owner outside native coordinates")
                 if row.get("source_record"):
                     require(
                         read_json(row["source_record"].encode()).get("compound_id") != material.compound_id,

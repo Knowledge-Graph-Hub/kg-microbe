@@ -13,6 +13,7 @@ from kg_microbe.transform_utils.mediadive import reviewed_ingredient as reviewed
 from kg_microbe.transform_utils.mediadive import water_coordinates as water
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, read_json
 from kg_microbe.utils.source_finalization import SourceFinalizationRequired
+from kg_microbe.utils.stable_ingredient_kgx import stable_identifier_uri
 from tests.test_iron_coordinate_archive import archive_input as iron_archive_fixture
 from tests.test_iron_coordinate_archive import synthetic_products, water_source  # noqa: F401
 from tests.test_material_coordinates import material_fixture
@@ -123,6 +124,9 @@ def test_full_material_profile_portable_verification(tmp_path, material_source, 
         "duplicate-node",
         "missing-coordinate",
         "open-promoted",
+        "permanent-uri-alias",
+        "permanent-uri-edge",
+        "reversed-equivalence-iris",
     ):
         documents = copy.deepcopy(provenance)
         scope = documents["source_qualifications"][0]["reviewed_ingredient"]
@@ -143,8 +147,22 @@ def test_full_material_profile_portable_verification(tmp_path, material_source, 
             nodes.write_text(base_nodes + f"{OWNER}\t{NAME}\n")
         elif fault == "missing-coordinate":
             edges.write_text("".join(lines[:-1]))
-        else:
+        elif fault == "open-promoted":
             edges.write_text("".join([*lines[:-1], edge(open_keys[-1], OWNER, material_rows[open_keys[-1]])]))
+        elif fault == "permanent-uri-alias":
+            uri = stable_identifier_uri(material.MATERIAL.native_owner)
+            nodes.write_text(base_nodes.replace("id\tname\n", "id\tname\tsame_as\n") + f"{EXTERNAL}\tExternal\t{uri}\n")
+        else:
+            uri = stable_identifier_uri(material.MATERIAL.native_owner)
+            left, right = (
+                (uri, EXTERNAL)
+                if fault == "permanent-uri-edge"
+                else (
+                    "http://purl.obolibrary.org/obo/FOODON_03315426",
+                    uri,
+                )
+            )
+            edges.write_text("".join(lines) + f"{left}\tskos:exactMatch\t{right}\t\t\n")
         write(artifact, enrolled, documents)
         with pytest.raises(SourceFinalizationRequired):
             verify(artifact, "kg")

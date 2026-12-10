@@ -1,0 +1,43 @@
+{
+  "archive": "mediadive_occurrences_match",
+  "archive_sha256": "395632c901adab4606bb4df75a5f808be148d12924b84a677ae76fe9bce24676",
+  "archive_input_participation": "finalized_source_only",
+  "build_input_manifest_sha256": null,
+  "production_ready": false,
+  "blockers": [
+    "unverified_ingredient_occurrence_identities",
+    "unverified_nested_solution_material_identities",
+    "complete_build_producer_ingredient_role_coverage_unverified",
+    "final_archive_ingredient_occurrences_unverified",
+    "caller_selected_build_input_manifest_required"
+  ],
+  "kgm_gate_revision": "09960e70dbe9f59aeb6e88b9bfbb090e6e3b7cf6",
+  "kgm_producer_checkout_revision": "c8f78174d0b8e17e00ee8167fe6c970f5cf735f2",
+  "source_finalization_sha256": "5968820d074134258b998650f3439da1f1bf3b36a3e9f78864a34a077a6e0408",
+  "source_fingerprint_sha256": "3ce0712e97afcfc352dbd2b0b28d0d6e0514d8746922d7e3c42deefbeef25d97",
+  "ingredient_input_manifest_sha256": "b0e97e45accb33ba6e5f332cedda5e362fe446a580274db435a2bcb11d59eb48",
+  "occurrence_endpoint_sha256": "650fd0156c5cf659009d7100b684bffa0f67588287d0527f1f7dee82d95fffff",
+  "nested_occurrence_endpoint_sha256": "842e4a5fb0ebc574ea715addf1615c76de07e068065de65cfdbe0509e0dc158c",
+  "direct": {
+    "occurrences": 35133,
+    "occurrences_by_identity_evidence": {
+      "missing_current_source_identity_review": 33386,
+      "reviewed_exact_same_material": 4,
+      "reviewed_permanent_mim": 1743
+    }
+  },
+  "nested": {
+    "occurrences": 4821,
+    "reviewed_whole_material_occurrences": 677,
+    "unverified_whole_material_occurrences": 4144,
+    "reviewed_occurrences_by_source_solution": {
+      "mediadive.solution:241": 170,
+      "mediadive.solution:4178": 21,
+      "mediadive.solution:5980": 308,
+      "mediadive.solution:777": 178
+    }
+  },
+  "total_source_occurrences": 39954,
+  "reviewed_source_occurrences": 2424,
+  "open_source_occurrences": 37530
+}

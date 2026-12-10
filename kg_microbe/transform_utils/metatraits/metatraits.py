@@ -56,6 +56,8 @@ from kg_microbe.utils.chemical_mapping_utils import ChemicalMappingLoader  # noq
 from kg_microbe.utils.ingredient_identity import ingredient_mapping_allowed  # noqa: E402
 from kg_microbe.utils.mapping_file_utils import load_metpo_mappings, uri_to_curie  # noqa: E402
 from kg_microbe.utils.metpo_predicates import (  # noqa: E402
+    AMMONIFIES,
+    DOES_NOT_AMMONIFY,
     PREDICATE_TO_RELATION,
     to_biolink_predicate,
 )
@@ -2204,7 +2206,9 @@ class MetaTraitsTransform(Transform):
         return to_biolink_predicate(predicate)
 
     def _get_relation_for_predicate(self, predicate: str) -> str:
-        """Return RO relation for a given predicate (preserves produces/capable_of/has_phenotype)."""
+        """Return the source relation for signed ammonification or the mapped RO relation."""
+        if predicate in (AMMONIFIES, DOES_NOT_AMMONIFY):
+            return predicate
         biolink_pred = self._to_biolink_predicate(predicate)
         return PREDICATE_TO_RELATION.get(biolink_pred, HAS_PHENOTYPE)
 

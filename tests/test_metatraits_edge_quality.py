@@ -37,6 +37,34 @@ def _run_summaries(transform, mode, tmp_path, summaries):
 
 @pytest.mark.parametrize("transform_type", TYPES)
 @pytest.mark.parametrize("mode", MODES)
+def test_ammonification_retains_chemical_target_and_signed_relation(tmp_path, monkeypatch, transform_type, mode):
+    """Write both ammonification signs through the NCBI and GTDB emission paths."""
+    transform, _ = _transform(tmp_path, monkeypatch, transform_type)
+    transform.metpo_pattern_to_predicate["ammonification"] = {"positive": "METPO:2000603", "negative": "METPO:2000604"}
+    monkeypatch.setattr(
+        transform.chemical_loader, "find_chebi_by_name", lambda name, **kw: {"nitrite": "CHEBI:16301"}.get(name)
+    )
+    monkeypatch.setattr(transform.chemical_loader, "get_canonical_name", lambda curie: "nitrite")
+    name = "ammonification: nitrite"
+    rows = _run_summaries(
+        transform,
+        mode,
+        tmp_path,
+        [
+            _summary(name, "true: (80%)"),
+            _summary(name, "false: (100%)", {"true": 0.0, "false": 100.0}),
+        ],
+    )
+    assert sorted((row["predicate"], row["relation"], row["object"], row["has_percentage"]) for row in rows) == [
+        ("METPO:2000603", "METPO:2000603", "CHEBI:16301", "80.0"),
+        ("METPO:2000604", "METPO:2000604", "CHEBI:16301", "0.0"),
+    ]
+    assert all(row["primary_knowledge_source"] == transform.knowledge_source for row in rows)
+    assert all(transform._to_biolink_predicate(row["predicate"]) == "biolink:interacts_with" for row in rows)
+
+
+@pytest.mark.parametrize("transform_type", TYPES)
+@pytest.mark.parametrize("mode", MODES)
 @pytest.mark.parametrize("route", ["tier1", "trophic", "phenotype"])
 @pytest.mark.parametrize("paired", [True, False])
 def test_all_previous_bypasses_apply_polarity(tmp_path, monkeypatch, transform_type, mode, route, paired):

@@ -2320,6 +2320,7 @@ class BacDiveTransform(Transform):
         *,
         collect_material_occurrences=False,
         mim_material_evidence=None,
+        include_material_source_iri=False,
     ):
         """Run the transformation and optionally return opaque constituent events observed by this writer."""
         self.begin_consumed_inputs()
@@ -3873,5 +3874,7 @@ class BacDiveTransform(Transform):
 
             if mim_material_evidence is not None:
                 material_guard.verify()
-                return verify_mim_writer_report(material_observations, material_bytes)
-            return writer_report(material_observations)
+                return verify_mim_writer_report(
+                    material_observations, material_bytes, include_source_iri=include_material_source_iri
+                )
+            return writer_report(material_observations, include_source_iri=include_material_source_iri)

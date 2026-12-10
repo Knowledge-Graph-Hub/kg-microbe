@@ -5,6 +5,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from kg_microbe.merge_utils.source_admission import SourceAdmission
+from kg_microbe.transform_utils.bacdive import material_namespace
 from kg_microbe.transform_utils.bacdive.ncit_category_claims import _native_records
 from kg_microbe.transform_utils.constants import (
     METABOLITE_CHEBI_KEY,
@@ -16,7 +17,7 @@ from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_
 
 LABEL = "(-)-quinic acid"
 TARGET = "CHEBI:17521"
-SOURCE_KEY = "bacdive.material-label:%28-%29-quinic%20acid"
+SOURCE_KEY = material_namespace.source_key(LABEL)
 RAW_SHA = "57344e55e5683d168b735b6f186fd239d5637820d0c1559a210945bca883cea2"
 CATALOGUE_SHA = "bcbbae81696b41691da740f78ec292204f6551675ba01e8d95217a62699e7205"
 CONTROL_SHA = "feb1bc6473fcf32a25121e2da7e4742e59c443c509e1c0301b0aad6015be40ae"
@@ -32,6 +33,11 @@ class Material:
     label: str
     target: str
     source_key: str
+
+    def __post_init__(self):
+        """Require the source key to encode this material's exact spelling."""
+        if material_namespace.source_key(self.label) != self.source_key:
+            raise ValueError("Material source key differs from the original spelling")
 
 
 QUINIC = Material(LABEL, TARGET, SOURCE_KEY)
@@ -142,11 +148,11 @@ def observe_written(parent, path, item, endpoint, observations, identity=QUINIC)
     observations.append(coordinate(content_sha256(canonical_json(parent)), path, item))
 
 
-def writer_report(observations, identity=QUINIC):
+def writer_report(observations, identity=QUINIC, *, include_source_iri=False):
     """Report emitted material fields before graph deduplication and final archive admission."""
     ordered = sorted(observations, key=lambda row: row["coordinate_sha256"])
     require(len({row["coordinate_sha256"] for row in ordered}) == len(ordered), "Duplicate emitted material field")
-    return {
+    report = {
         "scope": "source_writer_before_graph_deduplication",
         "original_source_sha256": RAW_SHA,
         "source_key": identity.source_key,
@@ -155,14 +161,17 @@ def writer_report(observations, identity=QUINIC):
         "source_fields_observed": len(ordered),
         "material_coordinates": ordered,
     }
+    if include_source_iri:
+        report["source_iri"] = material_namespace.expand(identity.source_key)
+    return report
 
 
-def verify_mim_writer_report(observations, raw_evidence, *, first=False):
+def verify_mim_writer_report(observations, raw_evidence, *, first=False, include_source_iri=False):
     """Authenticate the MIM bytes that select the material and expected opaque fields for this report."""
     identity, selected = mim_cohort(raw_evidence)
     if first:
         selected = selected[:1]
-    result = writer_report(observations, identity)
+    result = writer_report(observations, identity, include_source_iri=include_source_iri)
     require(
         result["material_coordinates"] == sorted(selected, key=lambda row: row["coordinate_sha256"]),
         "Observed source fields differ from the selected MIM evidence",

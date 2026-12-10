@@ -1,0 +1,22 @@
+{
+  "accepted_source_bindings": 0,
+  "built_document_fragment_check": {
+    "built_resolver_sha256": "5d5b61ae653a3504a01a5ff96fbd4268609ab8fd77c1ceb895819661b54cdaad",
+    "checked_fragments": 1118,
+    "invalid_fragments_refused": 6
+  },
+  "distinct_source_iris": 1118,
+  "distinct_source_keys_checked": 1118,
+  "existing_graph_readback_sha256": "5c7a13533f2ba7d8704cb71e921a794e9342f29c2d4b246edd686ff15724bfcc",
+  "historical_graph_edges_checked_by_coordinate": 0,
+  "iri_prefix": "https://kghub.org/kg-microbe/index.html#bacdive.material-label:",
+  "key_iri_pairs_sha256": "c37fde000fe3668d52d708acc0a84fe3c5b4356a72011e6517f9764103f45457",
+  "prefix": "bacdive.material-label",
+  "salicin_case_pair_retained": true,
+  "scope": "literal_source_vocabulary_and_previously_verified_native_chemical_nodes",
+  "source_key_chemical_pairs": 131,
+  "source_key_chemical_pairs_sha256": "e1fd595da5ece389d78304baf05dcc634e293f0dc9465a3e825195272c26d626",
+  "typed_inventory_sha256": "4a745aa2baca91b298daa35360de746b218ddf591c56fb7f14aef2828923f969",
+  "typed_rows_checked": 4698,
+  "unchanged_distinct_chebi_targets": 130
+}

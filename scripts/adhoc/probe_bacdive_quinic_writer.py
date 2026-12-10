@@ -35,7 +35,7 @@ def capture_routing(guard):
     return load_metpo_metabolite_utilization_mappings(template_text=template.decode("utf-8"))
 
 
-def inspect(raw, input_receipt, *, mim_evidence=False, first=False):
+def inspect(raw, input_receipt, *, mim_evidence=False, first=False, source_iri=False):
     """Validate the opaque selection and replay its complete parent blocks through the native writer."""
     guard = SourceAdmission()
     original = guard.capture(raw, retain=True)
@@ -117,9 +117,9 @@ def inspect(raw, input_receipt, *, mim_evidence=False, first=False):
     material.require(found == parents and matched_source == selected, "Missing or changed selected source field")
     selected_output = [item for item in observations if item["coordinate_sha256"] in selected]
     result = (
-        material.verify_mim_writer_report(selected_output, receipt_bytes, first=first)
+        material.verify_mim_writer_report(selected_output, receipt_bytes, first=first, include_source_iri=source_iri)
         if mim_evidence
-        else material.writer_report(selected_output)
+        else material.writer_report(selected_output, include_source_iri=source_iri)
     )
     missing = set(selected).difference(item["coordinate_sha256"] for item in selected_output)
     material.require(missing == without_predicate, "Unexpected material omission by native writer")
@@ -145,10 +145,13 @@ if __name__ == "__main__":
     parser.add_argument("--selection", type=Path, required=True)
     parser.add_argument("--mim-evidence", action="store_true", help="Read the pinned MIM material cohort.")
     parser.add_argument("--first", action="store_true", help="Replay only the first scoped source field.")
+    parser.add_argument("--source-iri", action="store_true", help="Include the exact material's provenance IRI.")
     args = parser.parse_args()
     print(
         json.dumps(
-            inspect(args.raw, args.selection, mim_evidence=args.mim_evidence, first=args.first),
+            inspect(
+                args.raw, args.selection, mim_evidence=args.mim_evidence, first=args.first, source_iri=args.source_iri
+            ),
             indent=2,
             sort_keys=True,
         )

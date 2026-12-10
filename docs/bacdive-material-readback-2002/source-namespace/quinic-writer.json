@@ -1,0 +1,27 @@
+{
+  "fields_without_native_predicate": [],
+  "fields_without_native_writer_event": 0,
+  "historical_graph_edges_verified_by_coordinate": 0,
+  "material_coordinates": [
+    {
+      "coordinate_sha256": "06cefc3c5a33b45e6112415240cac995dfc4b91f7fe3cd7d30e363973e5464ea",
+      "field": [
+        "Physiology and metabolism",
+        "metabolite utilization",
+        0
+      ],
+      "item_sha256": "5b499d8291406bee84d0cf0ee2b66c5f79770f96f436beac72bf5dd993d10309",
+      "record_sha256": "1c777ff8fd95cdfa33303bfb1150739c25e372f409f8ece11c308de2ae7accb1"
+    }
+  ],
+  "native_chemical_id": "CHEBI:17521",
+  "new_mim_bindings": 0,
+  "original_source_sha256": "57344e55e5683d168b735b6f186fd239d5637820d0c1559a210945bca883cea2",
+  "routing_template_sha256": "8ef8929f3f8d3ed61ba41f062548a3d4d2e058932c522b7ddb3a01d1e06cef63",
+  "scope": "focused_native_material_writer_replay",
+  "selected_source_fields": 1,
+  "source_fields_observed": 1,
+  "source_iri": "https://kghub.org/kg-microbe/index.html#bacdive.material-label:%28-%29-quinic%20acid",
+  "source_key": "bacdive.material-label:%28-%29-quinic%20acid",
+  "source_receipt_sha256": "8d3ef8294adfe65b210f4e29c47fd0889b8e29d9f45bbe21346b5d17569d270e"
+}

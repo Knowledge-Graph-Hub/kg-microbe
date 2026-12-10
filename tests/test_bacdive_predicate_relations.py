@@ -118,6 +118,10 @@ def test_bacdive_run_enforces_single_relation_per_predicate_and_no_negated_ro_af
                 "API zym": {
                     "ALP": "+",
                     "EST": "-",
+                    "Valine arylamidase": "-",
+                    "Registered control": "+",
+                    "Inconclusive control": "?",
+                    "Unregistered control": "+",
                 },
                 "API 20E": {
                     "GLU": "+",
@@ -225,6 +229,9 @@ def test_bacdive_run_enforces_single_relation_per_predicate_and_no_negated_ro_af
             "wells": {
                 "ALP": {"type": "enzyme", "go_terms": ["GO:0004035"], "ec_number": ["3.1.3.1"]},
                 "EST": {"type": "enzyme", "go_terms": ["GO:0004091"], "ec_number": ["3.1.1.1"]},
+                "Valine arylamidase": {"type": "enzyme", "go_terms": [], "ec_number": []},
+                "Registered control": {"type": "enzyme", "go_terms": [], "ec_number": []},
+                "Inconclusive control": {"type": "enzyme", "go_terms": [], "ec_number": []},
             },
             "metpo_predicates": {},
         },
@@ -246,6 +253,22 @@ def test_bacdive_run_enforces_single_relation_per_predicate_and_no_negated_ro_af
 
     transform.run(show_status=False)
     edges = list(graph_rows(transform.output_edge_file))
+
+    # A registered well has a measured sign even when no specific molecular target is assigned.
+    assay_results = [
+        (row["object"], row["predicate"], row["relation"])
+        for row in edges
+        if row["subject"] == "kgmicrobe.strain:bacdive_1" and row["object"].startswith("kgmicrobe.assay:API_zym_")
+    ]
+    assert sorted(assay_results) == sorted(
+        [
+            ("kgmicrobe.assay:API_zym_ALP", "METPO:2000302", "METPO:2000302"),
+            ("kgmicrobe.assay:API_zym_EST", "METPO:2000303", "METPO:2000303"),
+            ("kgmicrobe.assay:API_zym_Valine_arylamidase", "METPO:2000303", "METPO:2000303"),
+            ("kgmicrobe.assay:API_zym_Registered_control", "METPO:2000302", "METPO:2000302"),
+        ]
+    )
+    assert not any(row["object"] in {"EC:3.4.11.6", "GO:0070006"} for row in edges)
 
     relations_by_predicate = defaultdict(set)
     for row in edges:

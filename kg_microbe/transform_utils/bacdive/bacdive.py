@@ -3360,31 +3360,22 @@ class BacDiveTransform(Transform):
                                                 ]
                                             )
 
-                                    # NEW: Add organism → assay edge (dual-edge pattern)
-                                    # This is in addition to the direct organism→GO/EC edges above
-                                    if go_terms or ec_numbers:
-                                        # Build assay ID: assay:{kit_name}_{well_name}
-                                        assay_id = f"{ASSAY_PREFIX}{assay_name}_{test_label}".replace(" ", "_")
-
-                                        # Write organism→assay edge using same METPO predicate
-                                        knowledge_level, agent_type = self._add_edge_metadata(
-                                            metpo_predicate, metpo_relation, assay_id
-                                        )
-                                        edge_writer.writerow(
-                                            [
-                                                organism_id,
-                                                metpo_predicate,
-                                                assay_id,
-                                                metpo_relation,
-                                                self.knowledge_source,
-                                                knowledge_level,
-                                                agent_type,
-                                            ]
-                                        )
-
-                                    # Skip if neither GO terms nor EC numbers are available
-                                    if not go_terms and not ec_numbers:
-                                        continue
+                                    # The recorded well result remains meaningful without a specific enzyme target.
+                                    assay_id = f"{ASSAY_PREFIX}{assay_name}_{test_label}".replace(" ", "_")
+                                    knowledge_level, agent_type = self._add_edge_metadata(
+                                        metpo_predicate, metpo_relation, assay_id
+                                    )
+                                    edge_writer.writerow(
+                                        [
+                                            organism_id,
+                                            metpo_predicate,
+                                            assay_id,
+                                            metpo_relation,
+                                            self.knowledge_source,
+                                            knowledge_level,
+                                            agent_type,
+                                        ]
+                                    )
 
                                 elif test_type == "chemical":
                                     # Handle chemical substrates using METPO predicates

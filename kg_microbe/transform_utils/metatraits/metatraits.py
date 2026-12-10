@@ -514,7 +514,7 @@ class MetaTraitsTransform(Transform):
                 elif node_type == "PROPERTY":
                     # Properties are predicates, not traits
                     # Store pattern keyword → {positive: ID, negative: ID} mapping
-                    is_negative = label.lower().startswith("does not ")
+                    is_negative = label.lower().startswith(("does not ", "is not "))
 
                     for synonym in synonyms + [label]:
                         pattern_key = synonym.lower().strip()

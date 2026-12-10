@@ -1,0 +1,18 @@
+{
+  "graphs": [{
+    "nodes": [
+      {
+        "id": "https://w3id.org/metpo/2000018",
+        "lbl": "requires for growth",
+        "type": "PROPERTY",
+        "meta": {"synonyms": [{"pred": "hasRelatedSynonym", "val": "required for growth"}]}
+      },
+      {
+        "id": "https://w3id.org/metpo/2000045",
+        "lbl": "is not required for growth",
+        "type": "PROPERTY",
+        "meta": {"synonyms": [{"pred": "hasRelatedSynonym", "val": "required for growth"}]}
+      }
+    ]
+  }]
+}

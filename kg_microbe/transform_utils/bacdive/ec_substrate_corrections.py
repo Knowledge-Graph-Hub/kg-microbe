@@ -72,6 +72,11 @@ def _rows(stream, *, policy=False):
         yield first_line, dict(zip(header, cells, strict=True))
 
 
+def _valid_assay(value):
+    """Allow the legacy assay namespace and nonempty identifiers, including internal spaces."""
+    return re.fullmatch(r"kgmicrobe\.assay:\S(?:[^\t\n\r]*\S)?", value or "") is not None
+
+
 def load_policy(stream):
     """Read explicit complete-row curation, never partial names or global old-ID replacements."""
     policies = []
@@ -84,14 +89,17 @@ def load_policy(stream):
             not re.fullmatch(r"[a-z0-9][a-z0-9_-]+", rule["correction_id"])
             or not re.fullmatch(r"CHEBI:[1-9][0-9]*", rule["CHEBI_ID"])
             or not re.fullmatch(r"CHEBI:[1-9][0-9]*", rule["corrected_chebi_id"])
-            or rule["corrected_chebi_id"] == rule["CHEBI_ID"]
+            or (
+                rule["corrected_chebi_id"] == rule["CHEBI_ID"]
+                and (not label or label == original["substrate"].strip() or rule["withheld_source_fields"])
+            )
             or label != label.strip()
             or any(character in label for character in "\t\r\n")
             or rule["withheld_source_fields"] not in ("", "KEGG_ID")
             or (rule["withheld_source_fields"] and not rule["KEGG_ID"])
             or not re.fullmatch(r"EC:[0-9]+(?:\.[0-9-]+){3}", rule["EC_ID"])
             or any(not rule[key].strip() for key in ("substrate", "enzyme", "pseudo_CURIE", "reaction_name", "reason"))
-            or not rule["pseudo_CURIE"].startswith("kgmicrobe.assay:")
+            or not _valid_assay(rule["pseudo_CURIE"])
             or not rule["evidence_uri"]
             or any(character in rule["reason"] for character in "\t\r\n")
             or any(
@@ -136,13 +144,16 @@ def apply_corrections(source_rows, policies, *, knowledge_source):
     for line_number, row in source_rows:
         selected, known_scope = [], False
         for rule in policies:
-            # These anchors identify a potential reviewed claim, never authorize
-            # its correction. Blanking one identity/record cell cannot evade the
-            # complete-row comparison. Unrelated uses of the old ChEBI ID stay put.
+            # A display-only rule belongs to its assay. Identifier corrections
+            # also recognize the original chemical with its EC or CAS anchor.
+            # Only a complete reviewed row may actually be changed.
             candidate = row.get("pseudo_CURIE") == rule["pseudo_CURIE"] or (
-                row.get("CHEBI_ID") == rule["CHEBI_ID"]
+                rule["corrected_chebi_id"] != rule["CHEBI_ID"]
+                and row.get("CHEBI_ID") == rule["CHEBI_ID"]
                 and (row.get("EC_ID") == rule["EC_ID"] or row.get("CAS_RN_ID") == rule["CAS_RN_ID"])
             )
+            if not candidate and not _valid_assay(row.get("pseudo_CURIE")):
+                candidate = all(row.get(key) == rule[key] for key in SOURCE_FIELDS if key != "pseudo_CURIE")
             known_scope = known_scope or candidate
             original = {key: rule[key] for key in SOURCE_FIELDS}
             target_corrected = {**original, "CHEBI_ID": rule["corrected_chebi_id"]}

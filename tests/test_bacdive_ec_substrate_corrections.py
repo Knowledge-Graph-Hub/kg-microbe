@@ -286,6 +286,19 @@ def test_full_onpg_policy_changes_one_cell_and_one_node_label(tmp_path, monkeypa
     verify_producer_audits(transform)
 
 
+@pytest.mark.parametrize("damaged_assay", [None, "", " ", "kgmicrobe.assay:", "kgmicrobe.assay: ", "API_20E_ONPG"])
+def test_onpg_source_with_missing_or_malformed_assay_requires_review(damaged_assay):
+    """Recognize a damaged assay anchor when all seven other source cells match."""
+    ((line, row),) = [pair for pair in _legacy_rows() if pair[1]["pseudo_CURIE"] == ONPG_ASSAY]
+    damaged = dict(row)
+    if damaged_assay is None:
+        del damaged["pseudo_CURIE"]
+    else:
+        damaged["pseudo_CURIE"] = damaged_assay
+    with pytest.raises(ValueError, match="scope changed"):
+        _apply([(line, damaged)])
+
+
 @pytest.mark.parametrize("kind", ["same-label", "withheld-identifier"])
 def test_label_only_policy_needs_a_real_name_change_and_preserves_identifiers(tmp_path, kind):
     """A same-ID rule may change only its sourced display name."""

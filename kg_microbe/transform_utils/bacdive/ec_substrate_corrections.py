@@ -72,6 +72,11 @@ def _rows(stream, *, policy=False):
         yield first_line, dict(zip(header, cells, strict=True))
 
 
+def _valid_assay(value):
+    """Allow the legacy assay namespace and nonempty identifiers, including internal spaces."""
+    return re.fullmatch(r"kgmicrobe\.assay:\S(?:[^\t\n\r]*\S)?", value or "") is not None
+
+
 def load_policy(stream):
     """Read explicit complete-row curation, never partial names or global old-ID replacements."""
     policies = []
@@ -94,7 +99,7 @@ def load_policy(stream):
             or (rule["withheld_source_fields"] and not rule["KEGG_ID"])
             or not re.fullmatch(r"EC:[0-9]+(?:\.[0-9-]+){3}", rule["EC_ID"])
             or any(not rule[key].strip() for key in ("substrate", "enzyme", "pseudo_CURIE", "reaction_name", "reason"))
-            or not rule["pseudo_CURIE"].startswith("kgmicrobe.assay:")
+            or not _valid_assay(rule["pseudo_CURIE"])
             or not rule["evidence_uri"]
             or any(character in rule["reason"] for character in "\t\r\n")
             or any(
@@ -147,6 +152,8 @@ def apply_corrections(source_rows, policies, *, knowledge_source):
                 and row.get("CHEBI_ID") == rule["CHEBI_ID"]
                 and (row.get("EC_ID") == rule["EC_ID"] or row.get("CAS_RN_ID") == rule["CAS_RN_ID"])
             )
+            if not candidate and not _valid_assay(row.get("pseudo_CURIE")):
+                candidate = all(row.get(key) == rule[key] for key in SOURCE_FIELDS if key != "pseudo_CURIE")
             known_scope = known_scope or candidate
             original = {key: rule[key] for key in SOURCE_FIELDS}
             target_corrected = {**original, "CHEBI_ID": rule["corrected_chebi_id"]}

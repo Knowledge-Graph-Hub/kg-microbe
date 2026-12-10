@@ -1,0 +1,63 @@
+{
+  "cases": [
+    {
+      "accepted": true,
+      "case": "compact_valid",
+      "contracted_input": "MIM.ingredient:0000963",
+      "expanded_input": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0000963",
+      "input_identifier": "MIM.ingredient:0000963",
+      "stored_identifiers": [
+        "MIM.ingredient:0000963"
+      ]
+    },
+    {
+      "accepted": true,
+      "case": "expanded_valid",
+      "contracted_input": "MIM.ingredient:0000963",
+      "expanded_input": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0000963",
+      "input_identifier": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0000963",
+      "stored_identifiers": [
+        "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0000963"
+      ]
+    },
+    {
+      "accepted": false,
+      "case": "compact_zero",
+      "error": "Expected a positive seven-digit stable MIM ingredient identifier",
+      "error_type": "ValueError",
+      "input_identifier": "MIM.ingredient:0000000"
+    },
+    {
+      "accepted": true,
+      "case": "expanded_zero",
+      "contracted_input": "MIM.ingredient:0000000",
+      "expanded_input": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0000000",
+      "input_identifier": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0000000",
+      "stored_identifiers": [
+        "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0000000"
+      ]
+    },
+    {
+      "accepted": false,
+      "case": "compact_filename",
+      "error": "Expected a positive seven-digit stable MIM ingredient identifier",
+      "error_type": "ValueError",
+      "input_identifier": "MIM.ingredient:Xanthine"
+    },
+    {
+      "accepted": true,
+      "case": "expanded_filename",
+      "contracted_input": "MIM.ingredient:Xanthine",
+      "expanded_input": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_Xanthine",
+      "input_identifier": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_Xanthine",
+      "stored_identifiers": [
+        "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_Xanthine"
+      ]
+    }
+  ],
+  "new_admissions": 0,
+  "parser_code_sha256": "3a6febd9c67430247370998dccbf09a16a536517e913e63543937c0ea7c670c1",
+  "python": "3.11.5",
+  "reviewed_commit": "93bb1f9f279859e622bc7fefa47ab75156e25a25",
+  "scope": "actual qualified KGX worker parser; no strict source admission or release claim"
+}

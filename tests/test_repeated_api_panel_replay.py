@@ -19,6 +19,7 @@ def test_edge_table_replaced_after_read(tmp_path, monkeypatch):
     original_read = Path.read_bytes
 
     def read_then_replace(path):
+        """Read the original bytes, replace the pathname and return the snapshot."""
         data = original_read(path)
         if path == edges and replacement.exists():
             replacement.replace(edges)

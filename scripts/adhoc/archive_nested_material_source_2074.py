@@ -44,6 +44,7 @@ REHEARSALS = {
     ),
 }
 BASE = "mediadive_source"
+STOCK_4178_CENSUS = "b4970f6ce05dfd89bb6405916b3979383281f33b5a8189ab107af33afee1a1ca"
 
 
 def delta(before, after, name, stock):
@@ -71,6 +72,39 @@ def delta(before, after, name, stock):
     return {"original_rows": count, "retained_rows": count, "added_rows": len(additions), "removed_rows": 0}
 
 
+def paired_registry(guard, stock, registry_path, census_path, marker, version, paths):
+    """Reopen the original registry or its separately authenticated, source-specific native census."""
+    input_manifest.require(registry_path is not None, "stock 4178 requires the selected paired registry")
+    registry_path = registry_path.resolve(strict=True)
+    if census_path is not None:
+        raw = guard.capture(census_path, retain=True)
+        input_manifest.require(content_sha256(raw) == STOCK_4178_CENSUS, "different paired source census")
+        census = read_json(raw)
+        pair = census["mim_download_pair"]
+        input_manifest.require(
+            census["source_finalization_sha256"] == content_sha256(marker)
+            and census["ingredient_input_manifest"]["sha256"] == version
+            and census["archive"] == "unverified"
+            and census["production_ready"] is False
+            and pair["registry_selection_sha256"] == guard.capture(registry_path)["sha256"]
+            and all(guard.capture(path) == census["source_members"][path.name] for path in paths)
+            and all(s.sssom_sha == pair["sssom_sha256"] and s.companion_sha == pair["companion_sha256"]
+                    for s in stock.enrollments()),
+            "different physical graph or registry from the original native census",
+        )
+        return pair
+
+    from kg_microbe.ingredient_release_acceptance import verify_nested_registry
+
+    reviewed, owners, registry, bindings = load_registry_release(registry_path)
+    for binding in bindings.values():
+        input_manifest.require(
+            guard.capture(Path(binding["path"]))["sha256"] == binding["sha256"], "different registered download input"
+        )
+    verify_nested_registry(stock, reviewed, owners, registry)
+    return registry["download_pair"]
+
+
 def package(args):
     """Reopen the native qualifications, compare source bytes and verify a private archive with authentic provenance."""
     source = args.source.resolve(strict=True)
@@ -95,17 +129,7 @@ def package(args):
     input_manifest.require(newly_selected is not None, "new stock is missing from source")
     download_pair = None
     if args.stock == 4178:
-        from kg_microbe.ingredient_release_acceptance import verify_nested_registry
-
-        input_manifest.require(args.registry is not None, "stock 4178 requires the selected paired registry")
-        reviewed, owners, registry, bindings = load_registry_release(args.registry.resolve(strict=True))
-        for binding in bindings.values():
-            input_manifest.require(
-                guard.capture(Path(binding["path"]))["sha256"] == binding["sha256"],
-                "different registered download input",
-            )
-        verify_nested_registry(stock, reviewed, owners, registry)
-        download_pair = registry["download_pair"]
+        download_pair = paired_registry(guard, stock, args.registry, args.verified_census, raw, version, paths)
     old = read_json(old_marker)
     comparison = {}
     for path in paths:
@@ -173,6 +197,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stock", type=int, choices=tuple(REHEARSALS), default=5980)
     parser.add_argument("--registry", type=Path, help="Selected native registry whose two downloads accompany stock 4178")
+    parser.add_argument("--verified-census", type=Path, help="Original paired-registry census for a sparse v7 producer")
     for key in ("source", "previous", "output"):
         parser.add_argument("--" + key, type=Path, required=True)
     args = parser.parse_args()

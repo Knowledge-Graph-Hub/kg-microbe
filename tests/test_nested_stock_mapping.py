@@ -2,6 +2,7 @@
 
 import json
 from copy import deepcopy
+from types import SimpleNamespace
 
 import pytest
 
@@ -149,3 +150,45 @@ def test_external_rows_confer_no_graph_occurrence_endpoint(monkeypatch):
     spec["artifacts"][nested_material.ROLE]["sha256"] = sha(body)
     with pytest.raises(SourceFinalizationRequired, match="unexpected external"):
         nested_material.Positions(spec, body, release_body=b"fixture")
+
+
+def test_sparse_package_binds_verified_registry_and_graph(tmp_path, monkeypatch):
+    """Reopening a pinned census also requires the same physical registry, graph, manifest and source marker."""
+    from kg_microbe.merge_utils.source_admission import SourceAdmission
+    from scripts.adhoc import archive_nested_material_source_2074 as package
+
+    marker = b"source marker"
+    graph, registry, census = (tmp_path / name for name in ("edges.tsv", "selection.json", "census.json"))
+    graph.write_bytes(b"finite graph")
+    registry.write_bytes(b"original selection")
+    pair = {
+        "sssom_sha256": "a" * 64,
+        "companion_sha256": "b" * 64,
+        "registry_selection_sha256": sha(registry.read_bytes()),
+    }
+    stock = SimpleNamespace(enrollments=lambda: [SimpleNamespace(sssom_sha="a" * 64, companion_sha="b" * 64)])
+    version = "c" * 64
+    raw = encode(
+        {
+            "mim_download_pair": pair,
+            "source_finalization_sha256": sha(marker),
+            "ingredient_input_manifest": {"sha256": version},
+            "archive": "unverified",
+            "production_ready": False,
+            "source_members": {graph.name: SourceAdmission().capture(graph)},
+        }
+    )
+    census.write_bytes(raw)
+    monkeypatch.setattr(package, "STOCK_4178_CENSUS", sha(raw))
+
+    def reopen():
+        """Reopen fresh physical inputs on each independent check."""
+        return package.paired_registry(SourceAdmission(), stock, registry, census, marker, version, [graph])
+
+    assert reopen() == pair
+    for file in (registry, graph, census):
+        original = file.read_bytes()
+        file.write_bytes(original + b" ")
+        with pytest.raises(SourceFinalizationRequired):
+            reopen()
+        file.write_bytes(original)

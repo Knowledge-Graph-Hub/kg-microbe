@@ -28,6 +28,9 @@ PHOSPHATE = {
     "pseudo_CURIE": "kgmicrobe.assay:API_NH_PAL",
     "reaction_name": "Alkaline phosphatase",
 }
+ONPG_ASSAY = "kgmicrobe.assay:API_20E_ONPG"
+ONPG_NAME = "2-nitrophenyl beta-D-galactoside"
+LEGACY_MAPPING = Path(producer.__file__).parent / "tmp" / producer.BACDIVE_MAPPING_FILE
 
 
 def _evidence():
@@ -63,6 +66,20 @@ def _write_source(path, rows):
         writer.writerows(row for _, row in rows)
 
 
+def _write_policy(path, rules, fields=correction.POLICY_FIELDS):
+    """Retain an earlier policy generation for comparisons on the same source rows."""
+    with path.open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields, delimiter="\t", extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rules)
+
+
+def _legacy_rows():
+    """Read the complete shipped producer input with its physical line numbers."""
+    with LEGACY_MAPPING.open() as source:
+        return list(correction._rows(source))
+
+
 def _run(tmp_path, monkeypatch, rows, records=None, during_prepare=None, policy_path=correction.POLICY_PATH):
     """Run the existing tiny real producer fixture, injecting only its finite legacy source table."""
     real_prepare = correction.prepare_corrections
@@ -70,7 +87,10 @@ def _run(tmp_path, monkeypatch, rows, records=None, during_prepare=None, policy_
 
     def prepare(transform, legacy_path):
         """Use actual snapshots and correction after writing a synthetic source before its read."""
-        _write_source(legacy_path, rows)
+        if rows is None:
+            legacy_path.write_bytes(LEGACY_MAPPING.read_bytes())
+        else:
+            _write_source(legacy_path, rows)
         captured.append(transform)
         result = real_prepare(transform, legacy_path, policy_path=policy_path)
         if during_prepare:
@@ -85,7 +105,8 @@ def _run(tmp_path, monkeypatch, rows, records=None, during_prepare=None, policy_
 def test_policy_exact_original_cells_and_independent_stereostructures():
     """Each rule has a complete reviewed source row and the two stereoisomers remain distinct."""
     evidence = _evidence()
-    expected_rows = [row for _, row in _originals()] + [PHOSPHATE]
+    (onpg,) = [row for _, row in _legacy_rows() if row["pseudo_CURIE"] == ONPG_ASSAY]
+    expected_rows = [row for _, row in _originals()] + [PHOSPHATE, onpg]
     assert {tuple(rule[key] for key in correction.SOURCE_FIELDS) for rule in _policy()} == {
         tuple(row[key] for key in correction.SOURCE_FIELDS) for row in expected_rows
     }
@@ -172,16 +193,18 @@ def test_phosphate_rule_preserves_prior_policy_and_unrelated_source_rows(tmp_pat
     """Compare the complete mapping and both saved producer graphs against the prior policy schema."""
     legacy_fields = [field for field in correction.POLICY_FIELDS if field != "corrected_substrate"]
     prior_policy = tmp_path / "prior.tsv"
-    with prior_policy.open("w", newline="") as prior:
-        writer = csv.DictWriter(prior, fieldnames=legacy_fields, delimiter="\t", extrasaction="ignore")
-        writer.writeheader()
-        writer.writerows(rule for rule in _policy() if rule["pseudo_CURIE"] != PHOSPHATE["pseudo_CURIE"])
-    legacy_path = Path(producer.__file__).parent / "tmp" / producer.BACDIVE_MAPPING_FILE
-    with legacy_path.open() as source:
-        originals = list(correction._rows(source))
+    phosphate_rules = [rule for rule in _policy() if rule["pseudo_CURIE"] != ONPG_ASSAY]
+    phosphate_policy = tmp_path / "phosphate.tsv"
+    _write_policy(phosphate_policy, phosphate_rules)
+    _write_policy(
+        prior_policy,
+        [rule for rule in phosphate_rules if rule["pseudo_CURIE"] != PHOSPHATE["pseudo_CURIE"]],
+        legacy_fields,
+    )
+    originals = _legacy_rows()
     with prior_policy.open() as prior:
         baseline, old_audit = _apply(originals, correction.load_policy(prior))
-    corrected, new_audit = _apply(originals)
+    corrected, new_audit = _apply(originals, phosphate_rules)
     differences = [(old, new) for old, new in zip(baseline, corrected, strict=True) if old != new]
     expected = {**PHOSPHATE, "CHEBI_ID": "CHEBI:17440", "substrate": "4-nitrophenyl phosphate"}
     assert differences == [(PHOSPHATE, expected)]
@@ -192,7 +215,7 @@ def test_phosphate_rule_preserves_prior_policy_and_unrelated_source_rows(tmp_pat
     before.mkdir()
     after.mkdir()
     _, old_edges, old_nodes = _run(before, monkeypatch, originals, policy_path=prior_policy)
-    _, new_edges, new_nodes = _run(after, monkeypatch, originals)
+    _, new_edges, new_nodes = _run(after, monkeypatch, originals, policy_path=phosphate_policy)
     (old_edge,) = [row for row in old_edges if row["object"] == PHOSPHATE["CHEBI_ID"]]
     (old_node,) = [row for row in old_nodes if row["id"] == PHOSPHATE["CHEBI_ID"]]
     assert old_edge["subject"] == PHOSPHATE["EC_ID"] and old_node["name"] == PHOSPHATE["substrate"]
@@ -208,6 +231,73 @@ def test_phosphate_rule_preserves_prior_policy_and_unrelated_source_rows(tmp_pat
         replay, replay_audit = _apply([(307, row)])
         assert replay == [expected]
         assert replay_audit[0]["status"] == ("already_corrected" if row == expected else "corrected")
+
+
+def test_api_20e_onpg_emits_only_the_reviewed_label(tmp_path, monkeypatch):
+    """Run the original physical row through the native emitter and reopen its nodes, edges and audit."""
+    (original,) = [(line, row) for line, row in _legacy_rows() if row["pseudo_CURIE"] == ONPG_ASSAY]
+    line, raw = original
+    assert line == 327 and raw["substrate"] == "o-nitrophenyl-beta-D-galactopyranosid"
+    transform, edges, nodes = _run(tmp_path, monkeypatch, [original])
+    assert [(node["id"], node["name"]) for node in nodes] == [("CHEBI:90144", ONPG_NAME)]
+    (edge,) = edges
+    assert (edge["subject"], edge["predicate"], edge["object"]) == ("EC:3.2.1.23", "biolink:has_input", "CHEBI:90144")
+    (entry,) = graph_rows(transform.output_dir / correction.AUDIT_FILE)
+    assert json.loads(entry["source_row_json"]) == raw
+    assert entry["status"] == "corrected"
+    verify_producer_audits(transform)
+    expected = {**raw, "substrate": ONPG_NAME}
+    replay, audit = _apply([(line, expected)])
+    assert replay == [expected] and audit[0]["status"] == "already_corrected"
+    unrelated = {**raw, "pseudo_CURIE": "kgmicrobe.assay:another_well"}
+    assert _apply([(line, unrelated)]) == ([unrelated], [])
+    with pytest.raises(ValueError, match="scope changed"):
+        _apply([(line, {**raw, "substrate": "unreviewed spelling"})])
+
+
+def test_full_onpg_policy_changes_one_cell_and_one_node_label(tmp_path, monkeypatch):
+    """Compare all real legacy rows and native output columns with the phosphate policy predecessor."""
+    originals = _legacy_rows()
+    prior_rules = [rule for rule in _policy() if rule["pseudo_CURIE"] != ONPG_ASSAY]
+    baseline, prior_audit = _apply(originals, prior_rules)
+    corrected, audit = _apply(originals)
+    [(old, new)] = [(a, b) for a, b in zip(baseline, corrected, strict=True) if a != b]
+    assert old["pseudo_CURIE"] == ONPG_ASSAY and new == {**old, "substrate": ONPG_NAME}
+    assert [row for row in audit if row["source_line"] != "327"] == prior_audit
+    (new_audit,) = [row for row in audit if row["source_line"] == "327"]
+    assert json.loads(new_audit["source_row_json"]) == old
+    policy = tmp_path / "prior.tsv"
+    policy.write_bytes(
+        b"".join(
+            line
+            for line in correction.POLICY_PATH.read_bytes().splitlines(keepends=True)
+            if b"bacdive-api-20e-onpg-label-2148" not in line
+        )
+    )
+    before, after = tmp_path / "before", tmp_path / "after"
+    before.mkdir()
+    after.mkdir()
+    _, before_edges, before_nodes = _run(before, monkeypatch, None, policy_path=policy)
+    transform, after_edges, after_nodes = _run(after, monkeypatch, None)
+    assert before_edges == after_edges
+    [(old_node, new_node)] = [(a, b) for a, b in zip(before_nodes, after_nodes, strict=True) if a != b]
+    assert old_node["id"] == "CHEBI:90144" and old_node["name"] == old["substrate"]
+    assert new_node == {**old_node, "name": ONPG_NAME}
+    verify_producer_audits(transform)
+
+
+@pytest.mark.parametrize("kind", ["same-label", "withheld-identifier"])
+def test_label_only_policy_needs_a_real_name_change_and_preserves_identifiers(tmp_path, kind):
+    """A same-ID rule may change only its sourced display name."""
+    rule = dict(next(row for row in _policy() if row["pseudo_CURIE"] == ONPG_ASSAY))
+    if kind == "same-label":
+        rule["corrected_substrate"] = rule["substrate"]
+    else:
+        rule.update(KEGG_ID="KEGG:C00001", withheld_source_fields="KEGG_ID")
+    path = tmp_path / "policy.tsv"
+    _write_policy(path, [rule])
+    with path.open() as stream, pytest.raises(ValueError, match="Invalid"):
+        correction.load_policy(stream)
 
 
 @pytest.mark.parametrize(

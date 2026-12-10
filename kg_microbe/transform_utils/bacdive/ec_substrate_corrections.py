@@ -84,7 +84,10 @@ def load_policy(stream):
             not re.fullmatch(r"[a-z0-9][a-z0-9_-]+", rule["correction_id"])
             or not re.fullmatch(r"CHEBI:[1-9][0-9]*", rule["CHEBI_ID"])
             or not re.fullmatch(r"CHEBI:[1-9][0-9]*", rule["corrected_chebi_id"])
-            or rule["corrected_chebi_id"] == rule["CHEBI_ID"]
+            or (
+                rule["corrected_chebi_id"] == rule["CHEBI_ID"]
+                and (not label or label == original["substrate"].strip() or rule["withheld_source_fields"])
+            )
             or label != label.strip()
             or any(character in label for character in "\t\r\n")
             or rule["withheld_source_fields"] not in ("", "KEGG_ID")
@@ -136,11 +139,12 @@ def apply_corrections(source_rows, policies, *, knowledge_source):
     for line_number, row in source_rows:
         selected, known_scope = [], False
         for rule in policies:
-            # These anchors identify a potential reviewed claim, never authorize
-            # its correction. Blanking one identity/record cell cannot evade the
-            # complete-row comparison. Unrelated uses of the old ChEBI ID stay put.
+            # A display-only rule belongs to its assay. Identifier corrections
+            # also recognize the original chemical with its EC or CAS anchor.
+            # Only a complete reviewed row may actually be changed.
             candidate = row.get("pseudo_CURIE") == rule["pseudo_CURIE"] or (
-                row.get("CHEBI_ID") == rule["CHEBI_ID"]
+                rule["corrected_chebi_id"] != rule["CHEBI_ID"]
+                and row.get("CHEBI_ID") == rule["CHEBI_ID"]
                 and (row.get("EC_ID") == rule["EC_ID"] or row.get("CAS_RN_ID") == rule["CAS_RN_ID"])
             )
             known_scope = known_scope or candidate

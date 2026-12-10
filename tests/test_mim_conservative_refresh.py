@@ -47,8 +47,10 @@ def test_onpg_reviewed_target_name_and_both_metatraits_consumers(tmp_path):
     """Replay the reviewed ONPG identity through the actual writer, lookup and both transform resolvers."""
     from kg_microbe.transform_utils.metatraits.metatraits import MetaTraitsTransform
     from kg_microbe.transform_utils.metatraits_gtdb.metatraits_gtdb import MetaTraitsGTDBTransform
+    from scripts.refresh_reviewed_mim import REPO_INPUTS
 
-    supported = Path(__file__).resolve().parents[1] / "mappings/ingredient_mappings.sssom.tsv"
+    root = Path(__file__).resolve().parents[1]
+    supported = root / "mappings/ingredient_mappings.sssom.tsv"
     pin = json.loads((supported.parent / "mim_reviewed_release.json").read_bytes())
     assert refresh._hash(supported) == pin["files"][supported.name]
     (row,) = [item for item in refresh._rows(supported) if item["object_id"] == "CHEBI:90144"]
@@ -61,17 +63,34 @@ def test_onpg_reviewed_target_name_and_both_metatraits_consumers(tmp_path):
     assert curie == row["object_id"] and row["object_label"] == name == "2-nitrophenyl beta-D-galactoside"
     source = "mediaingredientmech_reviewed[manifest=" + pin["manifest_sha256"] + "]"
     evidence = refresh._Evidence({"MIM", "CHEBI", "cas", "reaxys"})
+    refresh._load_independent(
+        tuple(refresh.IndependentSource(kind, root / path) for kind, path in REPO_INPUTS), evidence
+    )
     evidence.add(curie, name, native[6].split("|"), [], "native_ontology:chebi", 100, category=category)
     authority = {curie: {"label": name, "source": "native_ontology:chebi"}}
     refresh._add_supported_mim_names(evidence, row, authority, source)
     entity = evidence.records[curie]
     assert entity.label == name and source in entity.names[literal]
-    rows = list(refresh._fresh_rows(curie, entity, FIELDS, "2026-09-21"))
+    date = refresh._header(supported)[0]["mapping_set_version"]
+    rows = list(refresh._fresh_rows(curie, entity, FIELDS, str(date)))
     assert all(item["object_label"] == name for item in rows)
     assert [(item["predicate_id"], item["object_id"]) for item in rows if item["subject_id"] == row["subject_id"]] == [
         ("skos:exactMatch", curie)
     ]
     assert [item["subject_label"] for item in rows if item["comment"] == "canonical_name"] == [name]
+    before = {
+        item["subject_id"]: item
+        for item in refresh._rows(supported.parent / "kgmicrobe_unified_entity_mappings.sssom.tsv.gz")
+        if item["object_id"] == curie
+    }
+    assert len(rows) == len(before) == 8 and set(before) == {item["subject_id"] for item in rows}
+    for item in rows:
+        expected = dict(before[item["subject_id"]], object_label=name)
+        if item["subject_label"] == name:
+            expected.update(predicate_id="skos:exactMatch", comment="canonical_name")
+        elif item["subject_label"] == literal:
+            expected.update(predicate_id="skos:closeMatch", comment="synonym")
+        assert item == expected
     candidate = tmp_path / "candidate.tsv"
     _table(candidate, FIELDS, rows, _metadata())
     loader = runtime.ChemicalMappingLoader(candidate)

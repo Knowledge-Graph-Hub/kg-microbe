@@ -1,0 +1,26 @@
+{
+  "accepted_source_bindings": 0,
+  "built_document_fragment_check": {
+    "built_resolver_sha256": "5d5b61ae653a3504a01a5ff96fbd4268609ab8fd77c1ceb895819661b54cdaad",
+    "checked_fragments": 1,
+    "invalid_fragments_refused": 6
+  },
+  "canary": {
+    "native_chemical_id": "CHEBI:17521",
+    "source_iri": "https://kghub.org/kg-microbe/index.html#bacdive.material-label:%28-%29-quinic%20acid",
+    "source_key": "bacdive.material-label:%28-%29-quinic%20acid"
+  },
+  "distinct_source_iris": 1,
+  "distinct_source_keys_checked": 1,
+  "existing_graph_readback_sha256": "5c7a13533f2ba7d8704cb71e921a794e9342f29c2d4b246edd686ff15724bfcc",
+  "historical_graph_edges_checked_by_coordinate": 0,
+  "iri_prefix": "https://kghub.org/kg-microbe/index.html#bacdive.material-label:",
+  "key_iri_pairs_sha256": "a33b15370486f68ee5bfaf18768a21792ba180f8c0b0c93e1b6d5cc072060350",
+  "prefix": "bacdive.material-label",
+  "scope": "literal_source_vocabulary_and_previously_verified_native_chemical_nodes",
+  "source_key_chemical_pairs": 1,
+  "source_key_chemical_pairs_sha256": "27362e8cbc3dd896d3a62fc7845edf811924b21660a42384f15970236a161824",
+  "typed_inventory_sha256": "4a745aa2baca91b298daa35360de746b218ddf591c56fb7f14aef2828923f969",
+  "typed_rows_checked": 6,
+  "unchanged_distinct_chebi_targets": 1
+}

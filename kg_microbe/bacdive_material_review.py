@@ -6,11 +6,11 @@ import io
 import json
 import tarfile
 from collections import defaultdict
-from urllib.parse import quote
 
 import yaml
 
 from kg_microbe.merge_utils.source_admission import SourceAdmission
+from kg_microbe.transform_utils.bacdive import material_namespace
 from scripts.mim_reviewed_release import row_sha256
 
 CATALOGUE = "bcbbae81696b41691da740f78ec292204f6551675ba01e8d95217a62699e7205"
@@ -69,7 +69,7 @@ def material_fact(decision, proposal, typed, catalogue, exact, supported, guard,
     name = material["name"]
     original = [r for r in typed if r["role"].startswith("native_tested_")]
     require(
-        key == "bacdive.material-label:" + quote(name, safe="")
+        key == material_namespace.source_key(name)
         and {r["label"] for r in original} == {name}
         and {r["target_id"] for r in original} == {target}
         and object_hash(sorted(typed, key=lambda r: tuple(r.values()))) == decision["source_material_rows_sha256"]

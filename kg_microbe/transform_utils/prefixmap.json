@@ -3,6 +3,7 @@
     "rheav": "http://rdf.rhea-db.org/",
     "biolink": "https://biolink.github.io/biolink-model/",
     "mediadive.medium": "https://mediadive.dsmz.de/medium/",
+    "bacdive.material-label": "https://kghub.org/kg-microbe/index.html#bacdive.material-label:",
     "mediadive.solution": "https://mediadive.dsmz.de/solution/",
     "mediadive.ingredient": "https://mediadive.dsmz.de/ingredient/",
     "mediadive.medium-type": "https://mediadive.dsmz.de/medium-type/",

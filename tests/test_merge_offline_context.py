@@ -14,6 +14,144 @@ from kg_microbe.merge_utils.kgx_source import parse_source
 FIXTURES = Path(__file__).parent / "resources/relation_aware_merge"
 
 
+def _real_mim_uris():
+    """Read the actual KGX converter and active cache inside its running parent or parser."""
+    from kgx.utils.kgx_utils import contract, expand
+
+    identifier = "MIM.ingredient:0002870"
+    permanent = "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0002870"
+    return expand(identifier), contract(permanent), expand("MIM:0002870")
+
+
+def _probe_mim_worker(key, reviewed_mediadive=False):
+    """Exercise the production worker context with KGX's URI converter at the parser boundary."""
+    from kg_microbe.merge_utils import kgx_source
+
+    previous = kgx_source._kgx_parse_source
+    try:
+        kgx_source._kgx_parse_source = lambda *args, **kwargs: _real_mim_uris()
+        return kgx_source.parse_source(key, {}, None, reviewed_mediadive=reviewed_mediadive)
+    finally:
+        kgx_source._kgx_parse_source = previous
+
+
+def test_qualified_mediadive_selects_permanent_context_for_other_workers(monkeypatch):
+    """Exercise actual KGX URI resolution in the qualified parent and a different source's spawned worker."""
+    from kg_microbe.merge_utils.kgx_source import PermanentIngredientTsvSource
+    from kg_microbe.merge_utils.local_context import local_prefix_context, permanent_mim_scope
+
+    monkeypatch.setattr(requests.sessions.Session, "request", _reject_http)
+    selected = ["mediadive", "bacdive"]
+    assert not permanent_mim_scope(selected)
+    with local_prefix_context(stable_mim=permanent_mim_scope(selected, reviewed_mediadive=True)):
+        resolved = _real_mim_uris()
+    assert resolved == (
+        "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0002870",
+        "MIM.ingredient:0002870",
+        "http://identifiers.org/mim/0002870",
+    )
+    with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn")) as pool:
+        assert pool.submit(_probe_mim_worker, "bacdive", True).result(timeout=60) == resolved
+    with pytest.raises(ValueError, match="Filename-based"):
+        permanent_mim_scope([*selected, "mim_ingredients"], reviewed_mediadive=True)
+    PermanentIngredientTsvSource.check_endpoint("MIM:0002870")
+    PermanentIngredientTsvSource.check_endpoint("MIM.ingredient:0002870")
+    with pytest.raises(ValueError, match="seven-digit"):
+        PermanentIngredientTsvSource.check_endpoint("MIM.ingredient:legacy_fallback.yaml")
+    with pytest.raises(ValueError, match="Historical MIM filename"):
+        PermanentIngredientTsvSource.check_endpoint(
+            "https://github.com/CultureBotAI/MediaIngredientMech/blob/main/data/ingredients/mapped/0002870"
+        )
+
+
+@pytest.mark.parametrize("suffix", ["0000000", "Xanthine", "0000963"])
+@pytest.mark.parametrize(
+    "prefix", ["MIM.ingredient:", "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_"]
+)
+def test_qualified_parser_validates_both_ingredient_spellings(tmp_path, prefix, suffix):
+    """Exercise compact and expanded endpoints in the same reader as the qualified merge."""
+    identifier = prefix + suffix
+    path = tmp_path / "probe_nodes.tsv"
+    path.write_text(f"id\tcategory\tname\n{identifier}\tbiolink:NamedThing\tIdentifier probe\n")
+    source = {"input": {"format": "tsv", "filename": [str(path)]}}
+    if suffix == "0000963":
+        store = parse_source("other", source, str(tmp_path), reviewed_mediadive=True)
+        assert list(store.graph.nodes(data=False)) == [identifier]
+    else:
+        with pytest.raises(ValueError, match="positive seven-digit"):
+            parse_source("other", source, str(tmp_path), reviewed_mediadive=True)
+
+
+def test_qualified_multi_source_kgx_merge_preserves_the_permanent_endpoint(tmp_path, monkeypatch):
+    """Run the ordinary KGX merger and both source parsers under the qualified prefix."""
+    from multiprocessing.pool import ThreadPool
+
+    from kgx.cli import cli_utils
+
+    from kg_microbe.merge_utils import merge_kg
+    from tests.test_merge_canonical_serialization import _configuration
+
+    config, output = _configuration(tmp_path, None)
+    spec = yaml.safe_load(config.read_text())
+    sources = spec["merged_graph"]["source"]
+    sources["other"] = sources.pop("fixture")
+    nodes = tmp_path / "stock_nodes.tsv"
+    nodes.write_text("id\tcategory\tname\nMIM.ingredient:0000963\tbiolink:NamedThing\tReviewed stock\n")
+    sources["mediadive"] = {"input": {"format": "tsv", "filename": [str(nodes)]}}
+    config.write_text(yaml.safe_dump(spec))
+    inner_merge = cli_utils.merge
+    observed = []
+
+    def check_context(*args, **kwargs):
+        observed.append(_real_mim_uris())
+        return inner_merge(*args, **kwargs)
+
+    monkeypatch.setattr(cli_utils, "Pool", ThreadPool)
+    monkeypatch.setattr(cli_utils, "merge", check_context)
+    merge_kg.merge(str(config), processes=1, reviewed_mediadive=True)
+    assert observed == [
+        (
+            "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0002870",
+            "MIM.ingredient:0002870",
+            "http://identifiers.org/mim/0002870",
+        )
+    ]
+    with (output / "merged-kg_nodes.tsv").open() as stream:
+        ids = {row["id"] for row in csv.DictReader(stream, delimiter="\t")}
+    assert {"MIM.ingredient:0000963", "NCBITaxon:1"} <= ids
+
+
+@pytest.mark.parametrize("name", ["mim_registry", "stable_mim_candidate"])
+def test_permanent_mim_parent_and_spawned_worker_expand_native_uri(name, monkeypatch):
+    """Assert actual numeric-ingredient and distinct biomedical resolution in the parent and a new worker."""
+    from kg_microbe.merge_utils.local_context import local_prefix_context, permanent_mim_scope
+
+    monkeypatch.setattr(requests.sessions.Session, "request", _reject_http)
+    with local_prefix_context():
+        ordinary = _real_mim_uris()
+    assert (
+        ordinary[0] == "https://github.com/CultureBotAI/MediaIngredientMech/blob/main/data/ingredients/mapped/0002870"
+    )
+    assert ordinary[2] == "http://identifiers.org/mim/0002870"
+    with local_prefix_context(stable_mim=permanent_mim_scope([name])):
+        current = _real_mim_uris()
+    assert current == (
+        "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0002870",
+        "MIM.ingredient:0002870",
+        ordinary[2],
+    )
+    with ProcessPoolExecutor(
+        max_workers=1, mp_context=multiprocessing.get_context("spawn"), initializer=_worker_http_guard
+    ) as pool:
+        assert pool.submit(_probe_mim_worker, name).result(timeout=60) == current
+    with local_prefix_context():
+        assert _real_mim_uris() == ordinary
+    with pytest.raises(ValueError, match="isolated KGX namespace"):
+        permanent_mim_scope([name, "mim_ingredients"])
+    with pytest.raises(ValueError, match="pinned namespace context"):
+        parse_source(name, {"prefix_map": {"MIM": "wrong"}}, None)
+
+
 @pytest.fixture(autouse=True)
 def pinned_namespace_fixture(monkeypatch):
     """Keep tests immutable while exercising the real model's bundled default-map precedence."""

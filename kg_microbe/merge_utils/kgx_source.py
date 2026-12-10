@@ -18,7 +18,7 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from threading import RLock
 
-from kg_microbe.merge_utils.local_context import local_prefix_context
+from kg_microbe.merge_utils.local_context import local_prefix_context, permanent_mim_scope
 from kg_microbe.merge_utils.progress import merge_phase
 from kg_microbe.merge_utils.stats_provenance import STATS_OPERATION
 from kg_microbe.transform_utils.constants import (
@@ -58,6 +58,7 @@ from kg_microbe.utils.source_finalization import (
     validate_identifier,
     validate_node_representation,
 )
+from kg_microbe.utils.stable_ingredient_kgx import STABLE_PREFIX, stable_graph_id
 from kg_microbe.utils.tsv_io import tsv_writer
 
 prepare_kgx()
@@ -378,6 +379,34 @@ class RelationAwareTsvSource(TsvSource):
         return subject, obj, key, data
 
 
+class PermanentIngredientTsvSource(RelationAwareTsvSource):
+    """Read qualified graphs without reinterpreting historical ingredient endpoints."""
+
+    @staticmethod
+    def check_endpoint(identifier):
+        """Validate a graph-level ingredient ID before KGX expands its prefix."""
+        if not isinstance(identifier, str):
+            return
+        if identifier.startswith(("MIM.ingredient:", STABLE_PREFIX)):
+            stable_graph_id(identifier)
+        elif identifier.startswith("https://github.com/CultureBotAI/MediaIngredientMech/blob/"):
+            from kg_microbe.utils.ingredient_kgx import ingredient_kgx_profile
+
+            if identifier.startswith(ingredient_kgx_profile()["prefixes"]["MIM.ingredient"]):
+                raise ValueError("Historical MIM filename is not a permanent ingredient endpoint")
+
+    def read_node(self, node):
+        """Validate a permanent ingredient declaration."""
+        self.check_endpoint(node.get(ID_COLUMN))
+        return super().read_node(node)
+
+    def read_edge(self, edge):
+        """Validate ingredient endpoints on every selected source edge."""
+        self.check_endpoint(edge.get(SUBJECT_COLUMN))
+        self.check_endpoint(edge.get(OBJECT_COLUMN))
+        return super().read_edge(edge)
+
+
 class RelationAwareGraphSink(GraphSink):
     """Preserve relation identity both during ingestion and KGX's intermediate export."""
 
@@ -665,17 +694,21 @@ def parse_source(
     node_property_predicates=None,
     predicate_mappings=None,
     checkpoint=False,
+    *,
+    reviewed_mediadive=False,
 ):
     """Delegate to KGX under a worker-local, exception-safe TSV/CSV source override."""
-    with _SOURCE_MAP_LOCK, local_prefix_context():
+    stable_mim = permanent_mim_scope([key], reviewed_mediadive=reviewed_mediadive)
+    if stable_mim and (prefix_map or source.get("prefix_map")):
+        raise ValueError("Permanent MIM source parser requires its pinned namespace context")
+    with _SOURCE_MAP_LOCK, local_prefix_context(stable_mim=stable_mim):
         original = {format_name: transformer_module.SOURCE_MAP[format_name] for format_name in ("tsv", "csv", "graph")}
         original_sink = transformer_module.GraphSink
         original_tsv_sinks = {format_name: transformer_module.SINK_MAP[format_name] for format_name in ("tsv", "csv")}
         original_transformer = cli_utils_module.Transformer
         try:
-            transformer_module.SOURCE_MAP.update(
-                {"tsv": RelationAwareTsvSource, "csv": RelationAwareTsvSource, "graph": RelationAwareGraphSource}
-            )
+            reader = PermanentIngredientTsvSource if reviewed_mediadive else RelationAwareTsvSource
+            transformer_module.SOURCE_MAP.update({"tsv": reader, "csv": reader, "graph": RelationAwareGraphSource})
             transformer_module.GraphSink = RelationAwareGraphSink
             transformer_module.SINK_MAP.update(
                 {format_name: RelationAwareTsvSink for format_name in original_tsv_sinks}

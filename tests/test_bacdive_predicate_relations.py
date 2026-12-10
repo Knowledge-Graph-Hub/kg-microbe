@@ -1,5 +1,7 @@
 """Regression tests for deterministic BacDive predicate-to-relation mapping (#431)."""
 
+import ast
+import csv
 import gzip
 import json
 from collections import defaultdict
@@ -131,6 +133,25 @@ def test_bacdive_run_enforces_single_relation_per_predicate_and_no_negated_ro_af
             "Safety information": {"risk assessment": {"biosafety level": "1"}},
         }
     ]
+    repeated_panels = [
+        {"@ref": 41, "ALP": "+"},
+        None,
+        {"@ref": [42, 43], "ALP": "-"},
+        {"@ref": 41, "ALP": "+"},
+        {"@ref": 43, "ALP": "+"},
+        {"@ref": 44, "ALP": {"invalid": "+"}},
+        {"@ref": 44, "ALP": "?"},
+    ]
+    records.append(
+        {
+            "General": {"BacDive-ID": 2},
+            "Physiology and metabolism": {
+                "API zym": repeated_panels,
+                "API 20E": {"@ref": 44, "GLU": "+"},
+            },
+            "Reference": [{"@id": n, "doi/url": f"10.1234/panel-{n}"} for n in (41, 42, 43, 44, 45)],
+        }
+    )
     raw = tmp_path / "raw"
     raw.mkdir()
     (raw / "bacdive_strains.json").write_text(json.dumps(records))
@@ -253,6 +274,29 @@ def test_bacdive_run_enforces_single_relation_per_predicate_and_no_negated_ro_af
 
     transform.run(show_status=False)
     edges = list(graph_rows(transform.output_edge_file))
+
+    # Full rows with identical provenance collapse. Distinct parent evidence
+    # and opposite signs remain distinguishable after native deduplication.
+    second = "kgmicrobe.strain:bacdive_2"
+    record_url = "https://bacdive.dsmz.de/strain/2"
+    for target in ("kgmicrobe.assay:API_zym_ALP", "GO:0004035", "EC:3.1.3.1"):
+        observations = [
+            (row["predicate"], frozenset(row["publications"].split("|")))
+            for row in edges
+            if row["subject"] == second and row["object"] == target
+        ]
+        assert len(observations) == 3
+        assert set(observations) == {
+            ("METPO:2000302", frozenset([record_url, "doi:10.1234/panel-41"])),
+            ("METPO:2000302", frozenset([record_url, "doi:10.1234/panel-43"])),
+            ("METPO:2000303", frozenset([record_url, "doi:10.1234/panel-42", "doi:10.1234/panel-43"])),
+        }
+    for target in ("kgmicrobe.assay:API_20E_GLU", "CHEBI:17234"):
+        [observation] = [row for row in edges if row["subject"] == second and row["object"] == target]
+        assert set(observation["publications"].split("|")) == {record_url, "doi:10.1234/panel-44"}
+    with (scratch / "bacdive_physiology_metabolism.tsv").open() as table:
+        last = list(csv.DictReader(table, delimiter="\t"))[-1]
+        assert ast.literal_eval(last[module.API_X_COLUMN])["API zym"] == repeated_panels
 
     # A registered well has a measured sign even when no specific molecular target is assigned.
     assay_results = [

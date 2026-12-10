@@ -56,11 +56,8 @@ from kg_microbe.utils.chemical_mapping_utils import ChemicalMappingLoader  # noq
 from kg_microbe.utils.ingredient_identity import ingredient_mapping_allowed  # noqa: E402
 from kg_microbe.utils.mapping_file_utils import load_metpo_mappings, uri_to_curie  # noqa: E402
 from kg_microbe.utils.metpo_predicates import (  # noqa: E402
-    AMMONIFIES,
-    DOES_NOT_AMMONIFY,
-    DOES_NOT_USE_FOR_GROWTH,
+    METATRAITS_NATIVE_CHEMICAL_RELATIONS,
     PREDICATE_TO_RELATION,
-    USES_FOR_GROWTH,
     to_biolink_predicate,
 )
 from kg_microbe.utils.microbial_trait_mappings import load_microbial_trait_mappings  # noqa: E402
@@ -2208,8 +2205,8 @@ class MetaTraitsTransform(Transform):
         return to_biolink_predicate(predicate)
 
     def _get_relation_for_predicate(self, predicate: str) -> str:
-        """Preserve the signed ammonification and substrate-use relations in KGX output."""
-        if predicate in (AMMONIFIES, DOES_NOT_AMMONIFY, USES_FOR_GROWTH, DOES_NOT_USE_FOR_GROWTH):
+        """Write the native relation for supported signed chemical predicates, or the mapped RO relation."""
+        if predicate in METATRAITS_NATIVE_CHEMICAL_RELATIONS:
             return predicate
         biolink_pred = self._to_biolink_predicate(predicate)
         return PREDICATE_TO_RELATION.get(biolink_pred, HAS_PHENOTYPE)

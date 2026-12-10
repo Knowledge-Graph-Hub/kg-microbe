@@ -6,6 +6,17 @@ AMMONIFIES = "METPO:2000603"
 DOES_NOT_AMMONIFY = "METPO:2000604"
 USES_FOR_GROWTH = "METPO:2000012"
 DOES_NOT_USE_FOR_GROWTH = "METPO:2000038"
+USES_AS_ELECTRON_ACCEPTOR = "METPO:2000008"
+DOES_NOT_USE_AS_ELECTRON_ACCEPTOR = "METPO:2000034"
+
+METATRAITS_NATIVE_CHEMICAL_RELATIONS = (
+    AMMONIFIES,
+    DOES_NOT_AMMONIFY,
+    USES_FOR_GROWTH,
+    DOES_NOT_USE_FOR_GROWTH,
+    USES_AS_ELECTRON_ACCEPTOR,
+    DOES_NOT_USE_AS_ELECTRON_ACCEPTOR,
+)
 
 # METPO predicate -> biolink predicate (for relation lookup)
 METPO_TO_BIOLINK_PREDICATE = {
@@ -21,7 +32,7 @@ METPO_TO_BIOLINK_PREDICATE = {
     "METPO:2000005": "biolink:produces",  # builds gas from
     "METPO:2000006": "biolink:capable_of",  # uses as carbon source
     "METPO:2000007": "biolink:capable_of",  # degrades
-    "METPO:2000008": "biolink:capable_of",  # uses as electron acceptor
+    USES_AS_ELECTRON_ACCEPTOR: "biolink:interacts_with",
     "METPO:2000009": "biolink:capable_of",  # uses as electron donor
     "METPO:2000010": "biolink:capable_of",  # uses as energy source
     "METPO:2000011": "biolink:capable_of",  # ferments
@@ -52,7 +63,7 @@ METPO_TO_BIOLINK_PREDICATE = {
     "METPO:2000030": "biolink:produces",  # does not build gas from
     "METPO:2000031": "biolink:capable_of",  # does not use as carbon source
     "METPO:2000033": "biolink:capable_of",  # does not degrade
-    "METPO:2000034": "biolink:capable_of",  # does not use as electron acceptor
+    DOES_NOT_USE_AS_ELECTRON_ACCEPTOR: "biolink:interacts_with",
     "METPO:2000035": "biolink:capable_of",  # does not use as electron donor
     "METPO:2000036": "biolink:capable_of",  # does not use as energy source
     "METPO:2000037": "biolink:capable_of",  # does not ferment

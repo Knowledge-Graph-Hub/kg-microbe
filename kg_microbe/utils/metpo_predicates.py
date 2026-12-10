@@ -2,6 +2,9 @@
 
 from kg_microbe.transform_utils.constants import BIOLOGICAL_PROCESS, HAS_PHENOTYPE
 
+AMMONIFIES = "METPO:2000603"
+DOES_NOT_AMMONIFY = "METPO:2000604"
+
 # METPO predicate -> biolink predicate (for relation lookup)
 METPO_TO_BIOLINK_PREDICATE = {
     # Capability and phenotype
@@ -72,8 +75,8 @@ METPO_TO_BIOLINK_PREDICATE = {
     # Nitrogen / redox processes
     "METPO:2000601": "biolink:capable_of",  # denitrifies
     "METPO:2000602": "biolink:capable_of",  # does not denitrify
-    "METPO:2000603": "biolink:capable_of",  # ammonifies
-    "METPO:2000604": "biolink:capable_of",  # does not ammonify
+    AMMONIFIES: "biolink:interacts_with",
+    DOES_NOT_AMMONIFY: "biolink:interacts_with",
     "METPO:2000605": "biolink:capable_of",  # oxidizes in darkness
     "METPO:2000606": "biolink:capable_of",  # does not oxidize in darkness
     # Observation / quality-aware isolation source. Emitted as raw METPO by

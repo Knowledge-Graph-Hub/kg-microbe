@@ -42,6 +42,7 @@ def _run_summaries(transform, mode, tmp_path, summaries):
     [
         ("ammonification", "nitrite", "CHEBI:16301", "METPO:2000603", "METPO:2000604"),
         ("growth", "l-rhamnose", "CHEBI:62345", "METPO:2000012", "METPO:2000038"),
+        ("electron acceptor", "nitrate", "CHEBI:17632", "METPO:2000008", "METPO:2000034"),
     ],
 )
 def test_signed_chemical_relations(

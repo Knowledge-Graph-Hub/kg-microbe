@@ -75,13 +75,13 @@ update the md5 in `download.yaml` and in the table above as a deliberate act.
   (`METATRAITS_GTDB_INPUT_FILES`); genus and family are declared for
   completeness but currently commented out in the transform.
 
-  **Switching to the TSV form would require a transform change** — the JSONL is
+  **Switching the complete release to the TSV form would require a transform change** — the JSONL is
   one object per taxon with a nested `summaries` list, while the TSV is one row
   per taxon-trait pair with richer columns (`ontology_ids` carrying OMP terms,
   `group_1`/`group_2` trait categories, min/median/mean/max, `taxon_lineage`).
   It is also much larger: `gtdb_species_summary_all.tsv.gz` is 135 MB versus
   46 MB for the JSONL. Until that work happens, hosting the vendored JSONL keeps
-  the transform running unchanged.
+  the production release on its existing inputs. The single-row selector below supports versioned Boolean evidence.
 - **`BactoTraits_databaseV2_Jun2022.csv`** — the host
   (`ordar.otelo.univ-lorraine.fr`) serves an incomplete TLS intermediate chain
   that no CA bundle can verify, so the download aborts the whole run. Static
@@ -237,3 +237,45 @@ Two inputs cannot be restored from any reference directory:
 - `bakta/<dataset>/` — `BAKTA` is active in `DATA_SOURCES` but no copy exists in
   `data/raw` or in the reference directory; `data/raw_last5/bakta/` holds a
   170 MB `cmm_bakta_test1` only.
+
+### Evidence for selected MetaTraits Boolean summaries
+
+The legacy species JSONL records give aggregate counts and percentages. Regular
+trait edges from these records use the Biolink knowledge level `not_provided`.
+The agent remains `automated_agent` for KG-Microbe's aggregate transformation.
+
+To check one current Boolean assertion, select its exact `taxon_id` and
+`trait_name` from the provider's `ncbi_species_summary_all.tsv.gz` or
+`gtdb_species_summary_all.tsv.gz`. The selector checks the supplied digest
+over the entire **uncompressed** input, including the header and line endings.
+It accepts exactly one matching source row with a declared consensus and
+consistent counts. Use a fresh raw directory with the ordinary ontology and
+transform dependencies. A bounded projection can also serve as input if its
+own hash and source extent are recorded.
+
+```sh
+kg select-metatraits-boolean --source ncbi_species_summary_all.tsv.gz \
+    --sha256 "$source_digest" --taxonomy ncbi --taxon-id "$taxon_id" \
+    --trait "$trait" -o "$raw"
+kg transform -s metatraits -i "$raw" -o "$output"
+```
+
+For a GTDB species row, use the GTDB table, `--taxonomy gtdb` and
+`-s metatraits_gtdb`. The selection retains the literal source row, its line
+and hash, source database/version pairs, sign counts and classification counts.
+The transform binds the selection file as an optional raw input in its normal
+source finalization. A selected row and a legacy species snapshot require
+separate runs. Official provider downloads are available for the
+[NCBI species table](https://www.bork.embl.de/~robbani/metatraits/ncbi_species_summary_all.tsv.gz)
+and the [GTDB species table](https://www.bork.embl.de/~robbani/metatraits/gtdb_species_summary_all.tsv.gz).
+
+The current verified prediction labels are `Traitar:proGenomes3` and
+`Traitar:SPIREv1`. A row containing only these labels supplies the exact
+prediction count and produces `prediction`. Other database labels remain
+unclassified. A mixed set produces `not_provided`; the table supplies totals
+per sign and a list of database versions, so a prediction count for a mixed row
+is unknown. Matching a current percentage to an archived percentage cannot
+reconstruct the earlier source membership. The normal release still uses its
+vendored species snapshots. Classifying an entire historical or future
+release needs source versions and evidence for the rows included in that build.
+[MetaTraits documentation](https://metatraits.embl.de/documentation)

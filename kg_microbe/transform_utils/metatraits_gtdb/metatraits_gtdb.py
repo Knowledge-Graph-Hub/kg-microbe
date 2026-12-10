@@ -85,6 +85,7 @@ class MetaTraitsGTDBTransform(MetaTraitsTransform):
     TRANSFORM_INPUTS = (*MetaTraitsTransform.TRANSFORM_INPUTS, GTDB)
     DATA_INPUTS = (*MetaTraitsTransform.DATA_INPUTS, "data/raw/taxdump.tar.gz")
     CODE_INPUTS = ("kg_microbe/transform_utils/metatraits",)
+    OPTIONAL_RAW_CONSUMED_INPUTS = (("selected_species_boolean", "gtdb_species_boolean_selected.jsonl"),)
     REQUIRED_CONSUMED_INPUTS = (*MetaTraitsTransform.REQUIRED_CONSUMED_INPUTS, CANONICAL_MAPPING_INPUT)
     REQUIRED_AUDIT_FILES = (*MetaTraitsTransform.REQUIRED_AUDIT_FILES, HISTORICAL_BRIDGE_AUDIT)
 
@@ -706,37 +707,7 @@ class MetaTraitsGTDBTransform(MetaTraitsTransform):
         :param data_file: Ignored; uses configured GTDB input file list.
         :param show_status: Whether to show progress bar.
         """
-        input_base = Path(self.input_base_dir)
-
-        # Find which GTDB input files exist
-        input_files = []
-        seen = set()
-        for name in METATRAITS_GTDB_INPUT_FILES:
-            p = input_base / name
-            if p.exists() and str(p) not in seen:
-                input_files.append(p)
-                seen.add(str(p))
-            else:
-                # Try without .gz extension
-                plain_name = name.replace(".gz", "")
-                p = input_base / plain_name
-                if p.exists() and str(p) not in seen:
-                    input_files.append(p)
-                    seen.add(str(p))
-
-        if not input_files:
-            raise FileNotFoundError(
-                f"No GTDB metatraits JSONL files found in {input_base}. Expected one of: {METATRAITS_GTDB_INPUT_FILES}"
-            )
-
-        print(f"\nProcessing {len(input_files)} GTDB metatraits files:")
-        for f in input_files:
-            print(f"  - {f.name}")
-
-        # Call parent class run() method
-        # The parent class will use our overridden _get_input_file_names()
-        # to get the GTDB-specific file list without mutating module-level globals
-        # We've also overridden _search_ncbitaxon_by_label() to use GTDB mapping
+        # The common selector validates the GTDB-specific input names and evidence snapshot.
         super().run(data_file=data_file, show_status=show_status)
 
         # Create hierarchical edges for synthetic GTDB nodes

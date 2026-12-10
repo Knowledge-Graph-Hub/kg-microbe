@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from kg_microbe.transform_utils.constants import AUTOMATED_AGENT, CHEMICAL_CATEGORY, OBSERVATION
+from kg_microbe.transform_utils.constants import AUTOMATED_AGENT, CHEMICAL_CATEGORY, KNOWLEDGE_LEVEL_NOT_PROVIDED
 from kg_microbe.transform_utils.metatraits import metatraits
 from kg_microbe.transform_utils.metatraits.metatraits import MetaTraitsTransform
 from kg_microbe.transform_utils.metatraits_gtdb.metatraits_gtdb import MetaTraitsGTDBTransform
@@ -168,7 +168,7 @@ def test_generic_antibiotic_worker_preserves_observations_without_external_ident
     assert {(row["subject"], row["predicate"], row["object"], row["has_percentage"]) for row in edges} == expected
     assert all(
         row["primary_knowledge_source"] == source
-        and row["knowledge_level"] == OBSERVATION
+        and row["knowledge_level"] == KNOWLEDGE_LEVEL_NOT_PROVIDED
         and row["agent_type"] == AUTOMATED_AGENT
         for row in edges
     )

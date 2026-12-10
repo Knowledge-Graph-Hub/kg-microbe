@@ -113,6 +113,9 @@ def _child(root):
                 NativeROPredicateRetention(value, audit_stream).verify_complete()
             value.record_producer_audit(AUDIT_FILE)
         if name in NAMES and read:
+            # This partial producer fixture has no versioned Boolean selection.
+            with value.consume_optional_input("selected_species_boolean") as selected:
+                assert selected is None
             value.ec_to_go = value._load_ec_to_go()
             value.enzyme_name_to_go = {}
             value.metpo_pattern_to_predicate = {}

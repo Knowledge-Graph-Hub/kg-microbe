@@ -163,3 +163,36 @@ def test_versioned_ncbi_id_must_match_resolved_subject(tmp_path, monkeypatch, mo
     transform._selected_species_boolean = True
     with pytest.raises(ValueError, match="Resolved taxon"):
         _run(transform, mode, [selected], tmp_path)
+
+
+@pytest.mark.parametrize("version", ["   ", " null ", "n/a", "NONE", "Unknown", "Unversioned", "-"])
+def test_actual_selector_rejects_missing_predictor_version(tmp_path, version):
+    """A named prediction source without a version cannot publish a selected record."""
+    path, digest, fields = _table(tmp_path, "ncbi", databases="Traitar:proGenomes3=" + version)
+    result = CliRunner().invoke(
+        main,
+        [
+            "select-metatraits-boolean",
+            "--source",
+            str(path),
+            "--sha256",
+            digest,
+            "--taxonomy",
+            "ncbi",
+            "--taxon-id",
+            "1462",
+            "--trait",
+            fields["trait_name"],
+            "-o",
+            str(tmp_path / "raw"),
+        ],
+    )
+    assert result.exit_code != 0 and "Incomplete source versions" in result.output
+    assert not (tmp_path / "raw").exists()
+
+
+def test_positive_percent_exponent_cannot_hide_disagreement_with_counts(tmp_path):
+    """A declared 100 percent cannot validate an actual three-of-four majority."""
+    path, digest, fields = _table(tmp_path, "ncbi", consensus_percentage="1e2")
+    with pytest.raises(ValueError, match="percentage disagrees"):
+        select_summary(path, digest, "ncbi", "1462", fields["trait_name"], tmp_path / "raw")

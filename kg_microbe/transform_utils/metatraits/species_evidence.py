@@ -19,6 +19,21 @@ COLUMNS = (
 ).split()
 # Exact provider labels whose trait assignments are made by the Traitar prediction model.
 PREDICTORS = {"Traitar:proGenomes3", "Traitar:SPIREv1"}
+MISSING_VERSIONS = {
+    "",
+    "-",
+    ".",
+    "na",
+    "n/a",
+    "nan",
+    "none",
+    "null",
+    "unknown",
+    "unversioned",
+    "missing",
+    "not provided",
+    "not available",
+}
 
 
 def _pairs(cell):
@@ -66,13 +81,14 @@ def _interpret(row, taxonomy):
         raise ValueError("Invalid source consensus percentage")
     # The public TSV can round the consensus percentage to a displayed decimal.
     derived = Decimal(100 * values[sign]) / total
-    if abs(percent - derived) > Decimal(1).scaleb(percent.as_tuple().exponent) / 2:
+    decimal_places = min(0, percent.as_tuple().exponent)
+    if abs(percent - derived) > Decimal(1).scaleb(decimal_places) / 2:
         raise ValueError("Consensus percentage disagrees with the source counts")
     versions = _pairs(data["databases"])
     if (
         len(versions) != int(data["database_count"])
         or len(versions) > total
-        or any(value in {"NA", "null"} for value in versions.values())
+        or any(value.strip().casefold() in MISSING_VERSIONS for value in versions.values())
     ):
         raise ValueError("Incomplete source versions")
     predictors = set(versions) & PREDICTORS

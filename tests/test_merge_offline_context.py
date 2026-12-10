@@ -64,6 +64,24 @@ def test_qualified_mediadive_selects_permanent_context_for_other_workers(monkeyp
         )
 
 
+@pytest.mark.parametrize("suffix", ["0000000", "Xanthine", "0000963"])
+@pytest.mark.parametrize(
+    "prefix", ["MIM.ingredient:", "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_"]
+)
+def test_qualified_parser_validates_both_ingredient_spellings(tmp_path, prefix, suffix):
+    """Exercise compact and expanded endpoints in the same reader as the qualified merge."""
+    identifier = prefix + suffix
+    path = tmp_path / "probe_nodes.tsv"
+    path.write_text(f"id\tcategory\tname\n{identifier}\tbiolink:NamedThing\tIdentifier probe\n")
+    source = {"input": {"format": "tsv", "filename": [str(path)]}}
+    if suffix == "0000963":
+        store = parse_source("other", source, str(tmp_path), reviewed_mediadive=True)
+        assert list(store.graph.nodes(data=False)) == [identifier]
+    else:
+        with pytest.raises(ValueError, match="positive seven-digit"):
+            parse_source("other", source, str(tmp_path), reviewed_mediadive=True)
+
+
 def test_qualified_multi_source_kgx_merge_preserves_the_permanent_endpoint(tmp_path, monkeypatch):
     """Run the ordinary KGX merger and both source parsers under the qualified prefix."""
     from multiprocessing.pool import ThreadPool

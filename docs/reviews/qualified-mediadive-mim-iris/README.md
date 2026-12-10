@@ -16,3 +16,5 @@ python scripts/adhoc/check_mediadive_mim_kgx_iris.py --source "$V6_MEDIADIVE" \
 ```
 
 The integration test also runs the ordinary KGX merger and two source parsers on a small fixture. The production archive still requires all selected source producers and complete ingredient coverage. This namespace correction contributes zero additional ingredient admissions.
+
+Independent parser review found that an expanded permanent URI could bypass the positive seven-digit check. The qualified reader now applies the same rule to compact and expanded IDs on nodes and both ends of edges. The regression exercises both spellings for a valid ID, zero and a filename through the KGX parser. After the fix, the original one-node and seven-node readbacks reproduced exactly. [Expanded URI finding](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/2152)

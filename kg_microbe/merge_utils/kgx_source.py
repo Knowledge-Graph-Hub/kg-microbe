@@ -58,6 +58,7 @@ from kg_microbe.utils.source_finalization import (
     validate_identifier,
     validate_node_representation,
 )
+from kg_microbe.utils.stable_ingredient_kgx import STABLE_PREFIX, stable_graph_id
 from kg_microbe.utils.tsv_io import tsv_writer
 
 prepare_kgx()
@@ -386,9 +387,7 @@ class PermanentIngredientTsvSource(RelationAwareTsvSource):
         """Validate a graph-level ingredient ID before KGX expands its prefix."""
         if not isinstance(identifier, str):
             return
-        if identifier.startswith("MIM.ingredient:"):
-            from kg_microbe.utils.stable_ingredient_kgx import stable_graph_id
-
+        if identifier.startswith(("MIM.ingredient:", STABLE_PREFIX)):
             stable_graph_id(identifier)
         elif identifier.startswith("https://github.com/CultureBotAI/MediaIngredientMech/blob/"):
             from kg_microbe.utils.ingredient_kgx import ingredient_kgx_profile

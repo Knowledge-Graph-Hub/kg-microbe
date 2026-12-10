@@ -470,6 +470,30 @@ def _current_category(curie, entity):
     return min(entity.categories)[1] if entity.categories else consolidator.category_for(curie)
 
 
+def _add_supported_mim_names(evidence, row, native_object_labels, source):
+    """Use the independently corroborated target name for the reviewed ONPG mapping (#2153)."""
+    curie = row["object_id"]
+    preferred = row["subject_label"]
+    aliases = [row["object_label"], *row.get("other", "").split("|")]
+    if (
+        curie == "CHEBI:90144"
+        and row["subject_id"] in {"MIM:O-nitrophenyl-beta-D-galactopyranosid", "MIM:0001933"}
+        and row["predicate_id"] == "skos:exactMatch"
+        and preferred == "O-nitrophenyl-beta-D-galactopyranosid"
+    ):
+        native = native_object_labels.get(curie, {})
+        if (
+            row["object_label"] != "2-nitrophenyl beta-D-galactoside"
+            or native.get("label") != row["object_label"]
+            or native.get("source") != "native_ontology:chebi"
+        ):
+            raise ValueError("Reviewed and native ONPG object names must agree before replacing the source display")
+        aliases.append(preferred)
+        preferred = row["object_label"]
+    evidence.add(curie, preferred, aliases, source=source, priority=110)
+    evidence.records[curie].xrefs[row["subject_id"]].add(source)
+
+
 def _fresh_rows(curie, entity, fields, date):
     """Emit current claims with specific provenance and uniform object attributes."""
     base = dict.fromkeys(fields, "")
@@ -689,14 +713,7 @@ def build_conservative_candidate(
             row["subject_label"], declared_label, native_hydrate_names.get(curie, ())
         ):
             raise ValueError(f"Supported MIM assertion changes declared hydration scope: {row['subject_id']}")
-        evidence.add(
-            curie,
-            row["subject_label"],
-            [row["object_label"], *row.get("other", "").split("|")],
-            source=mim_source,
-            priority=110,
-        )
-        evidence.records[curie].xrefs[row["subject_id"]].add(mim_source)
+        _add_supported_mim_names(evidence, row, native_object_labels, mim_source)
     date = str(bundle.supported_metadata.get("mapping_set_version") or "")
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
         raise ValueError("Reviewed release requires an ISO mapping_set_version for deterministic new-row dates")

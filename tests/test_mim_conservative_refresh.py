@@ -1,4 +1,4 @@
-"""Test conservative migration without repository data or live ontology services."""
+"""Test conservative migration offline with bounded fixtures and the reviewed ONPG source mapping."""
 
 import csv
 import gzip
@@ -41,6 +41,67 @@ def test_lexical_identifiers_preserve_prime_locants():
     assert refresh._slug("4'-hydroxychalcone") == "4_prime-hydroxychalcone"
     assert refresh._slug("4′-hydroxychalcone") == "4_prime-hydroxychalcone"
     assert refresh._slug("4″-hydroxychalcone") == "4_prime_prime-hydroxychalcone"
+
+
+def test_onpg_reviewed_target_name_and_both_metatraits_consumers(tmp_path):
+    """Replay the reviewed ONPG identity through the actual writer, lookup and both transform resolvers."""
+    from kg_microbe.transform_utils.metatraits.metatraits import MetaTraitsTransform
+    from kg_microbe.transform_utils.metatraits_gtdb.metatraits_gtdb import MetaTraitsGTDBTransform
+
+    supported = Path(__file__).resolve().parents[1] / "mappings/ingredient_mappings.sssom.tsv"
+    pin = json.loads((supported.parent / "mim_reviewed_release.json").read_bytes())
+    assert refresh._hash(supported) == pin["files"][supported.name]
+    (row,) = [item for item in refresh._rows(supported) if item["object_id"] == "CHEBI:90144"]
+    literal = row["subject_label"]
+    assert literal == "O-nitrophenyl-beta-D-galactopyranosid"
+    excerpt = Path(__file__).parent / "resources/onpg_preferred_label/chebi-row.tsv"
+    assert refresh._hash(excerpt) == "d68d034e4256405d74e267c33078cf7f17da31e4d047a7bb572f94751f364f26"
+    native = excerpt.read_text().rstrip("\n").split("\t")
+    curie, category, name = native[:3]
+    assert curie == row["object_id"] and row["object_label"] == name == "2-nitrophenyl beta-D-galactoside"
+    source = "mediaingredientmech_reviewed[manifest=" + pin["manifest_sha256"] + "]"
+    evidence = refresh._Evidence({"MIM", "CHEBI", "cas", "reaxys"})
+    evidence.add(curie, name, native[6].split("|"), [], "native_ontology:chebi", 100, category=category)
+    authority = {curie: {"label": name, "source": "native_ontology:chebi"}}
+    refresh._add_supported_mim_names(evidence, row, authority, source)
+    entity = evidence.records[curie]
+    assert entity.label == name and source in entity.names[literal]
+    rows = list(refresh._fresh_rows(curie, entity, FIELDS, "2026-09-21"))
+    assert all(item["object_label"] == name for item in rows)
+    assert [(item["predicate_id"], item["object_id"]) for item in rows if item["subject_id"] == row["subject_id"]] == [
+        ("skos:exactMatch", curie)
+    ]
+    assert [item["subject_label"] for item in rows if item["comment"] == "canonical_name"] == [name]
+    candidate = tmp_path / "candidate.tsv"
+    _table(candidate, FIELDS, rows, _metadata())
+    loader = runtime.ChemicalMappingLoader(candidate)
+    for transform_class in (MetaTraitsTransform, MetaTraitsGTDBTransform):
+        transform = transform_class.__new__(transform_class)
+        transform.chemical_loader = loader
+        transform.special_chemical_mappings = {}
+        transform.metpo_pattern_to_predicate = {"hydrolyzes": {"positive": "test:chemical_identity_only"}}
+        for spelling in (name, literal):
+            result = transform._resolve_chemical_trait("hydrolyzes: " + spelling)
+            assert result["curie"] == curie and result["name"] == name
+        assert row["subject_id"] in loader.get_xrefs(curie)
+
+
+@pytest.mark.parametrize("native", [{}, {"label": "different", "source": "native_ontology:chebi"}])
+def test_onpg_reviewed_target_requires_native_corroboration(native):
+    """Insufficient native evidence cannot promote the source spelling to a corrected display."""
+    row = dict(
+        subject_id="MIM:0001933",
+        subject_label="O-nitrophenyl-beta-D-galactopyranosid",
+        predicate_id="skos:exactMatch",
+        object_id="CHEBI:90144",
+        object_label="2-nitrophenyl beta-D-galactoside",
+    )
+    evidence = refresh._Evidence(set())
+    with pytest.raises(ValueError, match="object names must agree"):
+        refresh._add_supported_mim_names(evidence, row, {row["object_id"]: native}, "reviewed")
+    row["subject_id"] = "MIM:Unrelated"
+    refresh._add_supported_mim_names(evidence, row, {}, "reviewed")
+    assert evidence.records[row["object_id"]].label == row["subject_label"]
 
 
 def _row(subject, target, label, source="independent_prior", predicate="skos:exactMatch", name="", comment=""):

@@ -6,7 +6,9 @@ This document describes how to run the metatraits transform on new metatraits su
 
 The metatraits transform reads JSONL summary files (species, genus, family level), resolves taxon names to NCBITaxon IDs, maps trait names to ontology terms (CHEBI, EC, GO, METPO), and outputs KGX-format `nodes.tsv` and `edges.tsv`.
 
-**Edge predicate resolution:** The transform emits distinct Biolink predicates based on trait type—no longer collapsing all traits to `has_phenotype`. For example, `produces: ethanol` → `biolink:produces` with CHEBI object; `carbon source: acetate` → `biolink:capable_of`; `gram positive` → `biolink:has_phenotype`.
+The NCBI and GTDB transforms write the resolved trait predicate and a separate relation. For a signed METPO property that maps to `biolink:capable_of`, both writers retain its native identifier as the relation when the normal METPO JSON declares it a direct object subproperty of `METPO:2000001` with an inherited chemical range and the producer resolves the target as `biolink:ChemicalEntity`. The same rule accepts that explicit class alongside Food, EnvironmentalFeature, MacromolecularComplex or OntologyClass. Process, missing and unrecognized category profiles retain the existing mapping. The earlier signed overrides for ammonification, growth use and electron acceptance still apply.
+
+The decision uses the object category from the source mapping for that assertion. A merged graph can gain additional category labels from other producers. Counting historical assertions against merged node categories measures the scope of the release issue. Measuring how many rows a new release changes requires the regenerated producer outputs and their merge.
 
 ## Prerequisites
 

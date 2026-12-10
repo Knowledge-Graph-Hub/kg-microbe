@@ -11,7 +11,7 @@ import yaml
 
 from kg_microbe.merge_utils.source_admission import SourceAdmission
 from kg_microbe.transform_utils.constants import HAS_PART, MEDIADIVE, PRIMARY_KNOWLEDGE_SOURCE_COLUMN, RELATION_COLUMN
-from kg_microbe.transform_utils.mediadive import input_manifest, nested_material, recipe_identity
+from kg_microbe.transform_utils.mediadive import input_manifest, nested_material, nested_stock_mapping, recipe_identity
 from kg_microbe.transform_utils.mediadive import iron_coordinates as iron
 from kg_microbe.transform_utils.mediadive import material_coordinates as material
 from kg_microbe.transform_utils.mediadive import reviewed_ingredient as jcm
@@ -377,9 +377,16 @@ def verify_nested_registry(positions, reviewed, owners, registry_receipt):
             and owner.get("source_ingredient_type") == "STOCK_SOLUTION"
             and owner.get("sha256") == stock.owner_sha
             and stable_graph_id(stock.native_owner) == stock.owner
-            and stock.native_owner not in external_subjects,
+            and (stock.external_mapping_commitments or stock.native_owner not in external_subjects),
             "Different nested stock owner, release pair or external assertions",
         )
+        if stock.external_mapping_commitments:
+            nested_stock_mapping.verify_rows(
+                stock.external_mapping_commitments,
+                reviewed.supported_rows,
+                reviewed.withheld_rows,
+                reviewed.disposition_rows,
+            )
 
 
 def nested_manifest_evidence(doc, positions):

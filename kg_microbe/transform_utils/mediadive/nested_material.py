@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 from kg_microbe.transform_utils.constants import AUTOMATED_AGENT, HAS_PART, KNOWLEDGE_ASSERTION, MIM_KNOWLEDGE_SOURCE
-from kg_microbe.transform_utils.mediadive import input_manifest
+from kg_microbe.transform_utils.mediadive import input_manifest, nested_stock_mapping
 from kg_microbe.transform_utils.mediadive.water_coordinates import EQUIVALENCE
 from kg_microbe.utils.graph_canonicalization import compact_identifier
 from kg_microbe.utils.ingredient_bundle_contract import canonical_json, content_sha256, read_json
@@ -14,6 +14,19 @@ ROLE = input_manifest.NESTED_ROLE
 SUFFIX = "#whole-material"
 HASH = re.compile("[0-9a-f]{64}")
 require = input_manifest.require
+
+
+def graph_identity(identifier):
+    """Recognize the provider's literal whole-solution record routes for graph comparisons."""
+    if identifier.startswith(("http://", "https://")):
+        match = re.fullmatch(
+            r"https?://(?ai:mediadive\.dsmz\.de)/"
+            r"(?:(?:rest/solution|solutions?)/([1-9][0-9]*)|download/solution/([1-9][0-9]*)(?:/pdf)?)/?",
+            identifier,
+        )
+        if match:
+            return "mediadive.solution:" + (match[1] or match[2])
+    return compact_identifier(identifier)
 
 
 def reject_unselected(row):
@@ -33,7 +46,7 @@ def reject_unselected(row):
 class Positions:
     """The registered permanent owner and original row digest at each approved coordinate."""
 
-    def __init__(self, spec, body, entry=None):
+    def __init__(self, spec, body, entry=None, release_body=None):
         """Reconcile the selected packet with its versioned release, owner and provider input pins."""
         entry = spec["nested_stock"] if entry is None else entry
         self.role = entry["role"]
@@ -48,6 +61,8 @@ class Positions:
         self.definition_sha = entry["definition_sha256"]
         self.number = int(self.source_id.removeprefix("mediadive.solution:"))
         self.same_name_ids = tuple(entry.get("same_name_source_ids", ()))
+        stock_4178 = self.source_id == nested_stock_mapping.SOURCE
+        name_scope = "SOURCE_ID_ONLY" if stock_4178 else "REJECTED_LABEL"
         require(
             tuple(packet.get("same_name_source_ids", ())) == self.same_name_ids
             and packet.get("generic_label_disposition") == entry.get("generic_label_disposition")
@@ -56,7 +71,7 @@ class Positions:
                 or (
                     self.source_id in self.same_name_ids
                     and len(self.same_name_ids) == len(set(self.same_name_ids))
-                    and entry.get("generic_label_disposition") == "REJECTED_LABEL"
+                    and entry.get("generic_label_disposition") == name_scope
                 )
             ),
             "different stock name scope or label disposition",
@@ -67,6 +82,21 @@ class Positions:
             f"https://mediadive.dsmz.de/rest/solution/{source.split(':')[1]}" for source in source_ids
         }
         owner, release = packet["owner"], spec["release"]
+        self.external_mapping_commitments = ()
+        if stock_4178:
+            self.external_mapping_commitments = nested_stock_mapping.verify_enrollment(
+                entry, owner, release, release_body
+            )
+        else:
+            require(
+                owner["external_assertions"] == 0
+                and "external_mapping_commitments" not in owner
+                and "external_mapping_commitments" not in entry,
+                "unexpected external assertions on a nested stock",
+            )
+        self._unresolved_targets = self.recipe_ids | {
+            r["object_id"] for r in self.external_mapping_commitments if r["disposition"] == "WITHHOLD"
+        }
         scope = packet["source_files_sha256"]
         self.sssom_sha = scope["sssom"]
         self.companion_sha = scope["companion"]
@@ -84,7 +114,6 @@ class Positions:
             and owner["mim_id"] == self.native_owner
             and owner["owner_sha256"] == self.owner_sha
             and owner["ingredient_type"] == "STOCK_SOLUTION"
-            and owner["external_assertions"] == 0
             and owner["reviewed_source_revision"] == release["mim_revision"]
             and all(owner[key + "_sha256"] == release[key + "_sha256"] for key in ("registry", "lifecycle"))
             and all(scope[key] == spec["provider_inputs"][key] for key in ("solutions", "media_detailed"))
@@ -239,8 +268,8 @@ class Positions:
         if any(row.get(field) in EQUIVALENCE for field in ("predicate", "relation")):
             terms = {row.get("subject", ""), row.get("object", "")}
             require(
-                not (self.aliases & terms and self.recipe_ids & {compact_identifier(term) for term in terms}),
-                "recipe and reviewed stock acquired an identity mapping",
+                not (self.aliases & terms and self._unresolved_targets & {graph_identity(term) for term in terms}),
+                "recipe and reviewed stock acquired an identity mapping or a held mapping",
             )
         assertion = row.get("source_assertion_id") or ""
         if not assertion.endswith(SUFFIX):
@@ -270,15 +299,15 @@ class Positions:
     def observe_node(self, row):
         """Check the reviewed permanent declaration as projected by the KG source."""
         identifier = row.get("id") or ""
-        if compact_identifier(identifier) in self.recipe_ids or identifier in self.aliases:
+        if graph_identity(identifier) in self._unresolved_targets or identifier in self.aliases:
             aliases = {
                 term for field in ("xref", "same_as", "synonym") for term in (row.get(field) or "").split("|") if term
             }
             require(
                 not (
                     self.aliases & aliases
-                    if compact_identifier(identifier) in self.recipe_ids
-                    else self.recipe_ids & {compact_identifier(term) for term in aliases}
+                    if graph_identity(identifier) in self._unresolved_targets
+                    else self._unresolved_targets & {graph_identity(term) for term in aliases}
                 ),
                 "recipe and reviewed stock acquired a resolving alias",
             )
@@ -362,7 +391,7 @@ class StockCohort:
         if any(row.get(field) in EQUIVALENCE for field in ("predicate", "relation")):
             terms = {row.get("subject", ""), row.get("object", "")}
             require(
-                not (self.aliases & terms and self.recipe_ids & {compact_identifier(t) for t in terms}),
+                not (self.aliases & terms and self.recipe_ids & {graph_identity(t) for t in terms}),
                 "recipe and reviewed stock acquired an identity mapping",
             )
         identifier = row.get("source_assertion_id") or ""
@@ -376,7 +405,7 @@ class StockCohort:
 
     def observe_node(self, row):
         """Verify each enrolled owner or provider declaration."""
-        if compact_identifier(row.get("id") or "") in self.recipe_ids:
+        if graph_identity(row.get("id") or "") in self.recipe_ids:
             aliases = {term for field in ("xref", "same_as", "synonym") for term in (row.get(field) or "").split("|")}
             require(not (aliases & self.aliases), "recipe and reviewed stock acquired a resolving alias")
         observed = [stock.observe_node(row) for stock in self._stocks]
@@ -390,7 +419,9 @@ def _selection(spec, bodies):
         roles == {role for role in bodies if input_manifest.nested_role(role)},
         "nested packets and selected version disagree",
     )
-    stocks = [Positions(spec, bodies[entry["role"]], entry) for entry in entries]
+    stocks = [
+        Positions(spec, bodies[entry["role"]], entry, bodies.get(input_manifest.SHARED_RELEASE)) for entry in entries
+    ]
     if not stocks:
         return None
     return StockCohort(stocks) if "nested_stocks" in spec else stocks[0]
@@ -414,6 +445,8 @@ def read_recorded(profile, snapshots, guard):
         return None
     spec = input_manifest.read_recorded(profile, snapshots, guard)
     bodies = {}
+    if any(entry["source_id"] == nested_stock_mapping.SOURCE for entry in input_manifest.nested_entries(spec)):
+        roles.add(input_manifest.SHARED_RELEASE)
     for role in roles:
         body = guard.capture(Path(snapshots[role]["path"]), retain=True)
         require(content_sha256(body) == snapshots[role]["sha256"], "changed recorded nested stock input")

@@ -360,7 +360,7 @@ CHEBI_CATEGORY = "biolink:ChemicalEntity"  # CHEBI default for all chemical enti
 # Deprecated: Use CHEBI_CATEGORY instead
 SMALL_MOLECULE_CATEGORY = "biolink:ChemicalEntity"  # Normalized to ChemicalEntity (ChemicalSubstance removed upstream)
 MACROMOLECULE_CATEGORY = "biolink:MacromolecularComplex"  # was biolink:Macromolecule (removed in biolink 4.x)
-# Valid in Biolink v4.3.6 (proteins, nucleic acids, polymers)
+# Biolink 4.4.2 defines this class as a stable assembly containing a protein.
 MACROMOLECULAR_COMPLEX_CATEGORY = "biolink:MacromolecularComplex"
 ROLE_CATEGORY = "biolink:ChemicalRole"  # CHEBI functional roles (inhibitor, agonist, etc.)
 METABOLITE_CATEGORY = "biolink:ChemicalEntity"  # Generic metabolite, prefer CHEBI category if available

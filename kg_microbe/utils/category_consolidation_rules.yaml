@@ -55,5 +55,21 @@ resolution_notes:
   "CHEBI:18154":
     name: "polysaccharide"
     original_pattern: "biolink:ChemicalEntity|biolink:MacromolecularComplex"
-    selected: "biolink:MacromolecularComplex"
-    rationale: "Polysaccharides are macromolecules (>900 Da), not small molecules. CHEBI:33839 ancestry check is authoritative."
+    selected: "biolink:ChemicalEntity"
+    apply_to_matching_pattern: true
+    rationale: "The polysaccharide class does not establish a protein-containing complex (Biolink 4.4.2; #2168)."
+
+  "CHEBI:28087": &reviewed_polysaccharide
+    name: "glycogen"
+    original_pattern: "biolink:ChemicalEntity|biolink:MacromolecularComplex"
+    selected: "biolink:ChemicalEntity"
+    apply_to_matching_pattern: true
+    rationale: "The ChEBI record describes a carbohydrate polymer; #2168 verifies the historical pair."
+
+  "CHEBI:15443":
+    <<: *reviewed_polysaccharide
+    name: "inulin"
+
+  "CHEBI:28017":
+    <<: *reviewed_polysaccharide
+    name: "starch"

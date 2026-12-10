@@ -8,6 +8,7 @@ from kg_microbe.transform_utils.constants import (
     ANATOMICAL_ENTITY_CATEGORY,
     BIOLOGICAL_PROCESS_CATEGORY,
     CELLULAR_COMPONENT_CATEGORY,
+    CHEBI_CATEGORY,
     EC_CATEGORY,
     EC_PREFIX,
     GENE_CATEGORY,
@@ -71,6 +72,10 @@ def chebi_category(term_id: str, adapter: CategoryAdapter) -> str:
     ancestors = {term_id, *adapter.ancestors(term_id, predicates=["rdfs:subClassOf"])}
     if "CHEBI:50906" in ancestors:
         return ROLE_CATEGORY
+    # A polysaccharide is a chemical polymer. Its size or branching does not
+    # establish the protein-containing assembly required by Biolink 4.4.2.
+    if "CHEBI:18154" in ancestors:
+        return CHEBI_CATEGORY
     if "CHEBI:33839" in ancestors:
         return MACROMOLECULE_CATEGORY
     return SMALL_MOLECULE_CATEGORY

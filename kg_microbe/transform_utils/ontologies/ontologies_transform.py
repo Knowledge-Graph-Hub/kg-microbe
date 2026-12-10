@@ -1177,9 +1177,7 @@ class OntologiesTransform(Transform):
             ]
 
         elif ontology_name == "chebi":
-            # Fix ChEBI categories: detect roles/macromolecules;
-            # small molecules default to CHEBI_CATEGORY (biolink:ChemicalEntity)
-            print("  Fixing ChEBI categories (detecting roles/macromolecules; default → CHEBI_CATEGORY)...")
+            print("  Fixing ChEBI categories from ontology ancestry...")
 
             # Create ChEBI adapter once to avoid file descriptor leaks. Goes
             # through get_chebi_adapter so chebi.db is built from (and checked
@@ -1189,11 +1187,9 @@ class OntologiesTransform(Transform):
             chebi_adapter = get_chebi_adapter()
 
             def fix_chebi_category(row):
-                """Fix ChEBI category (SmallMolecule/ChemicalRole) and replace deprecated categories."""
+                """Apply the shared ChEBI ancestry policy and replace deprecated categories."""
                 chebi_id = row["id"]
                 if pd.notna(chebi_id) and chebi_id.startswith("CHEBI:"):
-                    # Get appropriate category (SmallMolecule or ChemicalRole)
-                    # Pass the adapter to avoid creating new connections
                     return get_chebi_category(chebi_id, chebi_adapter)
                 # For non-CHEBI IDs, just replace deprecated categories
                 return replace_deprecated_categories(str(row["category"]))

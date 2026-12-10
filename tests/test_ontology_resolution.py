@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from kg_microbe.utils.consolidate_categories import consolidate_node_categories
 from kg_microbe.utils.ontology_resolution import (
     chebi_category,
     foodon_category,
@@ -65,3 +66,33 @@ def test_simple_category_policies() -> None:
     assert pato_category("PATO:0001421") == "biolink:PhenotypicQuality"
     assert ncbitaxon_category("NCBITaxon:1") == "biolink:OrganismTaxon"
     assert replace_deprecated_category_names("biolink:ChemicalSubstance") == "biolink:ChemicalEntity"
+
+
+def test_polysaccharide_ancestry_keeps_the_chemical_category() -> None:
+    """The carbohydrate-polymer branch takes precedence over generic macromolecule ancestry."""
+    adapter = FakeAdapter(ancestors=["CHEBI:33839", "CHEBI:18154"])
+    for term in ("CHEBI:28087", "CHEBI:15443", "CHEBI:28017", "CHEBI:18154"):
+        assert chebi_category(term, adapter) == "biolink:ChemicalEntity"
+    assert chebi_category("CHEBI:190521", FakeAdapter(ancestors=["CHEBI:33839"])) == "biolink:MacromolecularComplex"
+
+
+def test_standalone_consolidation_recognizes_only_reviewed_legacy_pairs(tmp_path) -> None:
+    """Preserve the default for an assembly and existing rules for other category combinations."""
+    chemical, assembly = "biolink:ChemicalEntity", "biolink:MacromolecularComplex"
+    ids = ("CHEBI:18154", "CHEBI:28087", "CHEBI:15443", "CHEBI:28017", "CHEBI:190521")
+    source, output = tmp_path / "nodes.tsv", tmp_path / "output.tsv"
+    header = "id\tcategory\n"
+    source.write_text(
+        header
+        + "".join(f"{key}\t{assembly}|{chemical}\n" for key in ids)
+        + f"CHEBI:28087\t{chemical}|biolink:ChemicalRole\n"
+    )
+    report = tmp_path / "report.txt"
+    consolidate_node_categories(source, output, report_file=report)
+    assert report.read_text().count("Node: CHEBI:28087 ") == 1
+    assert output.read_text().splitlines() == [
+        header.strip(),
+        *(f"{key}\t{chemical}" for key in ids[:-1]),
+        f"{ids[-1]}\t{assembly}",
+        "CHEBI:28087\tbiolink:ChemicalRole",
+    ]

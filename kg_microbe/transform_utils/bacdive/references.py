@@ -27,7 +27,9 @@ def _reference_key(value):
     if isinstance(value, bool) or not isinstance(value, (str, int)):
         return None
     value = str(value).strip()
-    return str(int(value)) if value.isascii() and value.isdigit() else None
+    if value.isascii() and value.isdigit():
+        return value.lstrip("0") or "0"
+    return None
 
 
 def reference_dois(record):
@@ -48,9 +50,14 @@ def reference_dois(record):
     return {key: next(iter(dois)) for key, dois in found.items() if len(dois) == 1}
 
 
-def item_publications(item, references):
-    """Return only the publications named by this item's explicit reference pointer(s)."""
+def item_reference_keys(item):
+    """Read the observation's own numeric reference pointers in source order."""
     keys = item.get("@ref")
     if not isinstance(keys, list):
         keys = [keys]
-    return serialize_knowledge_sources([references.get(_reference_key(key)) for key in keys])
+    return [key for value in keys if (key := _reference_key(value)) is not None]
+
+
+def item_publications(item, references):
+    """Return only the publications named by this item's explicit reference pointer(s)."""
+    return serialize_knowledge_sources([references.get(key) for key in item_reference_keys(item)])

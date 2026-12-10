@@ -58,7 +58,7 @@ from kg_microbe.transform_utils.bacdive.emission import (
     resolution_asserts_a_parent,
 )
 from kg_microbe.transform_utils.bacdive.emission import StrainProvenanceWriter as _StrainProvenanceWriter
-from kg_microbe.transform_utils.bacdive.references import item_publications, reference_dois
+from kg_microbe.transform_utils.bacdive.references import item_publications, item_reference_keys, reference_dois
 from kg_microbe.transform_utils.constants import (
     ACTIVITY_KEY,
     AGENT_TYPE_COLUMN,
@@ -279,6 +279,9 @@ else:
 
 # Initialize logger
 logger = logging.getLogger(__name__)
+
+GRAM_REFERENCE_IDS = "bacdive_gram_reference_ids"
+GRAM_PATH = f"{MORPHOLOGY}.{CELL_MORPHOLOGY}.gram stain"
 
 CHEMICAL_IDENTITY_CONFLICTS_FILE = "chemical_identity_conflicts.jsonl"
 POLYMYXIN_CONFLICT_DESCRIPTION = (
@@ -1539,12 +1542,13 @@ class BacDiveTransform(Transform):
 
         return None
 
-    def _extract_value_from_json_path(self, record: dict, json_path: str):
+    def _extract_value_from_json_path(self, record: dict, json_path: str, *, with_owners=False):
         """
         Extract values from a BacDive record using a JSON path.
 
         :param record: The BacDive record dictionary
         :param json_path: Dot-separated path like "Physiology and metabolism.oxygen tolerance.oxygen tolerance"
+        :param with_owners: Return each value with its immediate source item for field-level attribution.
         :return: List of extracted values (empty list if path not found)
         """
         parts = json_path.split(".")
@@ -1576,7 +1580,7 @@ class BacDiveTransform(Transform):
         results = []
         for current in frontier:
             results.extend(self._values_at_leaf(current, parts))
-        return results
+        return results if with_owners else [value for value, _ in results]
 
     @staticmethod
     def _values_at_leaf(current, parts):
@@ -1590,7 +1594,7 @@ class BacDiveTransform(Transform):
 
         :param current: Node reached by traversing all but the last path part.
         :param parts: The split JSON path.
-        :return: List of stringified values.
+        :return: Pairs of stringified values and the source dictionaries that supplied them.
         """
         last_key = parts[-1]
         if isinstance(current, list):
@@ -1602,7 +1606,11 @@ class BacDiveTransform(Transform):
             flattened = []
             for item in current:
                 flattened.extend(item if isinstance(item, list) else [item])
-            return [str(item[last_key]).strip() for item in flattened if isinstance(item, dict) and item.get(last_key)]
+            return [
+                (str(item[last_key]).strip(), item)
+                for item in flattened
+                if isinstance(item, dict) and item.get(last_key)
+            ]
         if not isinstance(current, dict):
             # A scalar frontier member means the *second-to-last* path part
             # resolved to a scalar, so `last_key` was never applied and there is
@@ -1610,6 +1618,7 @@ class BacDiveTransform(Transform):
             # the last part resolving to a scalar — arrives here as a dict lookup
             # below.
             return []
+        owner = current
         current = current.get(last_key)
         if isinstance(current, list):
             # A list of dicts: take the key from each member.
@@ -1618,18 +1627,18 @@ class BacDiveTransform(Transform):
                 if isinstance(item, dict):
                     value = item.get(last_key)
                     if value:
-                        result.append(str(value).strip())
+                        result.append((str(value).strip(), item))
                 elif item:
-                    result.append(str(item).strip())
+                    result.append((str(item).strip(), owner))
             return result
         elif isinstance(current, dict):
             value = current.get(last_key)
             if value:
-                return [str(value).strip()]
+                return [(str(value).strip(), current)]
             return []
         elif current is not None:
             # It's a scalar value
-            return [str(current).strip()]
+            return [(str(current).strip(), owner)]
         else:
             return []
 
@@ -1694,7 +1703,7 @@ class BacDiveTransform(Transform):
         return None
 
     def _process_phenotype_by_metpo_parent(
-        self, record: dict, parent_iri: str, organism_id: str, key: str, node_writer, edge_writer
+        self, record: dict, parent_iri: str, organism_id: str, key: str, node_writer, edge_writer, *, references=None
     ):
         """
         Process phenotype data using METPO tree parent node to extract values dynamically.
@@ -1705,15 +1714,18 @@ class BacDiveTransform(Transform):
         :param key: BacDive ID for provenance
         :param node_writer: CSV writer for nodes
         :param edge_writer: CSV writer for edges
+        :param references: Record-local map of numeric reference keys to unambiguous publication DOIs.
         """
         parent_node = self.bacdive_metpo_tree.get(parent_iri)
         if not parent_node or not parent_node.bacdive_json_paths:
             return
 
+        gram_edges = {}
         for json_path in parent_node.bacdive_json_paths:
-            extracted_values = self._extract_value_from_json_path(record, json_path)
+            gram_path = parent_iri == "METPO:1000697" and json_path == GRAM_PATH
+            extracted_values = self._extract_value_from_json_path(record, json_path, with_owners=True)
 
-            for extracted_value in extracted_values:
+            for extracted_value, item in extracted_values:
                 if not extracted_value:
                     continue
 
@@ -1743,17 +1755,30 @@ class BacDiveTransform(Transform):
                     # Write edge from organism to phenotype
                     relation = relation_for_predicate(predicate)
                     knowledge_level, agent_type = self._add_edge_metadata(predicate, relation, node_id)
-                    edge_writer.writerow(
-                        [
-                            organism_id,
-                            predicate,
-                            node_id,
-                            relation,
-                            self.knowledge_source,
-                            knowledge_level,
-                            agent_type,
-                        ]
+                    edge = (
+                        organism_id,
+                        predicate,
+                        node_id,
+                        relation,
+                        self.knowledge_source,
+                        knowledge_level,
+                        agent_type,
                     )
+                    if gram_path:
+                        gram_edges.setdefault(edge, []).extend(item_reference_keys(item))
+                    else:
+                        edge_writer.writerow(edge)
+
+        for edge, pointers in gram_edges.items():
+            row = list(edge) + [""] * (len(self.edge_header) - len(edge))
+            if pointers:
+                if references is None:
+                    references = reference_dois(record)
+                keys = list(dict.fromkeys(pointers))
+                row[self.edge_header.index(GRAM_REFERENCE_IDS)] = json.dumps(keys, separators=(",", ":"))
+                dois = [references[key] for key in keys if key in references]
+                row[self.edge_header.index(PUBLICATIONS_COLUMN)] = "|".join(dict.fromkeys(dois))
+            edge_writer.writerow(row)
 
     def _build_keyword_map_from_record(self, record: dict, custom_curie_data: dict):
         """
@@ -2309,6 +2334,8 @@ class BacDiveTransform(Transform):
     def run(self, data_file: Union[Optional[Path], Optional[str]] = None, show_status: bool = True):
         """Run the transformation."""
         self.begin_consumed_inputs()
+        if GRAM_REFERENCE_IDS not in self.edge_header:
+            self.edge_header.append(GRAM_REFERENCE_IDS)
         # Resolve the ontology adapter before any output file is opened. The
         # adapters are lazy, so without this the first lookup happens deep inside
         # the write loop — and a fatal ontology error there leaves the previous,
@@ -3275,6 +3302,7 @@ class BacDiveTransform(Transform):
                             key,
                             node_writer,
                             edge_writer,
+                            references=record_reference_dois,
                         )
 
                     if phys_and_metabolism_API:

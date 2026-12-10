@@ -12,6 +12,7 @@ METPO:1000666	cell shape	phenotype			cell_shape	Morphology.cell morphology.cell 
 METPO:1000681	rod shaped	cell shape				rod-shaped
 METPO:1000697	gram stain	phenotype			gram_stain	Morphology.cell morphology.gram stain
 METPO:1000698	gram positive	gram stain			positive	positive
+METPO:1000699	gram negative	gram stain			negative	negative
 METPO:1000701	motility	phenotype			motility	Morphology.cell morphology.motility
 METPO:1000702	motile	motility			yes	yes
 METPO:1000703	non motile	motility			no	no

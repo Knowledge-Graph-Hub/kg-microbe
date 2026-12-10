@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from kg_microbe.transform_utils.constants import AUTOMATED_AGENT, BIOLOGICAL_PROCESS, CHEMICAL_CATEGORY, OBSERVATION
+from kg_microbe.transform_utils.constants import AUTOMATED_AGENT, CHEMICAL_CATEGORY, OBSERVATION
 from kg_microbe.transform_utils.metatraits import metatraits
 from kg_microbe.transform_utils.metatraits.metatraits import MetaTraitsTransform
 from kg_microbe.transform_utils.metatraits_gtdb.metatraits_gtdb import MetaTraitsGTDBTransform
@@ -123,7 +123,7 @@ def test_real_routes_keep_local_identity_polarity_and_provenance(transform_type,
     assert len(edges) == len(expected) == 4
     assert {(r["subject"], r["predicate"], r["object"], r["has_percentage"]) for r in edges} == expected
     for edge in edges:
-        assert edge["relation"] == BIOLOGICAL_PROCESS
+        assert edge["relation"] == edge["predicate"]
         assert edge["primary_knowledge_source"] == transform.knowledge_source
         assert edge["knowledge_level"] == OBSERVATION
         assert edge["agent_type"] == AUTOMATED_AGENT

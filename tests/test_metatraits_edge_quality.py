@@ -37,15 +37,22 @@ def _run_summaries(transform, mode, tmp_path, summaries):
 
 @pytest.mark.parametrize("transform_type", TYPES)
 @pytest.mark.parametrize("mode", MODES)
-def test_ammonification_retains_chemical_target_and_signed_relation(tmp_path, monkeypatch, transform_type, mode):
-    """Write both ammonification signs through the NCBI and GTDB emission paths."""
+@pytest.mark.parametrize(
+    "keyword,chemical,curie,positive,negative",
+    [
+        ("ammonification", "nitrite", "CHEBI:16301", "METPO:2000603", "METPO:2000604"),
+        ("growth", "l-rhamnose", "CHEBI:62345", "METPO:2000012", "METPO:2000038"),
+    ],
+)
+def test_signed_chemical_relations(
+    tmp_path, monkeypatch, transform_type, mode, keyword, chemical, curie, positive, negative
+):
+    """Check each signed relation and chemical through NCBI and GTDB emission."""
     transform, _ = _transform(tmp_path, monkeypatch, transform_type)
-    transform.metpo_pattern_to_predicate["ammonification"] = {"positive": "METPO:2000603", "negative": "METPO:2000604"}
-    monkeypatch.setattr(
-        transform.chemical_loader, "find_chebi_by_name", lambda name, **kw: {"nitrite": "CHEBI:16301"}.get(name)
-    )
-    monkeypatch.setattr(transform.chemical_loader, "get_canonical_name", lambda curie: "nitrite")
-    name = "ammonification: nitrite"
+    transform.metpo_pattern_to_predicate[keyword] = {"positive": positive, "negative": negative}
+    monkeypatch.setattr(transform.chemical_loader, "find_chebi_by_name", lambda name, **kw: {chemical: curie}.get(name))
+    monkeypatch.setattr(transform.chemical_loader, "get_canonical_name", lambda key: chemical)
+    name = f"{keyword}: {chemical}"
     rows = _run_summaries(
         transform,
         mode,
@@ -56,8 +63,8 @@ def test_ammonification_retains_chemical_target_and_signed_relation(tmp_path, mo
         ],
     )
     assert sorted((row["predicate"], row["relation"], row["object"], row["has_percentage"]) for row in rows) == [
-        ("METPO:2000603", "METPO:2000603", "CHEBI:16301", "80.0"),
-        ("METPO:2000604", "METPO:2000604", "CHEBI:16301", "0.0"),
+        (positive, positive, curie, "80.0"),
+        (negative, negative, curie, "0.0"),
     ]
     assert all(row["primary_knowledge_source"] == transform.knowledge_source for row in rows)
     assert all(transform._to_biolink_predicate(row["predicate"]) == "biolink:interacts_with" for row in rows)

@@ -4,6 +4,8 @@ from kg_microbe.transform_utils.constants import BIOLOGICAL_PROCESS, HAS_PHENOTY
 
 AMMONIFIES = "METPO:2000603"
 DOES_NOT_AMMONIFY = "METPO:2000604"
+USES_FOR_GROWTH = "METPO:2000012"
+DOES_NOT_USE_FOR_GROWTH = "METPO:2000038"
 
 # METPO predicate -> biolink predicate (for relation lookup)
 METPO_TO_BIOLINK_PREDICATE = {
@@ -23,7 +25,7 @@ METPO_TO_BIOLINK_PREDICATE = {
     "METPO:2000009": "biolink:capable_of",  # uses as electron donor
     "METPO:2000010": "biolink:capable_of",  # uses as energy source
     "METPO:2000011": "biolink:capable_of",  # ferments
-    "METPO:2000012": "biolink:capable_of",  # uses for growth
+    USES_FOR_GROWTH: "biolink:interacts_with",
     "METPO:2000013": "biolink:capable_of",  # hydrolyzes
     "METPO:2000014": "biolink:capable_of",  # uses as nitrogen source
     "METPO:2000015": "biolink:interacts_with",  # uses in other way
@@ -54,7 +56,7 @@ METPO_TO_BIOLINK_PREDICATE = {
     "METPO:2000035": "biolink:capable_of",  # does not use as electron donor
     "METPO:2000036": "biolink:capable_of",  # does not use as energy source
     "METPO:2000037": "biolink:capable_of",  # does not ferment
-    "METPO:2000038": "biolink:capable_of",  # does not use for growth
+    DOES_NOT_USE_FOR_GROWTH: "biolink:interacts_with",
     "METPO:2000039": "biolink:capable_of",  # does not hydrolyze
     "METPO:2000040": "biolink:capable_of",  # does not use as nitrogen source
     "METPO:2000041": "biolink:interacts_with",  # does not use in other way

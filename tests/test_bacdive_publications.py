@@ -65,6 +65,9 @@ def test_reference_shapes_keys_duplicates_and_ambiguity():
         None,
     ]
     assert reference_dois({"Reference": entries}) == {"7": "doi:10.1234/abc"}
+    mixed_owner = {"Reference": [entries[0], {"@id": "007", "catalogue": "Synthetic collection"}]}
+    assert reference_dois(mixed_owner) == {"7": "doi:10.1234/abc"}
+    assert reference_dois(mixed_owner, require_all_entries=True) == {}
     references = reference_dois({"Reference": entries[0]})
     assert item_publications({"@ref": [7, "007", 404]}, references) == "doi:10.1234/abc"
     assert item_publications({"@ref": True}, references) == ""

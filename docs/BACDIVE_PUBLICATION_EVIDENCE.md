@@ -6,6 +6,12 @@ The metabolite-utilization emitter resolves each item's `@ref` against that reco
 
 Catalogue URLs, malformed DOI fields, and BacDive's own record DOI are not treated as scientific publication citations. Conflicting publication DOIs for the same reference key are left unresolved rather than selected by input order. This performs identifier validation, not live DOI registration verification.
 
-Scope is **metabolite utilization only**, replacing the unsafe provenance approach proposed in PR #776. Other BacDive sections retain their existing record evidence and do not gain record-wide DOI lists. Issue #770's broader statement-level citation coverage therefore remains follow-up work.
+The utilization route replaces the unsafe provenance approach proposed in PR #776. Issue #770 tracks broader statement-level citation coverage.
 
-Offline regression fixtures are explicitly synthetic. Tests exercise the production utilization emitter and record writer, actual source finalization, and a public KGX archive roundtrip; they do not run the complete BacDive transform or require local ontology databases.
+Offline utilization fixtures exercise the production emitter and record writer, source finalization, and a KGX archive roundtrip.
+
+## Gram-stain observations
+
+For the routed `Morphology.cell morphology.gram stain` field, the finalized edge carries the normalized numeric `@ref` keys from the source items that produced that same assertion. The `bacdive_gram_reference_ids` column stores them as a JSON array of strings. Look up each key in the subject record’s `Reference` entries. A key can identify a collection catalogue, point to conflicting definitions, or lack a matching entry. The column is empty when the source supplied no usable key.
+
+The edge’s `publications` retains the strain page and adds each distinct DOI for which every reference entry bearing that normalized key supplies the same publication DOI. A key shared by a catalogue-only entry and an article therefore remains source evidence without assigning that article. Opposing observations retain separate edges and source keys. The independently generated conflict report from #795 continues to describe disagreements. A synthetic normal-transform fixture covers repeated observations, catalogue references, conflicting or missing keys and the separate record bibliography.

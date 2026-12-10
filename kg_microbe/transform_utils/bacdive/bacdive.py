@@ -1703,7 +1703,7 @@ class BacDiveTransform(Transform):
         return None
 
     def _process_phenotype_by_metpo_parent(
-        self, record: dict, parent_iri: str, organism_id: str, key: str, node_writer, edge_writer, *, references=None
+        self, record: dict, parent_iri: str, organism_id: str, key: str, node_writer, edge_writer
     ):
         """
         Process phenotype data using METPO tree parent node to extract values dynamically.
@@ -1714,7 +1714,6 @@ class BacDiveTransform(Transform):
         :param key: BacDive ID for provenance
         :param node_writer: CSV writer for nodes
         :param edge_writer: CSV writer for edges
-        :param references: Record-local map of numeric reference keys to unambiguous publication DOIs.
         """
         parent_node = self.bacdive_metpo_tree.get(parent_iri)
         if not parent_node or not parent_node.bacdive_json_paths:
@@ -1769,14 +1768,13 @@ class BacDiveTransform(Transform):
                     else:
                         edge_writer.writerow(edge)
 
+        gram_dois = reference_dois(record, require_all_entries=True) if gram_edges else {}
         for edge, pointers in gram_edges.items():
             row = list(edge) + [""] * (len(self.edge_header) - len(edge))
             if pointers:
-                if references is None:
-                    references = reference_dois(record)
                 keys = list(dict.fromkeys(pointers))
                 row[self.edge_header.index(GRAM_REFERENCE_IDS)] = json.dumps(keys, separators=(",", ":"))
-                dois = [references[key] for key in keys if key in references]
+                dois = [gram_dois[key] for key in keys if key in gram_dois]
                 row[self.edge_header.index(PUBLICATIONS_COLUMN)] = "|".join(dict.fromkeys(dois))
             edge_writer.writerow(row)
 
@@ -3302,7 +3300,6 @@ class BacDiveTransform(Transform):
                             key,
                             node_writer,
                             edge_writer,
-                            references=record_reference_dois,
                         )
 
                     if phys_and_metabolism_API:

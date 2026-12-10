@@ -27,7 +27,7 @@ def test_gram_reference_provenance_in_native_edges(tmp_path, monkeypatch):
             "cell morphology": [
                 {"@ref": [10, "0" * 5000 + "10", 11, False, "other"], "gram stain": "positive"},
                 {"@ref": "12", "gram stain": "positive"},
-                {"@ref": [13, 15], "gram stain": "negative"},
+                {"@ref": [13, 15, 16], "gram stain": "negative"},
                 {"@ref": 14, "cell shape": "rod-shaped"},
             ]
         },
@@ -39,6 +39,8 @@ def test_gram_reference_provenance_in_native_edges(tmp_path, monkeypatch):
             {"@id": 13, "doi/url": "10.1234/conflict-a"},
             {"@id": " 013 ", "doi/url": "10.1234/conflict-b"},
             {"@id": 14, "doi/url": "10.1234/shape"},
+            {"@id": 16, "doi/url": "10.1234/ambiguous-owner"},
+            {"@id": " 016 ", "doi/url": "https://example.org/other-catalogue"},
         ],
         "External links": {"literature": {"doi": "10.1234/general-bibliography"}},
     }
@@ -56,7 +58,7 @@ def test_gram_reference_provenance_in_native_edges(tmp_path, monkeypatch):
         "doi:10.1234/positive",
         "doi:10.1234/other-positive",
     }
-    assert json.loads(negative[module.GRAM_REFERENCE_IDS]) == ["13", "15"]
+    assert json.loads(negative[module.GRAM_REFERENCE_IDS]) == ["13", "15", "16"]
     assert negative[PUBLICATIONS_COLUMN] == record_url
     empty = by_key[("kgmicrobe.strain:bacdive_8", "METPO:1000699")]
     assert empty[module.GRAM_REFERENCE_IDS] == ""

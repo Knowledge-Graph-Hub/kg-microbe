@@ -32,8 +32,8 @@ def _reference_key(value):
     return None
 
 
-def reference_dois(record):
-    """Index unambiguous publication DOI references; contradictory duplicate IDs stay unresolved."""
+def reference_dois(record, *, require_all_entries=False):
+    """Index consistent DOIs; require every matching source entry to supply it when requested."""
     references = record.get("Reference")
     if isinstance(references, dict):
         references = [references]
@@ -45,9 +45,9 @@ def reference_dois(record):
             continue
         key = _reference_key(reference.get("@id"))
         doi = publication_doi(reference.get("doi/url"))
-        if key is not None and doi:
+        if key is not None and (doi or require_all_entries):
             found.setdefault(key, set()).add(doi)
-    return {key: next(iter(dois)) for key, dois in found.items() if len(dois) == 1}
+    return {key: next(iter(dois)) for key, dois in found.items() if len(dois) == 1 and None not in dois}
 
 
 def item_reference_keys(item):

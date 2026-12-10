@@ -18,7 +18,8 @@ from kg_microbe.utils.source_finalization import graph_rows
 FIXTURE = Path(__file__).parent / "resources/bacdive_publications/run_records.json"
 
 
-def test_gram_reference_provenance_in_native_edges(tmp_path, monkeypatch):
+@pytest.mark.parametrize("reverse_references", [False, True], ids=["original-order", "reverse-order"])
+def test_gram_reference_provenance_in_native_edges(tmp_path, monkeypatch, reverse_references):
     """Each signed assertion keeps its own source keys, including catalogue-only and unresolved pointers."""
     monkeypatch.setenv("KG_MICROBE_METPO_TEMPLATE_DIR", str(FIXTURE.parent.parent / "bacdive_phenotype_context"))
     record = {
@@ -44,6 +45,8 @@ def test_gram_reference_provenance_in_native_edges(tmp_path, monkeypatch):
         ],
         "External links": {"literature": {"doi": "10.1234/general-bibliography"}},
     }
+    if reverse_references:
+        record["Reference"].reverse()
     uncited = {"General": {"BacDive-ID": 8}, "Morphology": {"cell morphology": {"gram stain": "negative"}}}
     edge_rows, _ = _run_fixture(tmp_path, monkeypatch, [record, uncited], native_context=True)
     gram = [row for row in edge_rows if row["object"] in {"METPO:1000698", "METPO:1000699"}]

@@ -2,6 +2,7 @@
 
 import json
 from copy import deepcopy
+from pathlib import Path
 
 import pytest
 
@@ -221,3 +222,25 @@ def test_zero_or_missing_positive_support_cannot_emit_empty_assertion(
         ],
     )
     assert [(row["predicate"], row["has_percentage"]) for row in rows] == [(predicate, "80.0")]
+
+
+@pytest.mark.parametrize("transform_type", TYPES)
+@pytest.mark.parametrize("mode", MODES)
+def test_required_for_growth_uses_signed_ontology_pair(tmp_path, monkeypatch, transform_type, mode):
+    """Load the shared ontology synonym and verify both signs in emitted edges."""
+    transform, _ = _transform(tmp_path, monkeypatch, transform_type)
+    ontology = Path(__file__).parent / "resources/metatraits_required_for_growth.json"
+    monkeypatch.setenv("KG_MICROBE_METPO_JSON", str(ontology))
+    transform._load_metpo_lookups()
+
+    name = "required for growth: d-glucose"
+    rows = _run_summaries(
+        transform,
+        mode,
+        tmp_path,
+        [_summary(name), _summary(name, "false: (100%)", {"true": 0.0, "false": 100.0})],
+    )
+    assert sorted((row["predicate"], row["object"], row["has_percentage"]) for row in rows) == [
+        ("METPO:2000018", "CHEBI:17234", "80.0"),
+        ("METPO:2000045", "CHEBI:17234", "0.0"),
+    ]

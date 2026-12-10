@@ -89,11 +89,14 @@ def _merge(tmp_path, monkeypatch, batches, chunk_size):
         )
         _write_rows(edges, HEADER, rows)
         diagnostics.write_bytes(DIAGNOSTIC * 2)
+        compound = workers / f"compound-{index}.jsonl"
+        compound.write_bytes(b"")
         results.append(
             {
                 "nodes_file": nodes,
                 "edges_file": edges,
                 "indeterminate_traits_file": diagnostics,
+                "compound_questions_file": compound,
                 "unmapped_traits": [],
                 "measurement_traits": [],
                 "unresolved_taxa": [],

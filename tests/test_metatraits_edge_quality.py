@@ -221,3 +221,39 @@ def test_zero_or_missing_positive_support_cannot_emit_empty_assertion(
         ],
     )
     assert [(row["predicate"], row["has_percentage"]) for row in rows] == [(predicate, "80.0")]
+
+
+@pytest.mark.parametrize("mode", MODES)
+@pytest.mark.parametrize("transform_type", TYPES)
+def test_compound_oxygen_source_observations(tmp_path, monkeypatch, mode, transform_type):
+    """Keep per-question provenance and its final assertion without creating negative assertions."""
+    transform, _ = _transform(tmp_path, monkeypatch, transform_type)
+    predicate = "METPO:2000102"
+    positive = "aerobic growth: chemoheterotrophy"
+    negative = "aerobic growth: anoxygenic phototrophy"
+    mapping = _mapping("METPO:1000602", "aerobic", predicate)
+    transform.metpo_synonym_to_class["aerobe"] = mapping
+    transform.metpo_pattern_to_predicate["has phenotype"] = {"positive": predicate, "negative": None}
+    context = {"num_observations": 3, "unique_databases": 2}
+    questions = [
+        _summary(positive, **context),
+        _summary("generic phenotype alias", "true: (90%)", {"true": 90.0}, **context),
+        _summary(negative, "false: (100%)", {"false": 100.0}, num_observations=1),
+        _summary(negative, "false: (100%)", {"false": 100.0}, num_observations=1),
+    ]
+    transform.trait_mapping["generic phenotype alias"] = mapping
+    rows = _run_summaries(transform, mode, tmp_path, questions)
+    matching = [row for row in rows if row["object"] == "METPO:1000602"]
+    assert len(matching) == 1 and matching[0]["has_percentage"] == "90.0"
+    path = transform.output_dir / "compound_oxygen_questions.jsonl"
+    if transform_type is MetaTraitsGTDBTransform:
+        assert not path.exists()
+        return
+    results = [json.loads(line) for line in path.read_text().splitlines()]
+    assert [r["summary_pointer"] for r in results] == ["/summaries/0", "/summaries/2", "/summaries/3"]
+    assert [r["source_summary"] for r in results] == [questions[i] for i in (0, 2, 3)]
+    edge = results[0]["emitted_assertion"]
+    assert all(str(value) == matching[0][key] for key, value in edge.items())
+    assert edge["has_percentage"] == 90.0
+    assert results[1]["emitted_assertion"] is results[2]["emitted_assertion"] is None
+    assert {r["resolved_taxon"] for r in results} == {edge["subject"]}

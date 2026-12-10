@@ -106,3 +106,17 @@ def test_only_explicit_object_subproperties_of_the_chemical_range():
     graph["domainRangeAxioms"][0]["rangeClassIds"].append(METPO + "other")
     assert not _chemical_interaction_properties(graph)
     assert not _chemical_interaction_properties({"nodes": _graph()["nodes"]})
+
+
+def test_unusable_range_metadata_keeps_original_predicate_lookup(tmp_path, monkeypatch):
+    """Node names and synonyms remain usable when optional graph evidence cannot be decoded."""
+    graph = _graph()
+    graph["domainRangeAxioms"][0]["rangeClassIds"] = None
+    transform, _ = _transform(tmp_path, monkeypatch, TYPES[0])
+    (tmp_path / "metpo.json").write_text(json.dumps({"graphs": [graph]}))
+    transform._load_metpo_lookups()
+    assert transform.metpo_pattern_to_predicate["hydrolysis"] == {
+        "positive": "METPO:2000013",
+        "negative": "METPO:2000039",
+    }
+    assert transform._get_relation_for_predicate("METPO:2000039", "biolink:ChemicalEntity") == "RO:0002215"

@@ -537,7 +537,6 @@ class MetaTraitsTransform(Transform):
                 data = json.load(f)
 
             graph = data.get("graphs", [{}])[0]
-            self.chemical_interaction_properties = _chemical_interaction_properties(graph)
             for node in graph.get("nodes", []):
                 node_id = node.get("id", "")
                 label = node.get("lbl", "")
@@ -591,6 +590,7 @@ class MetaTraitsTransform(Transform):
                 for synonym in synonyms:
                     self.metpo_synonym_to_class[synonym.lower()] = class_data
 
+            self.chemical_interaction_properties = _chemical_interaction_properties(graph)
             print(
                 f"  Loaded METPO lookups: "
                 f"{len(self.metpo_label_to_class)} labels, "

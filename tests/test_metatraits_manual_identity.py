@@ -6,7 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from kg_microbe.transform_utils.constants import AUTOMATED_AGENT, BIOLOGICAL_PROCESS, CHEMICAL_CATEGORY, OBSERVATION
+from kg_microbe.transform_utils.constants import (
+    AUTOMATED_AGENT,
+    BIOLOGICAL_PROCESS,
+    CHEMICAL_CATEGORY,
+    KNOWLEDGE_LEVEL_NOT_PROVIDED,
+)
 from kg_microbe.transform_utils.metatraits import metatraits
 from kg_microbe.transform_utils.metatraits.metatraits import MetaTraitsTransform
 from kg_microbe.transform_utils.metatraits_gtdb.metatraits_gtdb import MetaTraitsGTDBTransform
@@ -125,7 +130,7 @@ def test_real_routes_keep_local_identity_polarity_and_provenance(transform_type,
     for edge in edges:
         assert edge["relation"] == BIOLOGICAL_PROCESS
         assert edge["primary_knowledge_source"] == transform.knowledge_source
-        assert edge["knowledge_level"] == OBSERVATION
+        assert edge["knowledge_level"] == KNOWLEDGE_LEVEL_NOT_PROVIDED
         assert edge["agent_type"] == AUTOMATED_AGENT
     nodes = _rows(transform.output_node_file)
     local = [row for row in nodes if row["id"] != TAXON]

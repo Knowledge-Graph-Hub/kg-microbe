@@ -101,6 +101,9 @@ def _child(root):
                 NativeROPredicateRetention(transform, audit_stream).verify_complete()
             transform.record_producer_audit(AUDIT_FILE)
         if name in ("metatraits", "metatraits_gtdb"):
+            # This partial producer fixture has no versioned Boolean selection.
+            with transform.consume_optional_input("selected_species_boolean") as selected:
+                assert selected is None
             transform.ec_to_go = transform._load_ec_to_go()
         if name == "metatraits_gtdb":
             transform.knowledge_source = "infores:gtdb-metatraits"

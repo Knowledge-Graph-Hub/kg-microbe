@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from kg_microbe.transform_utils.constants import AUTOMATED_AGENT, CHEMICAL_CATEGORY, OBSERVATION
+from kg_microbe.transform_utils.constants import AUTOMATED_AGENT, CHEMICAL_CATEGORY, KNOWLEDGE_LEVEL_NOT_PROVIDED
 from kg_microbe.transform_utils.metatraits import metatraits
 from kg_microbe.transform_utils.metatraits.metatraits import MetaTraitsTransform
 from kg_microbe.transform_utils.metatraits_gtdb.metatraits_gtdb import MetaTraitsGTDBTransform
@@ -174,7 +174,7 @@ def test_explicit_polarities_empty_and_categorical_controls_unchanged(
     assert sorted((row["predicate"], row["has_percentage"]) for row in edges) == sorted(expected)
     assert {row["subject"] for row in edges} == {TAXON}
     assert {row["primary_knowledge_source"] for row in edges} == {transform.knowledge_source}
-    assert {row["knowledge_level"] for row in edges} == {OBSERVATION}
+    assert {row["knowledge_level"] for row in edges} == {KNOWLEDGE_LEVEL_NOT_PROVIDED}
     assert {row["agent_type"] for row in edges} == {AUTOMATED_AGENT}
     assert transform.indeterminate_traits_file.read_bytes() == b""
 

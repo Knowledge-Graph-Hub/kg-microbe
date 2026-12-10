@@ -12,6 +12,7 @@ import multiprocessing
 import os
 import re
 import shutil
+import tempfile
 import warnings
 
 # Suppress pkg_resources deprecation warning from eutils (via oaklib)
@@ -35,6 +36,7 @@ from kg_microbe.transform_utils.constants import (  # noqa: E402
     HAS_PHENOTYPE_PREDICATE,
     ID_COLUMN,
     INFERRED_SUBCLASS_RELATION,
+    KNOWLEDGE_LEVEL_NOT_PROVIDED,
     METATRAITS,
     NCBI_CATEGORY,
     NCBITAXON_NODES_FILE,
@@ -51,6 +53,7 @@ from kg_microbe.transform_utils.metatraits.io import (  # noqa: E402
 )
 from kg_microbe.transform_utils.metatraits.io import open_jsonl as _open_jsonl  # noqa: E402
 from kg_microbe.transform_utils.metatraits.io import open_maybe_gzipped as _open_maybe_gzipped  # noqa: E402
+from kg_microbe.transform_utils.metatraits.species_evidence import decode_record  # noqa: E402
 from kg_microbe.transform_utils.transform import Transform  # noqa: E402
 from kg_microbe.utils.chemical_mapping_utils import ChemicalMappingLoader  # noqa: E402
 from kg_microbe.utils.ingredient_identity import ingredient_mapping_allowed  # noqa: E402
@@ -279,6 +282,8 @@ class MetaTraitsTransform(Transform):
 
     DATA_INPUTS = ("mappings/kgmicrobe_unified_entity_mappings.sssom.tsv.gz",)
     OPTIONAL_CONSUMED_INPUTS = (("ec_to_go", "data/raw/ec2go.txt"),)
+    OPTIONAL_RAW_CONSUMED_INPUTS = (("selected_species_boolean", "ncbi_species_boolean_selected.jsonl"),)
+    _selected_species_boolean = False
 
     @classmethod
     def discovered_data_inputs(cls, repo_root: Path) -> tuple[str, ...]:
@@ -668,7 +673,7 @@ class MetaTraitsTransform(Transform):
         """
         from kg_microbe.utils.optional_consumed_inputs import optional_input_paths
 
-        ec2go_file = optional_input_paths(type(self))["ec_to_go"]
+        ec2go_file = optional_input_paths(type(self), input_dir=self.input_base_dir)["ec_to_go"]
         ec_mappings = {}
 
         import re
@@ -2448,6 +2453,7 @@ class MetaTraitsTransform(Transform):
         return {
             "transform_class": self.__class__,  # Pass actual class for worker instantiation
             "input_base_dir": str(self.input_base_dir),
+            "selected_species_boolean": self._selected_species_boolean,
             "output_dir": str(self.output_dir),
             "knowledge_source": self.knowledge_source,
             "ncbitaxon_name_to_id": self.ncbitaxon_name_to_id,
@@ -2475,6 +2481,7 @@ class MetaTraitsTransform(Transform):
         self.input_base_dir = Path(shared_data["input_base_dir"])
         self.output_dir = Path(shared_data["output_dir"])
         self.knowledge_source = shared_data["knowledge_source"]
+        self._selected_species_boolean = shared_data.get("selected_species_boolean", False)
         self.ncbitaxon_name_to_id = shared_data["ncbitaxon_name_to_id"]
         self.trait_mapping = shared_data["trait_mapping"]
         self.microbial_mappings = shared_data["microbial_mappings"]
@@ -2562,7 +2569,9 @@ class MetaTraitsTransform(Transform):
                     if not line:
                         continue
                     try:
-                        obj = json.loads(line)
+                        obj, expected_taxon = decode_record(
+                            line, self.knowledge_source, selected=self._selected_species_boolean
+                        )
                     except json.JSONDecodeError:
                         continue
 
@@ -2571,6 +2580,8 @@ class MetaTraitsTransform(Transform):
                         continue
 
                     tax_id = self._search_ncbitaxon_by_label(tax_name)
+                    if expected_taxon and tax_id != expected_taxon:
+                        raise ValueError("Resolved taxon disagrees with the versioned MetaTraits source ID")
 
                     if not tax_id:
                         # Try strain resolution strategy
@@ -3168,7 +3179,7 @@ class MetaTraitsTransform(Transform):
                                     curie,
                                     relation,
                                     self.knowledge_source,
-                                    OBSERVATION,
+                                    getattr(s, "level", KNOWLEDGE_LEVEL_NOT_PROVIDED),
                                     AUTOMATED_AGENT,
                                     pct_true,
                                     value,
@@ -3475,7 +3486,9 @@ class MetaTraitsTransform(Transform):
                         if not line:
                             continue
                         try:
-                            obj = json.loads(line)
+                            obj, expected_taxon = decode_record(
+                                line, self.knowledge_source, selected=self._selected_species_boolean
+                            )
                         except json.JSONDecodeError:
                             continue
 
@@ -3484,6 +3497,8 @@ class MetaTraitsTransform(Transform):
                             continue
 
                         tax_id = self._search_ncbitaxon_by_label(tax_name)
+                        if expected_taxon and tax_id != expected_taxon:
+                            raise ValueError("Resolved taxon disagrees with the versioned MetaTraits source ID")
 
                         if not tax_id:
                             # Try strain resolution strategy
@@ -3859,7 +3874,7 @@ class MetaTraitsTransform(Transform):
                                         curie,
                                         relation,
                                         self.knowledge_source,
-                                        OBSERVATION,
+                                        getattr(s, "level", KNOWLEDGE_LEVEL_NOT_PROVIDED),
                                         AUTOMATED_AGENT,
                                         pct_true,
                                         value,
@@ -3920,11 +3935,35 @@ class MetaTraitsTransform(Transform):
                     input_files.append(p)
                     seen.add(str(p))
 
+        # Hash and read the optional selected input once. Chunking and workers consume
+        # this immutable snapshot, whose digest is also checked by the source finalizer.
+        with self.consume_optional_input("selected_species_boolean") as stream:
+            if stream is not None:
+                if input_files:
+                    raise ValueError("A selected MetaTraits row cannot be combined with a legacy snapshot")
+                with tempfile.TemporaryDirectory() as directory:
+                    snapshot = Path(directory) / "selected.jsonl"
+                    content = stream.read(1_048_577)
+                    if len(content) > 1_048_576 or len(content.splitlines()) != 1:
+                        raise ValueError("Expected one bounded versioned MetaTraits row")
+                    decode_record(content, self.knowledge_source, selected=True)
+                    snapshot.write_text(content, encoding="utf-8")
+                    self._selected_species_boolean = True
+                    try:
+                        self._run_input_files([snapshot], show_status)
+                    finally:
+                        self._selected_species_boolean = False
+                return
+
         if not input_files:
             raise FileNotFoundError(
                 f"No metatraits JSONL files found in {input_base}. Expected one of: {self._get_input_file_names()}"
             )
 
+        self._run_input_files(input_files, show_status)
+
+    def _run_input_files(self, input_files, show_status):
+        """Run the selected immutable input or the original JSONL files through the normal writers."""
         # Check environment variable for disabling multiprocessing
         use_mp = self.use_multiprocessing
         if os.environ.get("METATRAITS_MULTIPROCESSING", "").lower() in ("false", "0", "no"):

@@ -2,6 +2,7 @@
 
 import os
 import warnings
+from pathlib import Path
 
 import click
 
@@ -68,6 +69,23 @@ def download(*args, **kwargs) -> None:
         raise click.BadParameter(str(e)) from e
 
     return None
+
+
+@main.command("select-metatraits-boolean")
+@click.option("--source", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--sha256", required=True, help="SHA-256 of the exact uncompressed input TSV.")
+@click.option("--taxonomy", type=click.Choice(["ncbi", "gtdb"]), required=True)
+@click.option("--taxon-id", required=True, help="Exact taxon_id in the specified provider table.")
+@click.option("--trait", required=True, help="Exact trait_name in the specified provider table.")
+@click.option("-o", "--output-dir", required=True, type=click.Path(file_okay=False, path_type=Path))
+def select_metatraits_boolean(source, sha256, taxonomy, taxon_id, trait, output_dir):
+    """Prepare one versioned provider Boolean row for the normal MetaTraits transform."""
+    from kg_microbe.transform_utils.metatraits.species_evidence import select_summary
+
+    try:
+        click.echo(select_summary(source, sha256, taxonomy, taxon_id, trait, output_dir))
+    except (ValueError, OSError) as error:
+        raise click.ClickException(str(error)) from error
 
 
 @main.command()

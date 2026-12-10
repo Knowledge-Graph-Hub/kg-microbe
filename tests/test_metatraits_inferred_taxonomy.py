@@ -14,8 +14,8 @@ from kg_microbe.transform_utils.constants import (
     HAS_PHENOTYPE,
     HAS_PHENOTYPE_PREDICATE,
     INFERRED_SUBCLASS_RELATION,
+    KNOWLEDGE_LEVEL_NOT_PROVIDED,
     NCBI_CATEGORY,
-    OBSERVATION,
     PHENOTYPIC_CATEGORY,
     PREDICTION,
     SUBCLASS_PREDICATE,
@@ -176,7 +176,7 @@ def _edge(transform, subject, object_id, *, hierarchy=True, percentage="75.0"):
         object=object_id,
         relation=INFERRED_SUBCLASS_RELATION if hierarchy else HAS_PHENOTYPE,
         primary_knowledge_source=transform.knowledge_source,
-        knowledge_level=PREDICTION if hierarchy else OBSERVATION,
+        knowledge_level=PREDICTION if hierarchy else KNOWLEDGE_LEVEL_NOT_PROVIDED,
         agent_type=AUTOMATED_AGENT,
     )
     if not hierarchy:
@@ -279,7 +279,7 @@ def test_complete_native_records_retain_original_endpoints_and_trait_provenance(
             assert expected[field] == value
     for row in rows:
         if row["predicate"] != SUBCLASS_PREDICATE:
-            assert row["knowledge_level"] == OBSERVATION
+            assert row["knowledge_level"] == KNOWLEDGE_LEVEL_NOT_PROVIDED
             assert row["agent_type"] == AUTOMATED_AGENT
             assert row["primary_knowledge_source"] == transform.knowledge_source
     if index == 0:

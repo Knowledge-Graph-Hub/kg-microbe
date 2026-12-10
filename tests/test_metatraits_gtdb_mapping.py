@@ -42,6 +42,9 @@ def transform(tmp_path, monkeypatch):
     Transform.__init__(instance, METATRAITS_GTDB, input_dir=tmp_path / "raw", output_dir=tmp_path)
     instance.edge_header += ["has_percentage", "value", "unit"]
     instance.knowledge_source = "infores:gtdb-metatraits"
+    # This partial producer fixture has no versioned Boolean selection.
+    with instance.consume_optional_input("selected_species_boolean") as selected:
+        assert selected is None
     instance.ec_to_go = instance._load_ec_to_go()
     instance.accession_to_gtdb_species = {
         "sp000000001": "Current one",

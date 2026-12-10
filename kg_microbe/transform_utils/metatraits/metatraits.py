@@ -28,18 +28,23 @@ from tqdm import tqdm  # noqa: E402
 from kg_microbe.transform_utils.constants import (  # noqa: E402
     AUTOMATED_AGENT,
     CAPABLE_OF_PREDICATE,
+    CHEMICAL_CATEGORY,
     CURIE_COLUMN,
     CUSTOM_CURIES_YAML_FILE,
+    ENVIRONMENT_CATEGORY,
+    FOOD_CATEGORY,
     HAS_ATTRIBUTE_PREDICATE,
     HAS_PHENOTYPE,
     HAS_PHENOTYPE_PREDICATE,
     ID_COLUMN,
     INFERRED_SUBCLASS_RELATION,
+    MACROMOLECULAR_COMPLEX_CATEGORY,
     METATRAITS,
     NCBI_CATEGORY,
     NCBITAXON_NODES_FILE,
     NCBITAXON_SOURCE,
     OBSERVATION,
+    ONTOLOGY_CLASS_CATEGORY,
     PREDICTION,
     PROVISIONAL_SPECIES_PREFIX,
     RAW_DATA_DIR,
@@ -78,6 +83,43 @@ METATRAITS_INPUT_FILES = [
     "ncbi_species_summary.jsonl.gz",
     "metatraits_species_summary.jsonl.gz",
 ]
+
+# Category components observed alongside ChemicalEntity in the reviewed KGX endpoint profiles.
+_CHEMICAL_PROFILE_CATEGORIES = {
+    CHEMICAL_CATEGORY,
+    ENVIRONMENT_CATEGORY,
+    FOOD_CATEGORY,
+    MACROMOLECULAR_COMPLEX_CATEGORY,
+    ONTOLOGY_CLASS_CATEGORY,
+}
+
+
+def _chemical_interaction_properties(graph: dict) -> set[str]:
+    """Read direct METPO object subproperties of the chemical-range interaction property."""
+    iri = "https://w3id.org/metpo/"
+    parent = iri + "2000001"
+    ranges = {
+        class_id
+        for axiom in graph.get("domainRangeAxioms", [])
+        if axiom.get("predicateId") == parent
+        for class_id in axiom.get("rangeClassIds", [])
+    }
+    if ranges != {iri + "1000526"}:
+        return set()
+    properties = {
+        node["id"]
+        for node in graph.get("nodes", [])
+        if node.get("type") == "PROPERTY"
+        and node.get("propertyType") == "OBJECT"
+        and node.get("id", "").startswith(iri)
+    }
+    if parent not in properties:
+        return set()
+    return {
+        edge["sub"].replace(iri, "METPO:", 1)
+        for edge in graph.get("edges", [])
+        if edge.get("pred") == "subPropertyOf" and edge.get("obj") == parent and edge.get("sub") in properties
+    }
 
 
 def _metpo_json_path(input_dir: Optional[Path] = None) -> Path:
@@ -484,6 +526,7 @@ class MetaTraitsTransform(Transform):
         - synonym → class data (for synonym matching)
         - pattern keyword → predicate ID (for trait pattern resolution)
         """
+        self.chemical_interaction_properties = set()
         metpo_json_path = _metpo_json_path(self.input_base_dir)
         if not metpo_json_path.exists():
             print(f"  Warning: METPO JSON not found at {metpo_json_path}")
@@ -493,9 +536,8 @@ class MetaTraitsTransform(Transform):
             with open(metpo_json_path) as f:
                 data = json.load(f)
 
-            nodes = data.get("graphs", [{}])[0].get("nodes", [])
-
-            for node in nodes:
+            graph = data.get("graphs", [{}])[0]
+            for node in graph.get("nodes", []):
                 node_id = node.get("id", "")
                 label = node.get("lbl", "")
                 node_type = node.get("type", "")
@@ -548,6 +590,7 @@ class MetaTraitsTransform(Transform):
                 for synonym in synonyms:
                     self.metpo_synonym_to_class[synonym.lower()] = class_data
 
+            self.chemical_interaction_properties = _chemical_interaction_properties(graph)
             print(
                 f"  Loaded METPO lookups: "
                 f"{len(self.metpo_label_to_class)} labels, "
@@ -2204,11 +2247,19 @@ class MetaTraitsTransform(Transform):
         """Map METPO or other predicate to biolink predicate for relation lookup."""
         return to_biolink_predicate(predicate)
 
-    def _get_relation_for_predicate(self, predicate: str) -> str:
+    def _get_relation_for_predicate(self, predicate: str, object_category: str = "") -> str:
         """Write the native relation for supported signed chemical predicates, or the mapped RO relation."""
         if predicate in METATRAITS_NATIVE_CHEMICAL_RELATIONS:
             return predicate
         biolink_pred = self._to_biolink_predicate(predicate)
+        if (
+            biolink_pred == CAPABLE_OF_PREDICATE
+            and predicate in self.chemical_interaction_properties
+            and isinstance(object_category, str)
+        ):
+            categories = set(object_category.split("|"))
+            if CHEMICAL_CATEGORY in categories and categories <= _CHEMICAL_PROFILE_CATEGORIES:
+                return predicate
         return PREDICATE_TO_RELATION.get(biolink_pred, HAS_PHENOTYPE)
 
     def _get_negative_predicate(self, positive_pred_id: str) -> Optional[str]:
@@ -2461,6 +2512,7 @@ class MetaTraitsTransform(Transform):
             "metpo_label_to_class": self.metpo_label_to_class,
             "metpo_synonym_to_class": self.metpo_synonym_to_class,
             "metpo_pattern_to_predicate": self.metpo_pattern_to_predicate,
+            "chemical_interaction_properties": self.chemical_interaction_properties,
             "special_chemical_mappings": self.special_chemical_mappings,
             # chemical_name_synonyms removed - now in unified file (Phase 2, 2026-04-07)
             "ec_to_go": self.ec_to_go,
@@ -2486,6 +2538,7 @@ class MetaTraitsTransform(Transform):
         self.metpo_label_to_class = shared_data["metpo_label_to_class"]
         self.metpo_synonym_to_class = shared_data["metpo_synonym_to_class"]
         self.metpo_pattern_to_predicate = shared_data["metpo_pattern_to_predicate"]
+        self.chemical_interaction_properties = shared_data.get("chemical_interaction_properties", set())
         self.special_chemical_mappings = shared_data["special_chemical_mappings"]
         # chemical_name_synonyms removed - now in unified file (Phase 2, 2026-04-07)
         self.ec_to_go = shared_data["ec_to_go"]
@@ -3162,7 +3215,7 @@ class MetaTraitsTransform(Transform):
                                 )
                             )
 
-                        relation = self._get_relation_for_predicate(pred)
+                        relation = self._get_relation_for_predicate(pred, category)
                         record_trait_edges.append(
                             (
                                 [
@@ -3853,7 +3906,7 @@ class MetaTraitsTransform(Transform):
                                     )
                                 )
 
-                            relation = self._get_relation_for_predicate(pred)
+                            relation = self._get_relation_for_predicate(pred, category)
                             record_trait_edges.append(
                                 (
                                     [

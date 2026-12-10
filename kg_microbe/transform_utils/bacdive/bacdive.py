@@ -280,6 +280,19 @@ else:
 # Initialize logger
 logger = logging.getLogger(__name__)
 
+
+def _api_panel_results(panel, references):
+    """Yield each well reading with only the DOI(s) cited by its physical panel."""
+    entries = panel if isinstance(panel, list) else [panel]
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        publications = item_publications(entry, references)
+        for well, result in entry.items():
+            if not well.startswith("@") and isinstance(result, str):
+                yield well, result, publications
+
+
 CHEMICAL_IDENTITY_CONFLICTS_FILE = "chemical_identity_conflicts.jsonl"
 POLYMYXIN_CONFLICT_DESCRIPTION = (
     "Source-local BacDive material: the supplied CHEBI:8309 identifier denotes polymyxin B1, "
@@ -3290,16 +3303,9 @@ class BacDiveTransform(Transform):
                             kit_mappings = kit_data.get("wells", {})
                             metpo_predicates = kit_data.get("metpo_predicates", {})
 
-                            # Process each well/test result directly from assay_data
-                            # assay_data is a dict like {"GLY": "+", "ERY": "-", "@ref": 117142, ...}
-                            if not isinstance(assay_data, dict):
-                                continue
-
-                            for test_label, test_result in assay_data.items():
-                                # Skip metadata fields like "@ref"
-                                if test_label.startswith("@"):
-                                    continue
-
+                            for test_label, test_result, publications in _api_panel_results(
+                                assay_data, record_reference_dois
+                            ):
                                 # Skip if not in the mapping or if no result
                                 if test_label not in kit_mappings:
                                     continue
@@ -3337,7 +3343,8 @@ class BacDiveTransform(Transform):
                                                     self.knowledge_source,
                                                     knowledge_level,
                                                     agent_type,
-                                                ]
+                                                ],
+                                                publications=publications,
                                             )
 
                                     # Process EC numbers
@@ -3357,7 +3364,8 @@ class BacDiveTransform(Transform):
                                                     self.knowledge_source,
                                                     knowledge_level,
                                                     agent_type,
-                                                ]
+                                                ],
+                                                publications=publications,
                                             )
 
                                     # The recorded well result remains meaningful without a specific enzyme target.
@@ -3374,7 +3382,8 @@ class BacDiveTransform(Transform):
                                             self.knowledge_source,
                                             knowledge_level,
                                             agent_type,
-                                        ]
+                                        ],
+                                        publications=publications,
                                     )
 
                                 elif test_type == "chemical":
@@ -3413,7 +3422,8 @@ class BacDiveTransform(Transform):
                                                     self.knowledge_source,
                                                     knowledge_level,
                                                     agent_type,
-                                                ]
+                                                ],
+                                                publications=publications,
                                             )
 
                                         # NEW: Add organism → assay edge (dual-edge pattern)
@@ -3447,7 +3457,8 @@ class BacDiveTransform(Transform):
                                                 self.knowledge_source,
                                                 knowledge_level,
                                                 agent_type,
-                                            ]
+                                            ],
+                                            publications=publications,
                                         )
 
                     # REPLACEMENT: simple approach — each Cat1, Cat2, Cat3 becomes a node + edge to organism

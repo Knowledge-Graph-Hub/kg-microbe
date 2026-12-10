@@ -1,0 +1,70 @@
+{
+  "checked_numeric_ids": 7,
+  "identifiers": [
+    {
+      "graph_id": "MIM.ingredient:0000963",
+      "kgx_contraction": "MIM.ingredient:0000963",
+      "kgx_expansion": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0000963",
+      "registry_uri": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0000963",
+      "round_trip": true
+    },
+    {
+      "graph_id": "MIM.ingredient:0001837",
+      "kgx_contraction": "MIM.ingredient:0001837",
+      "kgx_expansion": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0001837",
+      "registry_uri": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0001837",
+      "round_trip": true
+    },
+    {
+      "graph_id": "MIM.ingredient:0002625",
+      "kgx_contraction": "MIM.ingredient:0002625",
+      "kgx_expansion": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0002625",
+      "registry_uri": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0002625",
+      "round_trip": true
+    },
+    {
+      "graph_id": "MIM.ingredient:0002661",
+      "kgx_contraction": "MIM.ingredient:0002661",
+      "kgx_expansion": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0002661",
+      "registry_uri": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0002661",
+      "round_trip": true
+    },
+    {
+      "graph_id": "MIM.ingredient:0002997",
+      "kgx_contraction": "MIM.ingredient:0002997",
+      "kgx_expansion": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0002997",
+      "registry_uri": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0002997",
+      "round_trip": true
+    },
+    {
+      "graph_id": "MIM.ingredient:0002999",
+      "kgx_contraction": "MIM.ingredient:0002999",
+      "kgx_expansion": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0002999",
+      "registry_uri": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0002999",
+      "round_trip": true
+    },
+    {
+      "graph_id": "MIM.ingredient:0003232",
+      "kgx_contraction": "MIM.ingredient:0003232",
+      "kgx_expansion": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0003232",
+      "registry_uri": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_0003232",
+      "round_trip": true
+    }
+  ],
+  "model_files_sha256": {
+    "attributes.yaml": "a8be9078ee33492141b1043989dc6ee05d51b9eaeb7e35d3dda1fef7fd42e07d",
+    "biolink-model.yaml": "5837907e1eb579812856579feea5a099665252f2454bd6f950d63fbb00f4c9f0",
+    "predicate_mapping.yaml": "b532220b1d33f0e51794566fa33a736905b5a41ed1fe38839f9e949cb58c796c"
+  },
+  "profile_scope": "qualified MediaDive KGX context",
+  "registered_manifest_sha256": "336cfed81544dc31795fbe56bb7fa0f03b40a341fb67322fab899312373a58a6",
+  "round_trips": 7,
+  "source_pins": {
+    "marker": "16ee32e192b1b859f356893adeb3371babdb52fabad00b488d0aa1810d66a260",
+    "nodes": "7c1726ec2c657aeaf2476633dcf6921cd8c8dd3cf2af7b0dbe36f4c4784d66c5",
+    "registry": "a34f256f107a92147cbc081a5dcd2239b514b66be5e8f3541f39aefd1459144c"
+  },
+  "worker_mim_prefix": "https://culturebotai.github.io/MediaIngredientMech/ingredient/MIM_",
+  "worker_node_projection_sha256": "f7f94e82a972b775fc36d288da13c5264da6670ef1a0a8728d90ed5b8c4ce13d",
+  "worker_parsed_node_count": 7
+}

@@ -16,14 +16,15 @@ _ACTIVE = None
 _PERMANENT_MIM_SOURCES = frozenset({"mim_registry", "stable_mim_candidate"})
 
 
-def permanent_mim_scope(sources):
+def permanent_mim_scope(sources, *, reviewed_mediadive=False):
     """Require one isolated numerical-MIM namespace wherever a permanent graph is selected."""
     selected = set(sources)
-    if not selected.intersection(_PERMANENT_MIM_SOURCES):
-        return False
-    if len(selected) != 1:
+    private = selected.intersection(_PERMANENT_MIM_SOURCES)
+    if private and len(selected) != 1:
         raise ValueError("Permanent MIM source requires an isolated KGX namespace context")
-    return True
+    if reviewed_mediadive and "mim_ingredients" in selected:
+        raise ValueError("Filename-based MIM ingredients conflict with the reviewed permanent namespace")
+    return bool(private) or reviewed_mediadive
 
 
 def _pinned_prefix_map():

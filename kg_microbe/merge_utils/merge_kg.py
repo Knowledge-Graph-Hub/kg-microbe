@@ -7,6 +7,7 @@ import tempfile
 import time
 from contextlib import contextmanager
 from copy import deepcopy
+from functools import partial
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -25,6 +26,7 @@ from kg_microbe.merge_utils.merge_contract import validate_merge_semantics
 from kg_microbe.merge_utils.progress import merge_phase
 from kg_microbe.merge_utils.source_qualifications import (
     QUALIFICATION_SUFFIX,
+    admitted_ingredient_selection,
     package_qualifications,
     selected_qualifications,
 )
@@ -34,7 +36,7 @@ from kg_microbe.utils.graph_schema import validate_canonical_tsv
 from kg_microbe.utils.source_finalization import verify_finalized_source_files, write_merge_validation_report
 
 
-def merge(*args, **kwargs):
+def merge(*args, reviewed_mediadive=False, **kwargs):
     """Invoke KGX with local schema and provenance-preserving graph export (#1049)."""
     config_path = args[0] if args else kwargs["merge_config"]
     config = parse_load_config(config_path)
@@ -65,14 +67,16 @@ def merge(*args, **kwargs):
     original_tsv_sinks = {name: transformer_module.SINK_MAP[name] for name in ("tsv", "csv")}
 
     cli_utils.Transformer = ProvenancePreservingTransformer
-    cli_utils.parse_source = parse_source
+    cli_utils.parse_source = partial(parse_source, reviewed_mediadive=True) if reviewed_mediadive else parse_source
     cli_utils.merge_all_graphs = merge_assertion_graphs
     transformer_module.GraphSink = RelationAwareGraphSink
     transformer_module.SOURCE_MAP["graph"] = RelationAwareGraphSource
     transformer_module.SINK_MAP.update({name: RelationAwareTsvSink for name in original_tsv_sinks})
     try:
         selected_sources = args[1] if len(args) > 1 else kwargs.get("source")
-        stable_mim = permanent_mim_scope(selected_sources or config["merged_graph"].get("source", {}))
+        stable_mim = permanent_mim_scope(
+            selected_sources or config["merged_graph"].get("source", {}), reviewed_mediadive=reviewed_mediadive
+        )
         with (
             local_prefix_context(stable_mim=stable_mim),
             direct_export_scope(parse_load_config(config_path), selected_sources),
@@ -248,6 +252,10 @@ def load_and_merge(
         )
     ]
     qualifications = selected_qualifications(admission, selected_paths)
+    from kg_microbe.ingredient_review_profiles import PROFILES
+
+    ingredient_profile, _ = admitted_ingredient_selection(qualifications)
+    namespace_options = {"reviewed_mediadive": True} if ingredient_profile in PROFILES else {}
     participating = source_participation.graph_inputs(
         config,
         Path(yaml_file),
@@ -273,7 +281,9 @@ def load_and_merge(
     # a published pathname: a later required failure must preserve the old
     # artifact, not merely propagate after KGX has already overwritten it.
     with _staged_merge_configuration(yaml_file) as (staged_config, staged_output, final_output, stats_outputs):
-        merged_graph = merge(str(staged_config), source=list(sources) if sources else None, processes=processes)
+        merged_graph = merge(
+            str(staged_config), source=list(sources) if sources else None, processes=processes, **namespace_options
+        )
         # Pin ALL first-write pairs before any report runs, including reports
         # for an earlier destination. Packaging already hashes bytes as it
         # writes; compare those hashes rather than add another terminal scan.

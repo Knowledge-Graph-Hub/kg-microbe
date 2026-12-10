@@ -2923,7 +2923,8 @@ def get_chebi_category(chebi_term_id: str, chebi_adapter: Optional[OboGraphInter
     Return appropriate Biolink category for ChEBI term.
 
     ChEBI terms can be:
-    - Macromolecules (proteins, nucleic acids, polysaccharides) → biolink:MacromolecularComplex
+    - Polysaccharides → biolink:ChemicalEntity
+    - Other macromolecule descendants retain the existing biolink:MacromolecularComplex mapping
     - Roles (e.g., "antioxidant", "inhibitor") → biolink:ChemicalRole
     - Small molecules (default) → CHEBI_CATEGORY (biolink:ChemicalEntity, see constants.py)
 

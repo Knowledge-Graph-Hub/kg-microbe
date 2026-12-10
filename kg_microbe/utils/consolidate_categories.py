@@ -87,18 +87,21 @@ def consolidate_node_categories(
 
                 # Check if this is a special case with resolution notes
                 node_id = row.get("id", "")
-                if node_id in resolution_notes:
+                note = resolution_notes.get(node_id, {})
+                if note.get("original_pattern") == sorted_pattern:
                     special_cases.append(
                         {
                             "id": node_id,
                             "name": row.get("name", ""),
                             "original_pattern": category,
-                            "note": resolution_notes[node_id],
+                            "note": note,
                         }
                     )
 
                 # Apply rule if exists
-                if sorted_pattern in rules:
+                if note.get("apply_to_matching_pattern") is True and note["original_pattern"] == sorted_pattern:
+                    row["category"] = note["selected"]
+                elif sorted_pattern in rules:
                     row["category"] = rules[sorted_pattern]
                 else:
                     # No rule found - log as unknown pattern and use first category
@@ -130,7 +133,7 @@ def consolidate_node_categories(
 
                 # Show selected category from rules
                 if pattern in rules:
-                    f.write(f"  Selected: {rules[pattern]}\n")
+                    f.write(f"  Default selection: {rules[pattern]}\n")
                     f.write("  Method: Explicit rule (verified)\n")
                 else:
                     categories = pattern.split("|")

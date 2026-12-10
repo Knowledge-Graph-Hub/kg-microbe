@@ -81,6 +81,9 @@ def _register_numeric_candidate(lookup, conflicts, token, value):
 class MetaTraitsGTDBTransform(MetaTraitsTransform):
     """Transform GTDB metatraits summary JSONL files into KGX nodes and edges."""
 
+    # The reviewed compound-question audit covers only the NCBI source.
+    COMPOUND_QUESTIONS = frozenset()
+
     # Only identical current subjects may reuse canonical mappings (#1285).
     TRANSFORM_INPUTS = (*MetaTraitsTransform.TRANSFORM_INPUTS, GTDB)
     DATA_INPUTS = (*MetaTraitsTransform.DATA_INPUTS, "data/raw/taxdump.tar.gz")

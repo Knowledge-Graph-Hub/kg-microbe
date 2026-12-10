@@ -6,6 +6,7 @@ maps trait names to METPO/ontology terms, and outputs KGX nodes.tsv and edges.ts
 """
 
 import csv
+import hashlib
 import json
 import math
 import multiprocessing
@@ -13,6 +14,7 @@ import os
 import re
 import shutil
 import warnings
+from contextlib import nullcontext
 
 # Suppress pkg_resources deprecation warning from eutils (via oaklib)
 # eutils is unmaintained but required by oaklib; warning doesn't affect functionality
@@ -279,6 +281,8 @@ class MetaTraitsTransform(Transform):
 
     DATA_INPUTS = ("mappings/kgmicrobe_unified_entity_mappings.sssom.tsv.gz",)
     OPTIONAL_CONSUMED_INPUTS = (("ec_to_go", "data/raw/ec2go.txt"),)
+    COMPOUND_QUESTION_REPORT = "compound_oxygen_questions.jsonl"
+    COMPOUND_QUESTIONS = frozenset({"aerobic growth: chemoheterotrophy", "aerobic growth: anoxygenic phototrophy"})
 
     @classmethod
     def discovered_data_inputs(cls, repo_root: Path) -> tuple[str, ...]:
@@ -2294,7 +2298,7 @@ class MetaTraitsTransform(Transform):
         return {**mapping, "percentage": percentage, "value": "", "unit": ""}
 
     @staticmethod
-    def _write_record_trait_edges(writer, observations: list) -> None:
+    def _write_record_trait_edges(writer, observations: list, question_edges: Optional[dict] = None) -> None:
         """Coalesce synonymous summaries only within one record and equal evidence context."""
         groups = {}
         for row, summary in observations:
@@ -2311,12 +2315,69 @@ class MetaTraitsTransform(Transform):
                 if name not in names and row[7] != "" and previous[7] != "":
                     previous[7] = max(previous[7], row[7])
                     names.add(name)
+                    row = previous
                     break
             else:
                 entries.append((row, {name}))
+            if question_edges is not None and id(summary) in question_edges:
+                # Hold the final row by reference: a later synonym can change its percentage.
+                question_edges[id(summary)] = row
         for entries in groups.values():
             for row, _ in entries:
                 writer.write_row(row)
+
+    def _emit_record_traits(self, writer, observations, audit, summaries, tax_name, tax_id, record_text):
+        """Bind each selected source question, including repeats, to its emitted native row."""
+        selected = (
+            [(i, s) for i, s in enumerate(summaries) if s.get("name", "").strip().lower() in self.COMPOUND_QUESTIONS]
+            if audit is not None
+            else []
+        )
+        # Equal dictionaries can represent different entries in the same source array.
+        question_edges = {id(s): None for _, s in selected}
+        self._write_record_trait_edges(writer, observations, question_edges or None)
+        if not selected:
+            return
+        record_hash = hashlib.sha256(record_text.encode("utf-8")).hexdigest()
+        for index, summary in selected:
+            edge = question_edges[id(summary)]
+            result = {
+                "primary_knowledge_source": self.knowledge_source,
+                "tax_name": tax_name,
+                "resolved_taxon": tax_id,
+                "trimmed_source_record_sha256": record_hash,
+                "summary_pointer": f"/summaries/{index}",
+                "source_summary": {
+                    key: summary[key]
+                    for key in ("name", "majority_label", "percentages", "num_observations", "unique_databases")
+                    if key in summary
+                },
+                "emitted_assertion": dict(zip(self.edge_header, edge, strict=True)) if edge is not None else None,
+            }
+            audit.write(self._compound_question_json(result, record_text, index) + "\n")
+
+    @staticmethod
+    def _compound_question_json(result, record_text, index):
+        """Keep strict JSON evidence even for an input number beyond the native float range."""
+        try:
+            return json.dumps(result, ensure_ascii=False, allow_nan=False)
+        except ValueError:
+            # The normal input reader can accept 1e999, Infinity and NaN.
+            # Keep their original tokens without silently converting them to null.
+            def source_number(token):
+                """Tag only source numbers that cannot be represented by a finite float."""
+                value = float(token)
+                return value if math.isfinite(value) else {"source_number_token": token}
+
+            source = json.loads(record_text, parse_float=source_number, parse_constant=source_number)["summaries"][
+                index
+            ]
+            result["source_summary"] = {key: source[key] for key in result["source_summary"]}
+            if edge := result["emitted_assertion"]:
+                for key, value in edge.items():
+                    if isinstance(value, float) and not math.isfinite(value):
+                        edge[key] = str(value)  # The literal value in the native TSV cell.
+            return json.dumps(result, ensure_ascii=False, allow_nan=False)
 
     @property
     def indeterminate_traits_file(self) -> Path:
@@ -2535,6 +2596,7 @@ class MetaTraitsTransform(Transform):
         temp_nodes_file = temp_output_dir / f"{input_file.stem}_nodes.tsv"
         temp_edges_file = temp_output_dir / f"{input_file.stem}_edges.tsv"
         temp_indeterminate_file = temp_output_dir / f"{input_file.stem}_indeterminate_traits.jsonl"
+        compound_file = temp_output_dir / f"{input_file.stem}_{self.COMPOUND_QUESTION_REPORT}"
 
         seen_taxon_nodes: Set[str] = set()
         seen_trait_nodes: Set[str] = set()
@@ -2547,6 +2609,7 @@ class MetaTraitsTransform(Transform):
             _StreamingRowWriter(temp_nodes_file, self.node_header) as node_writer,
             _StreamingRowWriter(temp_edges_file, self.edge_header) as edge_writer,
             temp_indeterminate_file.open("w", encoding="utf-8") as indeterminate_writer,
+            compound_file.open("w", encoding="utf-8") if self.COMPOUND_QUESTIONS else nullcontext() as compound_writer,
         ):
 
             def emit_taxon_if_needed(taxon_id: str, taxon_name: str) -> None:
@@ -3177,12 +3240,15 @@ class MetaTraitsTransform(Transform):
                                 s,
                             )
                         )
-                    self._write_record_trait_edges(edge_writer, record_trait_edges)
+                    self._emit_record_traits(
+                        edge_writer, record_trait_edges, compound_writer, summaries, tax_name, tax_id, line
+                    )
 
         return {
             "nodes_file": temp_nodes_file,
             "edges_file": temp_edges_file,
             "indeterminate_traits_file": temp_indeterminate_file,
+            "compound_questions_file": compound_file if self.COMPOUND_QUESTIONS else None,
             "unmapped_traits": unmapped_traits,
             "measurement_traits": measurement_traits,
             "unresolved_taxa": unresolved_taxa,
@@ -3303,6 +3369,12 @@ class MetaTraitsTransform(Transform):
             for result in results:
                 with result["indeterminate_traits_file"].open("rb") as source:
                     shutil.copyfileobj(source, output)
+
+        if self.COMPOUND_QUESTIONS:
+            with (self.output_dir / self.COMPOUND_QUESTION_REPORT).open("wb") as output:
+                for result in results:
+                    with result["compound_questions_file"].open("rb") as source:
+                        shutil.copyfileobj(source, output)
 
         # Cleanup temp files
         shutil.rmtree(temp_dir)
@@ -3464,6 +3536,11 @@ class MetaTraitsTransform(Transform):
             _StreamingRowWriter(self.output_node_file, self.node_header) as node_writer,
             _StreamingRowWriter(self.output_edge_file, self.edge_header) as edge_writer,
             self.indeterminate_traits_file.open("w", encoding="utf-8") as indeterminate_writer,
+            (
+                (self.output_dir / self.COMPOUND_QUESTION_REPORT).open("w", encoding="utf-8")
+                if self.COMPOUND_QUESTIONS
+                else nullcontext()
+            ) as compound_writer,
         ):
             iterable = tqdm(input_files, desc="Processing files") if show_status else input_files
 
@@ -3868,7 +3945,9 @@ class MetaTraitsTransform(Transform):
                                     s,
                                 )
                             )
-                        self._write_record_trait_edges(edge_writer, record_trait_edges)
+                        self._emit_record_traits(
+                            edge_writer, record_trait_edges, compound_writer, summaries, tax_name, tax_id, line
+                        )
 
         # Streaming writers close when exiting context manager
         # Run deduplication on the output files

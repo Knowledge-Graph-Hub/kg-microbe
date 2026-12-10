@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from kg_microbe.transform_utils.constants import AUTOMATED_AGENT, CHEMICAL_CATEGORY, OBSERVATION
+from kg_microbe.transform_utils.constants import AUTOMATED_AGENT, CHEMICAL_CATEGORY, KNOWLEDGE_LEVEL_NOT_PROVIDED
 from kg_microbe.transform_utils.metatraits import metatraits
 from kg_microbe.transform_utils.metatraits.metatraits import MetaTraitsTransform
 from kg_microbe.transform_utils.metatraits_gtdb.metatraits_gtdb import MetaTraitsGTDBTransform
@@ -122,7 +122,7 @@ def test_worker_preserves_polarity_percentage_provenance_and_local_nodes(transfo
     assert {(r["subject"], r["predicate"], r["object"], r["has_percentage"]) for r in edges} == expected
     for edge in edges:
         assert edge["primary_knowledge_source"] == source
-        assert edge["knowledge_level"] == OBSERVATION
+        assert edge["knowledge_level"] == KNOWLEDGE_LEVEL_NOT_PROVIDED
         assert edge["agent_type"] == AUTOMATED_AGENT
         assert edge["object"].startswith("kgmicrobe.compound:")
     with result["nodes_file"].open() as handle:

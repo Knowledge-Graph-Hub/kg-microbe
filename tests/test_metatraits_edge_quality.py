@@ -257,3 +257,28 @@ def test_compound_oxygen_source_observations(tmp_path, monkeypatch, mode, transf
     assert edge["has_percentage"] == 90.0
     assert results[1]["emitted_assertion"] is results[2]["emitted_assertion"] is None
     assert {r["resolved_taxon"] for r in results} == {edge["subject"]}
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_compound_question_preserves_overflowing_source_literal(tmp_path, monkeypatch, mode):
+    """A suppressed question with an out-of-range source value must not interrupt later assertions."""
+    transform, _ = _transform(tmp_path, monkeypatch, MetaTraitsTransform)
+    transform.metpo_synonym_to_class["aerobe"] = _mapping("METPO:1000602", "aerobic", "METPO:2000102")
+    transform.metpo_pattern_to_predicate["has phenotype"] = {"positive": "METPO:2000102", "negative": None}
+    record = _record()
+    record["summaries"] = [
+        _summary("aerobic growth: anoxygenic phototrophy", "false: (100%)", {"false": "OVERFLOW"}),
+        _summary("aerobic growth: chemoheterotrophy"),
+        _summary("aerobic growth: chemoheterotrophy", percentages={"true": "OVERFLOW"}),
+    ]
+    path = tmp_path / "numeric-source.jsonl"
+    path.write_text(json.dumps(record).replace('"OVERFLOW"', "1e999") + "\n")
+    rows = _run(transform, mode, [path], tmp_path)
+    assert sorted(row["has_percentage"] for row in rows) == ["80.0", "inf"]
+    report = (transform.output_dir / transform.COMPOUND_QUESTION_REPORT).read_text().splitlines()
+    suppressed, positive, overflow = [json.loads(line) for line in report]
+    assert suppressed["emitted_assertion"] is None
+    assert suppressed["source_summary"]["percentages"]["false"] == {"source_number_token": "1e999"}
+    assert positive["emitted_assertion"]["has_percentage"] == 80.0
+    assert overflow["source_summary"]["percentages"]["true"] == {"source_number_token": "1e999"}
+    assert overflow["emitted_assertion"]["has_percentage"] == "inf"

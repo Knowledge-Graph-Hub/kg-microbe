@@ -2354,7 +2354,30 @@ class MetaTraitsTransform(Transform):
                 },
                 "emitted_assertion": dict(zip(self.edge_header, edge, strict=True)) if edge is not None else None,
             }
-            audit.write(json.dumps(result, ensure_ascii=False, allow_nan=False) + "\n")
+            audit.write(self._compound_question_json(result, record_text, index) + "\n")
+
+    @staticmethod
+    def _compound_question_json(result, record_text, index):
+        """Keep strict JSON evidence even for an input number beyond the native float range."""
+        try:
+            return json.dumps(result, ensure_ascii=False, allow_nan=False)
+        except ValueError:
+            # The normal input reader can accept 1e999, Infinity and NaN.
+            # Keep their original tokens without silently converting them to null.
+            def source_number(token):
+                """Tag only source numbers that cannot be represented by a finite float."""
+                value = float(token)
+                return value if math.isfinite(value) else {"source_number_token": token}
+
+            source = json.loads(record_text, parse_float=source_number, parse_constant=source_number)["summaries"][
+                index
+            ]
+            result["source_summary"] = {key: source[key] for key in result["source_summary"]}
+            if edge := result["emitted_assertion"]:
+                for key, value in edge.items():
+                    if isinstance(value, float) and not math.isfinite(value):
+                        edge[key] = str(value)  # The literal value in the native TSV cell.
+            return json.dumps(result, ensure_ascii=False, allow_nan=False)
 
     @property
     def indeterminate_traits_file(self) -> Path:

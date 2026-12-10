@@ -9,6 +9,7 @@ import argparse
 import ast
 import csv
 import hashlib
+import io
 import json
 import os
 import shutil
@@ -51,10 +52,19 @@ def git(code, *args):
     return subprocess.check_output(["/usr/bin/git", "-C", code, *args], text=True).strip()  # noqa: S603
 
 
-def read_tsv(path):
-    """Read physical native rows using their published header."""
-    with path.open(newline="") as source:
+def read_tsv(data):
+    """Read physical native rows from a snapshot using their published header."""
+    with io.StringIO(data.decode("utf-8"), newline="") as source:
         return list(csv.DictReader(source, delimiter="\t"))
+
+
+def read_graph(graph):
+    """Bind reported edge rows and both table digests to the bytes consumed."""
+    edge_bytes = (graph / "edges.tsv").read_bytes()
+    return read_tsv(edge_bytes), {
+        "edges.tsv": hashlib.sha256(edge_bytes).hexdigest(),
+        "nodes.tsv": hashlib.sha256((graph / "nodes.tsv").read_bytes()).hexdigest(),
+    }
 
 
 def main():
@@ -127,11 +137,11 @@ def main():
         mp.setattr(BacDiveTransform, "run", use_verified_kit)
         scope["_run_fixture"](out, mp, records)
 
-    scratch = read_tsv(out / "scratch/bacdive_physiology_metabolism.tsv")
+    scratch = read_tsv((out / "scratch/bacdive_physiology_metabolism.tsv").read_bytes())
     if [ast.literal_eval(row[API_X_COLUMN])[panel_name] for row in scratch] != [r[BLOCK][panel_name] for r in records]:
         raise ValueError("Physical source panels or their reference tokens changed")
     graph = out / "transformed/bacdive"
-    edges = read_tsv(graph / "edges.tsv")
+    edges, table_digests = read_graph(graph)
     results = []
     for rec in records:
         identifier = rec["General"]["BacDive-ID"]
@@ -155,9 +165,7 @@ def main():
         "kit": kit_sha,
         "projection": projection_sha,
         "observations": results,
-        "tables": {
-            name: hashlib.sha256((graph / name).read_bytes()).hexdigest() for name in ("edges.tsv", "nodes.tsv")
-        },
+        "tables": table_digests,
     }
     data = (json.dumps(proof, indent=2, sort_keys=True) + "\n").encode()
     receipt = out / "result.json"

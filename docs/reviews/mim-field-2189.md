@@ -44,3 +44,24 @@ digests and the new code-context hash. The portable receipt is
 
 This is candidate validation, not graph-release acceptance or production
 authorization. Final graph and material endpoint gates remain separate (#1985).
+
+## Observed result
+
+The [portable replay receipt](mim-field-2189-replay.json) records the single
+successful native replay at `f0ec49c080091ff8b85eeaacf25ac3c8e06a848a`.
+All 591,599 candidate rows and 48,487 quarantine rows are identical to the frozen
+rehearsal. Each decompressed file differs in exactly one line: the expected
+`mapping_tool_version` metadata. Its new full-file hashes are in the receipt.
+
+The new native code-context SHA-256 is
+`0f51dcdbd9b4622cf2038de7df4f9137188c43557b0a6e5ecde1217aaddb7290`.
+Exactly one of the 186 consumer files changed; the environment and all thirteen
+scientific inputs matched. Both checked-in pins and the canonical supported
+and baseline unified mapping bytes were unchanged after the helper returned.
+
+Lint and all 200 affected tests passed. Independent adversarial review findings
+[#2193](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/2193) and
+[#2194](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/2194) were fixed
+and re-reviewed. A missing frozen file was rejected before backup, pin mutation
+or build output. The final repository gate and hosted CI results are recorded in
+[draft PR #2192](https://github.com/Knowledge-Graph-Hub/kg-microbe/pull/2192).

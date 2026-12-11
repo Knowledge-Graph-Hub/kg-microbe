@@ -65,8 +65,49 @@ restricted to its original source and package.
 
 The focused registry-generation, registry, paired-download, successor-release
 and rehearsal tests passed: 84 passed and one optional native-fixture test skipped.
-The source-only audit passed. The ordinary registry transform, finalization,
-archive readback, independent PR review and final repository gates remain pending.
+The source-only audit passed. Both independent PR reviewers cleared the fixes
+at `365a3a98a08ff1392b13cf4e3208fa3a2ee952a0` before the canary.
+
+Exactly one ordinary registry transform, required finalization and registry-only
+merge completed at that commit using Python 3.11.5 on M1. Native archive validation
+and the independent streamed readback passed. A separate read-only artifact review
+then verified the physical archive and manifest, all owner partitions and rejected
+IDs, and direct byte equality with the prior paired archive's three graph members.
+No findings remained. Repository-gate and CI outcomes are recorded separately on
+[#2201](https://github.com/Knowledge-Graph-Hub/kg-microbe/pull/2201); this graph
+canary does not substitute for those checks.
+
+| Physical archive content | Count |
+|---|---:|
+| Material nodes | 9,896 |
+| Decision-evidence nodes and edges | 9,620 each |
+| Supported / withheld evidence | 8,312 / 1,308 |
+| Active external mappings | 8,055 (8,053 exact; two broader) |
+| External target nodes | 8,054 |
+| Total nodes / edges | 27,570 / 17,675 |
+
+All 9,980 registered IDs equal the union of the material-node IDs and the 84
+rejected IDs retained in native provenance. Every one of the 953 withheld-only
+owners and 679 nonrejected rowless owners survives as a material node. The 84
+rejected identities are separately accounted for and absent from material nodes.
+
+The [complete portable readback](archive-readback.json) records input hashes,
+actual consumer files/runtime, full identity-roster digests and graph-member hashes.
+Its SHA-256 is `c39aa9cbc96612b149f0026dac4878a7735f20bec4323384ecf5b9e5cbcedecb`.
+The final archive SHA-256 is
+`4de1aaf4d54ea9e5e499ea31218053a17c2d4e222e6847f89e8e5b060aaa068b`;
+its embedded `manifest.json` SHA-256 is
+`044c1e1e9dcfa975b529b338489e5b5d3d83d08719ab02b3c0c468c7613dd21b`.
+The recorded registry-replay consumer-context hash is
+`ebe853ea239d7d50774e4fbf493923db0d91b1c14a61995b31661c7eb99a4430`.
+This context includes the full committed rehearsal files, interpreter/packages
+and authenticated repository schema; it is distinct from the mapping-refresh
+context used in #2188/#2192.
+
+The native canary ran at `365a3a98a`; the subsequent evidence commit adds this
+receipt and documentation only. Replay that recorded revision to reproduce its
+consumer context. Source paths, timestamps and provenance may affect archive
+packaging bytes; the complete node and edge member bytes are independently pinned.
 
 ## Reproduce the isolated candidate
 

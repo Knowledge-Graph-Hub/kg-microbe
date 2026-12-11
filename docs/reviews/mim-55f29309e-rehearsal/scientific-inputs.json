@@ -1,0 +1,15 @@
+{
+  "data/transformed/ontologies/chebi_nodes.tsv": "02024ca0a29cafaac16b43a06a786edd0368a8a646b75ab1002b6239c1219f60",
+  "data/transformed/ontologies/envo_nodes.tsv": "8eb6bf7473bee2bfd87c0c781be35564b1bdebac29f05f631841ce561b5d1806",
+  "data/transformed/ontologies/foodon_nodes.tsv": "5e423c14f9d263aac38ba33699363a968d35496e11483a720ef22c9b12dd4c56",
+  "data/transformed/ontologies/uberon_nodes.tsv": "320908b15386832a32ac8016c33358ab2f5cc37756af515c3da45a17a2c6dd14",
+  "data/transformed/ontologies_stubs/bto_nodes.tsv": "3fd4a0311b1fa62810afa9645d2a34e6135e929ea1f5854301f77b6add345d23",
+  "data/transformed/ontologies_stubs/mesh_nodes.tsv": "1117ef3188f8207b17726af0c3252caf4e0092ed6872506a4fa1ff62e5d78307",
+  "data/transformed/ontologies_stubs/micro_nodes.tsv": "df68f3df8a7eb83f97c74c4ca35fd94d730d405a688fc3a1f67938b985262a44",
+  "data/transformed/ontologies_stubs/ncit_nodes.tsv": "5a8bcb7498456cd9624a57f17ec80c1e9125b3dedd03fccca9929310d3b15450",
+  "data/transformed/ontologies_stubs/po_nodes.tsv": "b43d1c5fc604cac0a0651528aaba741184293047df89bf3dfb74949ebeb8dac3",
+  "kg_microbe/transform_utils/bacdive/metabolite_mapping.json": "8eba07ebf75c6b4019992df77c5a40842dbfe710d8e1e68b7ea7e838cd61bc10",
+  "kg_microbe/transform_utils/madin_etal/chebi_manual_annotation.tsv": "06ef070a13fb42997e175443cc979eff220ff6c9a38be0915e38b712b1e53434",
+  "mappings/canonical/chemical_mappings.tsv": "73ac6cc03f3e4c0820748dd2adbd857cede40b0d29295a818f70979163bacd41",
+  "mappings/kgmicrobe_unified_entity_mappings.sssom.tsv.gz": "f1314a41ede9b143c595399ada5178e52306364e69b467810cf71e7cdc4be23d"
+}

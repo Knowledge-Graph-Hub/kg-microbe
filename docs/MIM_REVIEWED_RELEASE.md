@@ -2,6 +2,14 @@
 
 ## December successor candidate
 
+This rehearsal branch selects the public MIM draft
+[`55f29309e`](https://github.com/CultureBotAI/MediaIngredientMech/pull/1999)
+and [successful producer run 48717614463](https://github.com/CultureBotAI/MediaIngredientMech/actions/runs/48717614463).
+Only the opt-in successor pin moves; the default release pin and canonical
+mapping pair stay unchanged. The [reproduction packet](reviews/mim-55f29309e-rehearsal/README.md)
+records the exact consumer, thirteen scientific inputs, download hashes and
+candidate-only limits. The previous `783620bb` pin remains in the parent commit.
+
 The [paired successor review](https://github.com/CultureBotAI/MediaIngredientMech/pull/1704)
 can be selected explicitly for an isolated ordinary refresh. Supply the unpacked
 reviewed package and the **source** tarball from the URL in

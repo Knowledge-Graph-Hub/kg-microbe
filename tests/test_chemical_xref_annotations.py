@@ -39,6 +39,25 @@ def test_methylmalonic_acid_cas_annotation_and_identity(tmp_path):
     assert cas not in other.get_node_enrichment("CHEBI:15377")[XREF_COLUMN].split("|")
 
 
+def test_material_readback_hashes_the_opened_rows(tmp_path):
+    """A concurrent replacement cannot substitute a row after the checksum is observed."""
+    from scripts.adhoc.verify_methylmalonic_cas import checked_tsv_lines
+
+    path = tmp_path / "nodes.tsv"
+    original = b"id\tname\nCHEBI:30860\tmethylmalonic acid\n"
+    modified = original.replace(b"methylmalonic acid", b"replaced")
+    pin = hashlib.sha256(original).hexdigest()
+    path.write_bytes(original)
+    lines = checked_tsv_lines(path, pin)
+    assert next(lines) == "id\tname\n"
+    replacement = tmp_path / "replacement.tsv"
+    replacement.write_bytes(modified)
+    replacement.replace(path)
+    assert list(lines) == ["CHEBI:30860\tmethylmalonic acid\n"]
+    with pytest.raises(ValueError, match="Different original input"):
+        list(checked_tsv_lines(path, pin))
+
+
 @pytest.mark.parametrize("alias_first", [False, True])
 def test_annotation_does_not_change_conflicting_literal_lookup_winners(tmp_path, alias_first):
     """Explicit canonical and alias choices survive either interleaving and reload."""

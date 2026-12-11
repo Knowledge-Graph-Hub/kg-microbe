@@ -12,8 +12,10 @@ import gzip
 import hashlib
 import io
 import json
+import os
 import sys
 import tarfile
+import tempfile
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -36,12 +38,20 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def checked(path, expected):
-    """Authenticate original bytes before using the selected material row."""
+def checked_bytes(path, expected):
+    """Return the exact immutable bytes whose digest was verified."""
+    raw = path.read_bytes()
+    require(hashlib.sha256(raw).hexdigest() == expected, f"Different original input: {path.name}")
+    return raw
+
+
+def checked_tsv_lines(path, expected):
+    """Hash the original TSV bytes while decoding those same bytes for the material selector."""
     digest = hashlib.sha256()
     with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1 << 20), b""):
-            digest.update(chunk)
+        for line in stream:
+            digest.update(line)
+            yield line.decode("utf-8")
     require(digest.hexdigest() == expected, f"Different original input: {path.name}")
 
 
@@ -79,15 +89,37 @@ def diagnostic(directory, ontology, registry, enrichment):
         ),
         encoding="utf-8",
     )
-    load_and_merge(str(config), processes=1)
+    # Spawned KGX workers inherit file descriptors and do not see the parent's Python redirect_stdout.
+    stdout_fd = sys.__stdout__.fileno()
+    sys.__stdout__.flush()
+    original = os.dup(stdout_fd)
+    try:
+        os.dup2(sys.stderr.fileno(), stdout_fd)
+        load_and_merge(str(config), processes=1)
+    finally:
+        sys.__stdout__.flush()
+        os.dup2(original, stdout_fd)
+        os.close(original)
     with tarfile.open(directory / "merged/material.tar.gz") as archive:
         member = archive.extractfile("material_nodes.tsv").read()
         manifest = json.load(archive.extractfile("manifest.json"))
     row = material(io.StringIO(member.decode("utf-8")))
+    pin = hashlib.sha256(member).hexdigest()
+    require(
+        manifest["members"]["material_nodes.tsv"] == {"rows": 1, "bytes": len(member), "sha256": pin}
+        and manifest["members"]["material_edges.tsv"]["rows"] == 0,
+        "Archive member or counts differ",
+    )
+    require(
+        manifest["provenance"]["source_finalization"] == {"diagnostic_opt_out": True, "required": False},
+        "Unexpected material diagnostic scope",
+    )
     require({CAS, SUBJECT} <= set(row["xref"].split("|")), "Serialized material lost a reviewed annotation")
     require(CAS not in row.get("same_as", "").split("|"), "CAS became an equivalence")
     return {
-        "node_member_sha256": hashlib.sha256(member).hexdigest(),
+        "node_member_sha256": pin,
+        "node_count": 1,
+        "edge_count": 0,
         "target": TARGET,
         "retained_xrefs": [CAS, SUBJECT],
         "cas_in_same_as": False,
@@ -103,14 +135,12 @@ def main():
     p.add_argument("--registry-archive", type=Path, required=True)
     p.add_argument("--diagnostic-directory", type=Path)
     args = p.parse_args()
-    checked(args.candidate, CANDIDATE_SHA)
-    checked(args.chebi_nodes, CHEBI_SHA)
-    checked(args.registry_archive, ARCHIVE_SHA)
+    candidate = checked_bytes(args.candidate, CANDIDATE_SHA)
     require(
         Path(runtime.__file__).resolve() == ROOT / "kg_microbe/utils/chemical_mapping_utils.py",
         "Use this KG-Microbe checkout via python -m",
     )
-    with gzip.open(args.candidate, "rt", encoding="utf-8", newline="") as source:
+    with gzip.open(io.BytesIO(candidate), "rt", encoding="utf-8", newline="") as source:
         rows = csv.DictReader((line for line in source if not line.startswith("#")), delimiter="\t")
         owners = [
             (r["subject_id"], r["predicate_id"])
@@ -118,15 +148,18 @@ def main():
             if r["object_id"] == TARGET and r["subject_id"].startswith("MIM:")
         ]
     require(owners == [(SUBJECT, "skos:exactMatch")], "Unexpected MIM ownership of the target")
-    with args.chebi_nodes.open(encoding="utf-8", newline="") as stream:
-        ontology = material(stream)
+    ontology = material(checked_tsv_lines(args.chebi_nodes, CHEBI_SHA))
     require(CAS in ontology["xref"].split("|"), "Original ChEBI node lacks its CAS")
-    with tarfile.open(args.registry_archive) as archive:
+    with tarfile.open(fileobj=io.BytesIO(checked_bytes(args.registry_archive, ARCHIVE_SHA))) as archive:
         raw = archive.extractfile(NODE_MEMBER).read()
     require(hashlib.sha256(raw).hexdigest() == NODE_SHA, "Original registry-only node member differs")
     registry = material(io.StringIO(raw.decode("utf-8")))
-    with redirect_stdout(sys.stderr):
-        runtime.load_unified_mappings(args.candidate, expected_sha256=CANDIDATE_SHA)
+    with tempfile.TemporaryDirectory(prefix="mim-1772-material-") as scratch:
+        snapshot = Path(scratch) / "candidate.sssom.tsv.gz"
+        snapshot.write_bytes(candidate)
+        snapshot.chmod(0o400)
+        with redirect_stdout(sys.stderr):
+            runtime.load_unified_mappings(snapshot, expected_sha256=CANDIDATE_SHA)
     enrichment = runtime.get_node_enrichment(TARGET)
     require(
         runtime.find_chebi_by_xref(SUBJECT)

@@ -26,7 +26,8 @@ bash scripts/adhoc/replay_mim2189.sh "$PACKAGE" "$SOURCE_ARCHIVE" "$KGM_DATA" \
   "$FROZEN_CANDIDATE" "$NEW_CANDIDATE"
 ```
 
-The helper requires clean tracked files, at least 15 GiB free, identical native
+The helper requires clean tracked files, at least 15 GiB free on both the
+checkout and output filesystems, verified frozen output hashes, identical native
 environment and scientific inputs, and exactly one changed consumer file. It
 temporarily selects the frozen opt-in pin through the native supported path,
 saves the prior pin beside the output, and restores it in `finally`. The default

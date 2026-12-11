@@ -48,7 +48,13 @@ for arguments in (["diff", "--quiet"], ["diff", "--cached", "--quiet"]):
     subprocess.run(["git", *arguments], cwd=root, check=True)
 require(not output.exists(), "Replay output already exists")
 require(shutil.disk_usage(root).free >= 15 * 1024**3, "Less than 15 GiB free")
+output_parent = output.parent
+while not output_parent.exists():
+    output_parent = output_parent.parent
+require(shutil.disk_usage(output_parent).free >= 15 * 1024**3, "Less than 15 GiB free on output filesystem")
 old = json.loads(git_bytes(packet + "original-result.json"))
+for name, key in (("candidate.sssom.tsv.gz", "candidate_sha256"), ("quarantine.sssom.tsv.gz", "quarantine_sha256")):
+    require(digest(previous / name) == old[key], "Frozen preflight output bytes differ: " + name)
 old_context = json.loads(git_bytes(packet + "consumer-context.json"))
 inputs = json.loads(git_bytes(packet + "scientific-inputs.json"))
 context = reproducibility_context(root)

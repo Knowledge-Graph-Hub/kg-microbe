@@ -1,0 +1,52 @@
+{
+  "changed_consumer_file": "scripts/mim_conservative_refresh.py",
+  "context_sha256": "0f51dcdbd9b4622cf2038de7df4f9137188c43557b0a6e5ecde1217aaddb7290",
+  "counts": {
+    "baseline_asymmetric_rows": 4,
+    "baseline_rows": 591914,
+    "candidate_entities": 122033,
+    "candidate_rows": 591599,
+    "derived_broader_rows": 4,
+    "downstream_held_rows": 0,
+    "eligible_exact_rows": 8310,
+    "eligible_supported_rows": 8312,
+    "identity_policy_quarantined_rows": 0,
+    "identity_policy_relabelled_rows": 0,
+    "ingredient_context_scoped_rows": 0,
+    "native_supported_rows": 8312,
+    "native_withheld_rows": 1308,
+    "preserved_rows": 543427,
+    "quarantined_rows": 48487,
+    "rebuilt_entities": 9051,
+    "rebuilt_rows": 48172,
+    "relabelled_nonidentity_rows": 0,
+    "removed_mim_nonidentity_rows": 4,
+    "supported_broader_rows": 2,
+    "supported_exact_rows": 8310,
+    "unreconstructed_lexical_entities": 14
+  },
+  "exporter_sha256": "b7629b59f45da5ed4d5e89abc44d70edf9053e33dc6b9a3b4fdaa1ca86c4ee8f",
+  "frozen_reference_commit": "1926346162a41301be4ea950f49dafa46f0fc219",
+  "issue": 2189,
+  "native_status": "CANDIDATE_REQUIRES_REVIEW",
+  "outputs": {
+    "candidate.sssom.tsv.gz": {
+      "all_mapping_rows_identical": true,
+      "only_difference": "mapping_tool_version metadata",
+      "previous_sha256": "da54d6dbc483f42594567f9d52e7a705ed8a87ca824e763bb03222709c24e8e7",
+      "sha256": "332cb141ba1cd649cffb7fd75e3762eed2e8edb38aac8d5f4d3e16e3b22162e1"
+    },
+    "quarantine.sssom.tsv.gz": {
+      "all_mapping_rows_identical": true,
+      "only_difference": "mapping_tool_version metadata",
+      "previous_sha256": "48660b1b065283edd65ef32e930ca038154bf5090a81cb8ecbf4588457d95c0f",
+      "sha256": "a61edfa8fd655d39bb8c3366dac0a36780e80402cc46538c2e3307aa4ba0e3b9"
+    }
+  },
+  "previous_context_sha256": "bfba55c59d43439ca5ffcc88cbda8a1127b8ba800aebc1c1ddc2b0838e755a55",
+  "previous_exporter_sha256": "ee38621e1ac89327056a53172b87b8244afe2f2f46f626742bb0350070d472aa",
+  "production_authorized": false,
+  "replay_start_commit": "f0ec49c080091ff8b85eeaacf25ac3c8e06a848a",
+  "schema_version": 1,
+  "scientific_inputs_verified": 13
+}

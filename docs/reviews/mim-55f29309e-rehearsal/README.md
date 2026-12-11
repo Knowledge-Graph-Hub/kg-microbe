@@ -43,7 +43,10 @@ archive if long-term replay is needed; an expired artifact is not a reason to
 substitute a newer run silently.
 
 ```bash
-df -h .  # Stop if less than 15 GiB is free, before this and any build/worktree.
+(
+set -euo pipefail
+df -h .
+test "$(df -k . | awk 'NR==2 {print $4}')" -ge 15728640
 mkdir -p data
 mkdir data/mim55-review
 gh api repos/CultureBotAI/MediaIngredientMech/actions/artifacts/16488896805/zip \
@@ -58,6 +61,7 @@ SUMS
 unzip -q data/mim55-review/producer.zip -d data/mim55-review/package
 (cd data/mim55-review/package && shasum -a 256 -c SHA256SUMS && \
   shasum -a 256 -c mim-reviewed-sssom.tar.gz.sha256)
+)
 ```
 
 The importer reads and validates the source archive without executing its code.
@@ -86,10 +90,13 @@ Set `KGM_PYTHON` to the matching KGM interpreter and `KGM_DATA` to those retaine
 authority inputs; neither is supplied by an unrelated sibling checkout.
 
 ```bash
+(
+set -euo pipefail
 export KGM_PYTHON=/path/to/matching/kgm/environment/bin/python
 export KGM_DATA=/path/to/verified/authority-snapshot
 bash scripts/adhoc/check_mim55_rehearsal.sh check "$KGM_DATA"
-df -h .  # Require at least 15 GiB free before the candidate build.
+df -h .
+test "$(df -k . | awk 'NR==2 {print $4}')" -ge 15728640
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. "$KGM_PYTHON" -m scripts.refresh_reviewed_mim \
   --release-pin mappings/mim_reviewed_successor.json \
   --release-directory data/mim55-review/package \
@@ -97,6 +104,7 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=. "$KGM_PYTHON" -m scripts.refresh_reviewed
   --data-root "$KGM_DATA" \
   --output-directory data/mim55-review/candidate
 bash scripts/adhoc/check_mim55_rehearsal.sh compare data/mim55-review/candidate/report.json
+)
 ```
 
 The candidate output path must not already exist. The native importer rechecks
@@ -129,3 +137,25 @@ Whole-source transform replay, complete ingredient endpoint coverage, final
 archive/model checks and any production promotion remain separate, including
 [#1985](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/1985).
 A successful mapping replay does not certify the KG or authorize publication.
+
+## Review and validation
+
+The [fresh hosted-package replay](hosted-replay-check.json) on this branch matched the original candidate
+and quarantine SHA-256 values, all thirteen inputs and the complete consumer
+context. The 97 focused successor, immutable-pin and CLI tests passed.
+
+The local repository gate and hosted CI both stopped at inherited Ruff F402 in
+`scripts/mim_conservative_refresh.py:575`, before full pytest ran
+([#2189](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/2189)). This is
+not a passing final gate. Fix that consumer file on the maintained integration
+branch and regenerate its changed-code evidence; this rehearsal preserves the
+exact earlier consumer bytes.
+
+Adversarial findings [#2190](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/2190)
+and [#2191](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/2191) are
+addressed here: each command block stops on failure and enforces the disk floor,
+and preflight validates the complete native pin against the retained result.
+`scripts/adhoc/verify_mim55_review.sh` passed the pin-mutation and command-stop
+regressions using the same `KGM_PYTHON` and `KGM_DATA` variables. Run that helper
+only in an owned, idle checkout: it temporarily changes the successor pin and
+restores its original bytes in a `finally` block.

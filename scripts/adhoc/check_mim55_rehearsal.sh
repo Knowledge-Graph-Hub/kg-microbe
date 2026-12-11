@@ -67,6 +67,7 @@ elif mode == "check" and len(sys.argv) == 4:
     # its dependencies expose vendored distribution metadata during import.
     from scripts import mim_conservative_refresh
     from scripts.mapping_provenance import reproducibility_context
+    from scripts.refresh_reviewed_mim import SUCCESSOR_PIN_FILE, load_release_pin
 
     data = Path(sys.argv[3])
     expected_context = json.loads((evidence / "consumer-context.json").read_text())
@@ -83,9 +84,9 @@ elif mode == "check" and len(sys.argv) == 4:
         raise SystemExit("Default production pin changed")
     if digest(root / "mappings/ingredient_mappings.sssom.tsv") != expected["canonical_supported_sha256"]:
         raise SystemExit("Canonical supported mapping changed")
-    pin = json.loads((root / "mappings/mim_reviewed_successor.json").read_text())
-    if pin["source_commit"] != "55f29309edbf171d7c8c47bb3bb63c5689473a36" or pin["mode"] != "candidate_only":
-        raise SystemExit("Wrong rehearsal pin or mode")
+    pin = load_release_pin(root, SUCCESSOR_PIN_FILE)
+    if pin != expected["pin"]:
+        raise SystemExit("Complete rehearsal pin differs from the retained result")
     print(json.dumps({"status": "EXACT_REHEARSAL_INPUTS_MATCH", "code_files": len(actual_context["code_and_config_sha256"]), "scientific_inputs": len(inputs), "context_sha256": actual_context["sha256"], "production_authorized": False}, indent=2))
 elif mode == "compare" and len(sys.argv) == 4:
     path = Path(sys.argv[3])

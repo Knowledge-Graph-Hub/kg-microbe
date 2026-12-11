@@ -64,7 +64,7 @@ restricted to its original source and package.
 ## Validation status
 
 The focused registry-generation, registry, paired-download, successor-release
-and rehearsal tests passed: 72 passed and one optional native-fixture test skipped.
+and rehearsal tests passed: 84 passed and one optional native-fixture test skipped.
 The source-only audit passed. The ordinary registry transform, finalization,
 archive readback, independent PR review and final repository gates remain pending.
 
@@ -76,6 +76,9 @@ directory; the helper binds all nine files to reviewed hashes. `SOURCE` is the
 source archive above and `PACKAGE` is the unpacked reviewed package. Preparation
 copies these inputs, validates the native source without building a graph, and
 records the committed consumer context. Keep the checkout unchanged afterward.
+Preparation also stages the three authenticated Biolink files in this isolated
+checkout's `data/raw`, where the native archive writer reads schema provenance.
+It refuses different existing bytes and does not overwrite an existing schema.
 
 ```bash
 python scripts/adhoc/replay_mim_registry_2196.py prepare \
@@ -95,6 +98,15 @@ Review finding [#2200](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/
 is addressed by binding run/readback to the fixed authority/source/release
 digest inventory, independently of the writable preparation receipt. A
 regression attempts to change both an authority and its receipt digest together.
+
+Independent review also filed [#2202](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/2202)
+for hidden code changes, [#2203](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/2203)
+for archive node metadata, and [#2204](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/2204)
+for weak consumer/configuration provenance checks. The helper now uses the
+repository's committed-candidate guard, includes ignored consumer code in its
+inventory, reapplies the full native archive contract alongside the independent
+census, and requires exact consumer, merge configuration, Python and schema
+provenance. The focused regressions cover these findings.
 
 This draft selects only the material registry. It does not select organism or
 recipe sources, change production mappings, authorize a merge, or establish

@@ -16,6 +16,7 @@ import io
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -130,22 +131,45 @@ def native_inputs(run):
     from kg_microbe.transform_utils.mim_registry.registry import load_registry_release
 
     importlib.import_module("kg_microbe.utils.graph_schema")
+    importlib.import_module("kg_microbe.transform_utils.mim_registry.mim_registry")
     return load_registry_release(run / "raw/mim_registry/selection.json")
 
 
-def context():
-    """Bind clean tracked consumer files and the actual interpreter/package environment."""
-    subprocess.run(["/usr/bin/git", "diff", "--exit-code", "HEAD", "--"], cwd=CODE, check=True, capture_output=True)
-    tracked = subprocess.check_output(["/usr/bin/git", "ls-files", "-z"], cwd=CODE).decode().split("\0")
+def candidate_state():
+    """Use the maintained gate to reject hidden index flags, mode drift and tracked changes."""
+    from scripts.run_pr_gates import check_candidate
+
+    commit = subprocess.check_output(["/usr/bin/git", "rev-parse", "HEAD"], cwd=CODE).decode().strip()
+    check_candidate(CODE, commit)
     suffixes = {".py", ".sh", ".json", ".yaml", ".yml", ".toml", ".lock"}
-    untracked = subprocess.check_output(["/usr/bin/git", "ls-files", "--others", "--exclude-standard", "-z"], cwd=CODE)
+    untracked = subprocess.check_output(["/usr/bin/git", "ls-files", "--others", "-z"], cwd=CODE)
     require(
         not any(
-            Path(name).suffix in suffixes and name.startswith(("scripts/", "kg_microbe/"))
+            Path(name).suffix in suffixes and (name.startswith(("scripts/", "kg_microbe/")) or "/" not in name)
             for name in untracked.decode().split("\0")
         ),
         "Uncommitted consumer code is present",
     )
+    return commit
+
+
+def repository_schema():
+    """Bind the native archive's schema fingerprint to the three authenticated checkout copies."""
+    from kg_microbe.utils.transform_fingerprint import schema_fingerprint
+
+    for name in ("biolink-model.yaml", "attributes.yaml", "predicate_mapping.yaml"):
+        path = original_path(CODE / "data/raw" / name)
+        require(digest(path) == AUTHORITIES[name], "Checkout schema differs from reviewed authority: " + name)
+    result = schema_fingerprint(CODE)
+    require(result is not None, "Missing authenticated repository schema")
+    return result
+
+
+def context():
+    """Bind clean tracked consumer files and the actual interpreter/package environment."""
+    commit = candidate_state()
+    tracked = subprocess.check_output(["/usr/bin/git", "ls-files", "-z"], cwd=CODE).decode().split("\0")
+    suffixes = {".py", ".sh", ".json", ".yaml", ".yml", ".toml", ".lock"}
     files = {name: digest(CODE / name) for name in tracked if name and Path(name).suffix in suffixes}
     require(str(Path(__file__).relative_to(CODE)) in files, "Commit this rehearsal helper before running the build")
     distributions = defaultdict(set)
@@ -154,7 +178,10 @@ def context():
         if name:
             distributions[name.casefold().replace("_", "-")].add(item.version)
     result = {
-        "commit": subprocess.check_output(["/usr/bin/git", "rev-parse", "HEAD"], cwd=CODE).decode().strip(),
+        "commit": commit,
+        "native_short_commit": subprocess.check_output(["/usr/bin/git", "rev-parse", "--short", "HEAD"], cwd=CODE)
+        .decode()
+        .strip(),
         "tree": subprocess.check_output(["/usr/bin/git", "rev-parse", "HEAD^{tree}"], cwd=CODE).decode().strip(),
         "files": files,
         "python": platform.python_version(),
@@ -162,6 +189,7 @@ def context():
         "system": platform.system(),
         "machine": platform.machine(),
         "packages": {key: sorted(value) for key, value in sorted(distributions.items())},
+        "repository_schema": repository_schema(),
     }
     result["sha256"] = fingerprint(result)
     return result
@@ -169,12 +197,24 @@ def context():
 
 def prepare(args):
     """Authenticate and copy native inputs into a new workspace before any graph work."""
+    candidate_state()
     importlib.import_module("kg_microbe.transform_utils.mim_registry.registry")
     importlib.import_module("kg_microbe.utils.graph_schema")
+    importlib.import_module("kg_microbe.transform_utils.mim_registry.mim_registry")
+    authorities = original_path(args.authorities)
+    for name in ("biolink-model.yaml", "attributes.yaml", "predicate_mapping.yaml"):
+        source = original_path(authorities / name)
+        require(digest(source) == AUTHORITIES[name], "Wrong original schema bytes: " + name)
+        destination = original_path(CODE / "data/raw" / name, exists=False)
+        if not destination.exists():
+            disk_check(CODE, source.stat().st_size)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            with destination.open("xb") as output, source.open("rb") as input_stream:
+                shutil.copyfileobj(input_stream, output)
+        require(digest(destination) == AUTHORITIES[name], "Refusing a changed checkout schema: " + name)
     before = context()
     run = run_root(args.run, exists=False)
     require(not run.exists(), "Refusing to reuse a registry workspace")
-    authorities = original_path(args.authorities)
     archive = original_path(args.archive)
     release = original_path(args.release)
     pin = check_pin()
@@ -362,6 +402,31 @@ def expected_evidence(reviewed):
     return evidence, active
 
 
+def native_archive_contract(run):
+    """Reapply every maintained native graph field and archive contract before independent census."""
+    from kg_microbe.transform_utils.mim_registry.mim_registry import RegistryBuild
+
+    RegistryBuild(run / "raw/mim_registry/selection.json").verify_archive(run / "merged")
+
+
+def verify_archive_provenance(provenance, before, run):
+    """Require exact native commit, merge configuration, Python and authenticated schema provenance."""
+    commit = provenance.get("commit")
+    require(
+        isinstance(commit, str) and re.fullmatch(r"[0-9a-f]{7,40}", commit) and commit == before["native_short_commit"],
+        "Archive identifies a different consumer",
+    )
+    require(
+        provenance.get("merge_config") == {"name": "merge.yaml", "sha256": digest(run / "merge.yaml")},
+        "Archive merge configuration provenance changed",
+    )
+    require(provenance.get("python") == before["python"], "Archive Python provenance changed")
+    require(
+        provenance.get("repository_schema") == before["repository_schema"] == repository_schema(),
+        "Archive schema provenance changed",
+    )
+
+
 def readback(args):
     """Stream the physical final archive and compare complete identities and scientific payloads."""
     from kg_microbe.utils.graph_schema import canonical_tsv_rows
@@ -371,6 +436,7 @@ def readback(args):
     reviewed, owners, receipt, _ = native_inputs(run)
     before = read_json(run / "run-start.json")
     require(context() == before, "Readback must use the exact recorded consumer code and environment")
+    native_archive_contract(run)
     states = original_ledgers(run / "inputs/mim-source.tar.gz")
     require({mid for mid, value in states.items() if value[0] == "active"} == set(owners), "Incomplete native owners")
     rejected = {mid for mid, owner in owners.items() if owner["mapping_status"] == "REJECTED"}
@@ -395,7 +461,7 @@ def readback(args):
         manifest = json.loads(source.extractfile(members["manifest.json"]).read(), object_pairs_hook=unique_object)
         require(set(members) == {"manifest.json", *manifest["members"]}, "Unrecorded final archive member")
         provenance = manifest["provenance"]
-        require(before["commit"].startswith(provenance["commit"]), "Archive identifies a different consumer")
+        verify_archive_provenance(provenance, before, run)
         require(
             provenance["source_finalization"] == {"required": True, "diagnostic_opt_out": False},
             "Final archive bypassed required source finalization",

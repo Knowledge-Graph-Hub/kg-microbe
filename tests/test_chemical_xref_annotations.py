@@ -27,6 +27,18 @@ def _load(tmp_path, rows, filename="mappings.tsv"):
     return runtime.ChemicalMappingLoader(path), path
 
 
+def test_methylmalonic_acid_cas_annotation_and_identity(tmp_path):
+    """The MIM #1772 scoped accession remains an annotation on its one registered chemical."""
+    cas, subject, target = "cas:516-05-2", "MIM:0003369", "CHEBI:30860"
+    loader, _ = _load(tmp_path, [_row(subject, target, "methylmalonic acid")])
+    assert loader.find_chebi_by_xref(subject) == loader.find_chebi_by_xref(cas) == target
+    assert set(loader.get_node_enrichment(target)[XREF_COLUMN].split("|")) == {subject, cas}
+    assert loader.get_xrefs(target) == [subject]
+    other, _ = _load(tmp_path, [_row("MIM:other", "CHEBI:15377", "water")], "other.tsv")
+    assert other.find_chebi_by_xref(cas) is None
+    assert cas not in other.get_node_enrichment("CHEBI:15377")[XREF_COLUMN].split("|")
+
+
 @pytest.mark.parametrize("alias_first", [False, True])
 def test_annotation_does_not_change_conflicting_literal_lookup_winners(tmp_path, alias_first):
     """Explicit canonical and alias choices survive either interleaving and reload."""

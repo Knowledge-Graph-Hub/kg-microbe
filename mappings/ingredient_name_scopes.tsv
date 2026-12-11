@@ -25,3 +25,4 @@ cas	cas:9010-72-4	NCIT:C183132	Reviewed named zymosan preparation; source, NCIT 
 cas	cas:9000-40-2	FOODON:03413132	Original Sigma G0753 and JECFA INS 410 independently verify the locust bean gum CAS. No clarified preparation inferred. See reviews/ingredient-identities-20260924.md.
 cas	cas:39300-88-4	FOODON:03413299	Original Biosynth YT58656 and JECFA INS 417 independently verify the tara gum material and CAS. See reviews/ingredient-identities-20260924.md.
 cas	cas:7486-38-6	FOODON:03413240	Original source and JECFA INS 356 verify disodium adipate; structure retains two sodium ions. See reviews/ingredient-identities-20260924.md.
+cas	cas:516-05-2	CHEBI:30860	MIM:0003369 supplies CAS 516-05-2 for methylmalonic acid; the selected ChEBI node carries this xref. MIM issue 1772.

@@ -39,6 +39,12 @@ SUCCESSOR_GENERATION = (
     "9948440dff7f71e883689d5521186b0cf021de36b53755fff745effbeb00c86a",
     "6d2bd025582b894e0db3bfcadc6ac7a6f8b6c83403daa0ae7a41e46978f04260",
 )
+# Reviewed separately in #2196; never infer registry admission from equal SSSOM bytes.
+NATIVE_OWNER_GENERATION = (
+    "55f29309edbf171d7c8c47bb3bb63c5689473a36",
+    "9948440dff7f71e883689d5521186b0cf021de36b53755fff745effbeb00c86a",
+    "c2d80ac150ea1f002b330a5ae4d1392fd6982a4e810b61a9a144ce1082dedc26",
+)
 MICRO_SHA256 = "ef21dbfab755143a9c390ad274d4e1405f344f6a8dbfbd749de09af0b4b54910"
 
 
@@ -224,6 +230,14 @@ def registry_records(archive, commit, *, native_ledgers=None):
     return owners, authority
 
 
+def native_owner_generation(pin):
+    """Recognize the exact reviewed source edition with native nonrejected owner admission."""
+    return (
+        pin["export_recipe"]["id"] == mim_successor_release.RECIPE
+        and (pin["source_commit"], pin["manifest_sha256"], pin["source_archive"]["sha256"]) == NATIVE_OWNER_GENERATION
+    )
+
+
 def selected_inputs(selector):
     """Resolve the closed, independently pinned ordinary release and its original source archive."""
     raw = selector.read_bytes()
@@ -252,7 +266,8 @@ def selected_inputs(selector):
     )
     require(
         (pin["manifest_sha256"], pin["source_archive"]["sha256"])
-        == (SUCCESSOR_GENERATION if recipe == mim_successor_release.RECIPE else (RELEASE_SHA256, ARCHIVE_SHA256)),
+        == (SUCCESSOR_GENERATION if recipe == mim_successor_release.RECIPE else (RELEASE_SHA256, ARCHIVE_SHA256))
+        or native_owner_generation(pin),
         "Registry scope requires an independently reviewed release generation",
     )
     paths = {
@@ -332,7 +347,9 @@ def load_registry_release(selector):
     reviewed = mim_reviewed_release.validate_reviewed_bundle(
         directory, expected_manifest_sha256=pin["manifest_sha256"], owner_documents=broad_owners
     )
-    native_ledgers = {} if "registry_sssom_download" in paths else None
+    paired = "registry_sssom_download" in paths
+    native_eligibility = native_owner_generation(pin)
+    native_ledgers = {} if paired or native_eligibility else None
     owners, authority = registry_records(archive, pin["source_commit"], native_ledgers=native_ledgers)
     hold = mim_conservative_refresh._downstream_hold_policy()
     verify_held_owner(owners["MIM:0001438"], reviewed, hold, pin["export_recipe"]["id"])
@@ -374,7 +391,13 @@ def load_registry_release(selector):
         "production_authorized": False,
         "source_identity_authorized": False,
     }
-    if native_ledgers is not None:
+    if native_eligibility:
+        receipt["native_owner_eligibility"] = {
+            "profile": "reviewed-nonrejected-native-owners/v1",
+            "ingredient_nodes": sum(owner["ingredient_node"] for owner in owners.values()),
+            "rejected_owners": sorted(mid for mid, owner in owners.items() if not owner["ingredient_node"]),
+        }
+    if paired:
         from kg_microbe.transform_utils.mim_registry.download_pair import verify_pair
 
         pair = verify_pair(

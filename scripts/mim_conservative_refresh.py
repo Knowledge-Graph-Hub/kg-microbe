@@ -572,9 +572,9 @@ def _supported_partition(bundle, policy, pinned_provenance, upstream_provenance)
             ]
             if decisions != [policy["decision"]]:
                 raise ValueError("Downstream-held source decision or owner changed")
-            for field in ("manifest_sha256", "source_sha256", "review_sha256"):
-                if getattr(bundle, field) != policy[field]:
-                    raise ValueError(f"Downstream-held source binding changed: {field}")
+            for binding_field in ("manifest_sha256", "source_sha256", "review_sha256"):
+                if getattr(bundle, binding_field) != policy[binding_field]:
+                    raise ValueError(f"Downstream-held source binding changed: {binding_field}")
             pin = (upstream_provenance or {}).get("pin", {})
             if (
                 pin.get("source_commit") != policy["source_commit"]

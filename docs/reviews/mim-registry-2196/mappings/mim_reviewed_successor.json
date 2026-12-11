@@ -1,0 +1,23 @@
+{
+  "schema_version": 2,
+  "origin": "immutable_commit_export",
+  "source_commit": "55f29309edbf171d7c8c47bb3bb63c5689473a36",
+  "source_archive": {
+    "url": "https://codeload.github.com/CultureBotAI/MediaIngredientMech/tar.gz/55f29309edbf171d7c8c47bb3bb63c5689473a36",
+    "sha256": "c2d80ac150ea1f002b330a5ae4d1392fd6982a4e810b61a9a144ce1082dedc26"
+  },
+  "export_recipe": {
+    "id": "reviewed_sssom_successor_v1",
+    "python_version": "3.13",
+    "lock_sha256": "f5ce4325376797ada321c0ffba1e6050355e3185c0a079d2c731d17480aeca1a",
+    "workflow_sha256": "ef2890e61353eac8f312093f61482dd03ba3c74a042390d161333fc2cdcd9bef"
+  },
+  "validation_run_url": "https://github.com/CultureBotAI/MediaIngredientMech/actions/runs/48717614463",
+  "manifest_sha256": "9948440dff7f71e883689d5521186b0cf021de36b53755fff745effbeb00c86a",
+  "files": {
+    "ingredient_mappings.sssom.tsv": "7700a8fca989c00997ee1de7923953a0ed6c795b2ac3e4dc13af29b89d0ff429",
+    "mapping-dispositions.tsv": "0f6c2307610609902551d9c1982c8eae592819b44e50c5801728fc36b85a5b61",
+    "withheld_mappings.sssom.tsv": "7e10084d3bc7bf6df85afe34da7a89a9de778ccfaa0d2fb723765064ef99154e"
+  },
+  "mode": "candidate_only"
+}

@@ -1,0 +1,101 @@
+# Exact 55f native registry admission
+
+This draft addresses [#2196](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/2196).
+It enrolls the exact reviewed MediaIngredientMech source
+`55f29309edbf171d7c8c47bb3bb63c5689473a36` in the ordinary, isolated
+`mim_registry` transform. The consumer is based on the paired registry reader
+in [#2064](https://github.com/Knowledge-Graph-Hub/kg-microbe/pull/2064).
+The production/default mapping pins and the frozen proofs in
+[#2188](https://github.com/Knowledge-Graph-Hub/kg-microbe/pull/2188) and
+[#2192](https://github.com/Knowledge-Graph-Hub/kg-microbe/pull/2192) are unchanged.
+The three-line lint repair from #2192 is retained on this separate consumer.
+
+The added admission is the exact source commit, release manifest and source
+archive digest together, under the existing successor recipe. Equal mapping
+tables alone cannot enroll another registry edition. All ordinary immutable
+archive path, digest, workflow, scientific disposition, owner-record, validator,
+schema, category-evidence and held-owner checks still run.
+
+The selected [candidate pin](mappings/mim_reviewed_successor.json) is byte-identical
+to #2188's pin (SHA-256
+`dc73a7ae7fdb5af5beb45484034caaab43b5358c6b975c920156ef538a685359`).
+The [source archive](https://codeload.github.com/CultureBotAI/MediaIngredientMech/tar.gz/55f29309edbf171d7c8c47bb3bb63c5689473a36)
+has SHA-256 `c2d80ac150ea1f002b330a5ae4d1392fd6982a4e810b61a9a144ce1082dedc26`.
+The reviewed package is the `mim-reviewed-sssom-package` artifact from
+[producer run 48717614463](https://github.com/CultureBotAI/MediaIngredientMech/actions/runs/48717614463),
+[artifact 16488896805](https://github.com/CultureBotAI/MediaIngredientMech/actions/runs/48717614463/artifacts/16488896805).
+Its downloaded ZIP digest is
+`d0e20a58dd7da22ad03439485b36e54bbb24f8f92b4395de63955a98061e009a`;
+the contained release tar digest is
+`0b5c821693d8428688a6bccbb5cdc9d1076f801923641a199a5864c73bcb8e75`.
+The manifest and all three scientific tables are pinned separately.
+
+## Source and identity review
+
+`scripts/adhoc/audit_mim_registry_2196.py` authenticated both source archives and
+used the maintained native readers to compare all original records with the
+previously enrolled `783620bbf` generation. Every one of the 9,980 current owner
+paths, complete record digests and native fields is unchanged. The identity
+ledgers, states, validators, schema and P3556 hold are unchanged. The complete
+native immutable-export and scientific-disposition checks passed. This source
+continuity check does not grant approval to the separate full native scientific
+graph. The [compact source receipt](source-science-summary.json) contains the
+input and full-receipt hashes and a digest of each complete identity roster.
+
+| Disjoint current-owner partition | Count |
+|---|---:|
+| At least one supported decision | 8,264 |
+| Withheld decisions only | 953 |
+| No released decisions | 763 |
+
+There are 8,312 supported decisions and 1,308 withheld decisions, totaling 9,620
+evidence rows. The no-row group contains 476 MAPPED, 202 UNMAPPED, one AMBIGUOUS
+and 84 REJECTED records. All 9,980 identities are active; none is retired or
+merged in this selected source.
+
+The exact new enrollment uses the native nonrejected owner rule independently
+of a companion download: 9,896 material nodes are eligible. All 84 rejected IDs
+remain explicitly recorded in the archive's native eligibility provenance and
+are excluded from material nodes. This preserves the existing paired reader's
+meaning without misusing its older companion archive. Historical unpaired and
+paired selections retain their original behavior. The older companion remains
+restricted to its original source and package.
+
+## Validation status
+
+The focused registry-generation, registry, paired-download, successor-release
+and rehearsal tests passed: 72 passed and one optional native-fixture test skipped.
+The source-only audit passed. The ordinary registry transform, finalization,
+archive readback, independent PR review and final repository gates remain pending.
+
+## Reproduce the isolated candidate
+
+Use the verified M1 Python 3.11.5 environment and a fresh absolute workspace
+outside the checkout. `AUTHORITIES` selects the authentic native authority
+directory; the helper binds all nine files to reviewed hashes. `SOURCE` is the
+source archive above and `PACKAGE` is the unpacked reviewed package. Preparation
+copies these inputs, validates the native source without building a graph, and
+records the committed consumer context. Keep the checkout unchanged afterward.
+
+```bash
+python scripts/adhoc/replay_mim_registry_2196.py prepare \
+  --run "$RUN" --authorities "$AUTHORITIES" --archive "$SOURCE" --release "$PACKAGE"
+python scripts/adhoc/replay_mim_registry_2196.py run --run "$RUN"
+```
+
+The runner checks a 15 GiB free-space floor before copies and builds, invokes
+the ordinary registry-only transform and merge, and independently rereads the
+physical archive. `merged/mim-reviewed-registry.tar.gz` is the final artifact;
+`readback.json` records its complete node/edge membership, full original decision
+payloads, rejected-owner accounting, member hashes and actual consumer context.
+Local command logs and selectors contain machine paths; they are not public
+release evidence.
+
+Review finding [#2200](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/2200)
+is addressed by binding run/readback to the fixed authority/source/release
+digest inventory, independently of the writable preparation receipt. A
+regression attempts to change both an authority and its receipt digest together.
+
+This draft selects only the material registry. It does not select organism or
+recipe sources, change production mappings, authorize a merge, or establish
+readiness of the full KGM graph.

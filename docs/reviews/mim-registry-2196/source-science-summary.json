@@ -1,0 +1,100 @@
+{
+  "changed_current_owner_count": 0,
+  "complete_scientific_disposition_validation": "PASS",
+  "current_owner_mapping_status": {
+    "AMBIGUOUS": 2,
+    "MAPPED": 9691,
+    "REJECTED": 84,
+    "UNMAPPED": 203
+  },
+  "current_owner_records_identical": true,
+  "current_owners": 9980,
+  "evidence_decisions": 9620,
+  "graph_build_performed": false,
+  "held_owner": {
+    "id": "MIM:0001438",
+    "ingredient_node": true,
+    "mapping_status": "UNMAPPED",
+    "native_hold_verified": true,
+    "sha256": "4a0a3a11a53a36eca399af556aefaaae8ffdd271db0cd3222e8e465500ac6d41"
+  },
+  "identity_ledgers_identical": true,
+  "identity_states_identical": true,
+  "immutable_export_validation": "PASS",
+  "native_authority": {
+    "data/ids/mim_id_lifecycle.tsv": "58a6eea78d16f130cb66a8340970a314bfacee2ab7d2c7e05da38e41398aadb2",
+    "data/ids/mim_id_registry.tsv": "94e49af49d351825ac47cf2f42cf3104138a1bbcd9d21791b77dd3b1b359dee7",
+    "src/mediaingredientmech/inventory_categories.py": "9d8b35f16058df01e29c890e17b1b7e10361827c24b3c703aa25ee123f262e0d",
+    "src/mediaingredientmech/schema/mediaingredientmech.yaml": "5d23a1fe91588652321f36317c8894b6699e002e122915e9d1e59d7f3c3e2cfb",
+    "src/mediaingredientmech/stable_ids.py": "9261173f4a9f5d9ed52f034d5a27308e1a44978aa58a9b47aa5a2294c2ce1e1b"
+  },
+  "native_authority_identical": true,
+  "native_registry_validation": "PASS",
+  "old_source_archive_sha256": "6d2bd025582b894e0db3bfcadc6ac7a6f8b6c83403daa0ae7a41e46978f04260",
+  "old_source_commit": "783620bbf7b891aca8e849891b40f255c98f6e98",
+  "partitions": {
+    "has_supported_rows": {
+      "count": 8264,
+      "ids_sha256": "2aebedb034a41775cae29d4f6412820ff195f423bd66a1c9a327bf8e858e604c",
+      "mapping_status": {
+        "MAPPED": 8264
+      }
+    },
+    "no_rows": {
+      "count": 763,
+      "ids_sha256": "6f9fa73aeb61232b613cfa874e8957d1a5072d0918e38302999035544910219b",
+      "mapping_status": {
+        "AMBIGUOUS": 1,
+        "MAPPED": 476,
+        "REJECTED": 84,
+        "UNMAPPED": 202
+      }
+    },
+    "rejected": {
+      "count": 84,
+      "ids_sha256": "545904a9005e1ed204ccae61cde079706f6ac1e62eddc18d7a2e74b0fd317ce6",
+      "mapping_status": {
+        "REJECTED": 84
+      }
+    },
+    "withheld_only": {
+      "count": 953,
+      "ids_sha256": "82ed883c33dec1281c7c8b73f55195e35a9a8f45366a11b062a4ab8dc113dbb4",
+      "mapping_status": {
+        "AMBIGUOUS": 1,
+        "MAPPED": 951,
+        "UNMAPPED": 1
+      }
+    },
+    "zero_supported": {
+      "count": 1716,
+      "ids_sha256": "2966d4dedbe91609108c5a043bea306d40f199a728238ae56429c0c8745fff42",
+      "mapping_status": {
+        "AMBIGUOUS": 2,
+        "MAPPED": 1427,
+        "REJECTED": 84,
+        "UNMAPPED": 203
+      }
+    }
+  },
+  "profile": "mim-registry-source-science-summary/v1",
+  "registered_identities": 9980,
+  "registry_status": {
+    "active": 9980
+  },
+  "release_file_sha256": {
+    "ingredient_mappings.sssom.tsv": "7700a8fca989c00997ee1de7923953a0ed6c795b2ac3e4dc13af29b89d0ff429",
+    "mapping-dispositions.tsv": "0f6c2307610609902551d9c1982c8eae592819b44e50c5801728fc36b85a5b61",
+    "withheld_mappings.sssom.tsv": "7e10084d3bc7bf6df85afe34da7a89a9de778ccfaa0d2fb723765064ef99154e"
+  },
+  "release_manifest_sha256": "9948440dff7f71e883689d5521186b0cf021de36b53755fff745effbeb00c86a",
+  "release_pin_sha256": "dc73a7ae7fdb5af5beb45484034caaab43b5358c6b975c920156ef538a685359",
+  "retired_identity_count": 0,
+  "roster_sha256_encoding": "UTF-8 JSON of sorted unique MIM IDs; ensure_ascii=false; separators=(',', ':'); no newline",
+  "schema_version": 1,
+  "source_archive_sha256": "c2d80ac150ea1f002b330a5ae4d1392fd6982a4e810b61a9a144ce1082dedc26",
+  "source_commit": "55f29309edbf171d7c8c47bb3bb63c5689473a36",
+  "source_receipt_sha256": "50261786e54a12fb09339607f6e97a01a0ef84ac76333d6125b214034e4864ec",
+  "supported_decisions": 8312,
+  "withheld_decisions": 1308
+}

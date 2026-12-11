@@ -1,0 +1,33 @@
+{
+  "acriflavine_cas_target": "NCIT:C76253",
+  "candidate_sha256": "da54d6dbc483f42594567f9d52e7a705ed8a87ca824e763bb03222709c24e8e7",
+  "cas": "cas:516-05-2",
+  "cas_in_identity_xrefs": false,
+  "chebi_node_table_sha256": "02024ca0a29cafaac16b43a06a786edd0368a8a646b75ab1002b6239c1219f60",
+  "diagnostic_material_archive": {
+    "cas_in_same_as": false,
+    "edge_count": 0,
+    "node_count": 1,
+    "node_member_sha256": "a284764c3e679fe32e4cf5f65edb51bb64a22a4689da503f7bb151501200632b",
+    "retained_xrefs": [
+      "cas:516-05-2",
+      "MIM:0003369"
+    ],
+    "source_finalization": {
+      "diagnostic_opt_out": true,
+      "required": false
+    },
+    "target": "CHEBI:30860"
+  },
+  "enrichment_xrefs": [
+    "MIM:0003369",
+    "cas:516-05-2"
+  ],
+  "lookup_by_name_subject_and_cas": "CHEBI:30860",
+  "mim_subject": "MIM:0003369",
+  "original_registry_archive_sha256": "2cf017137f80327d5ad9240b2018aab8363e7068eed5d0c38c201cb4edb60c26",
+  "original_registry_node_member_sha256": "3db87d992e2ff8e54862111cd0c8ba52401f622e4b5b2284d94eff9a69b551b9",
+  "original_registry_only_node_has_cas": false,
+  "target": "CHEBI:30860",
+  "withdrawn_asparagine_cas_in_identity_xrefs": false
+}

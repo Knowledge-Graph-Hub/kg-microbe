@@ -1,0 +1,8 @@
+{
+  "status": "REPLAY_MATCHES_RETAINED_CANDIDATE",
+  "native_status": "CANDIDATE_REQUIRES_REVIEW",
+  "candidate_sha256": "da54d6dbc483f42594567f9d52e7a705ed8a87ca824e763bb03222709c24e8e7",
+  "quarantine_sha256": "48660b1b065283edd65ef32e930ca038154bf5090a81cb8ecbf4588457d95c0f",
+  "context_sha256": "bfba55c59d43439ca5ffcc88cbda8a1127b8ba800aebc1c1ddc2b0838e755a55",
+  "production_authorized": false
+}

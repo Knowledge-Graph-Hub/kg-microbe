@@ -182,6 +182,10 @@ def merge_build(config, admission, selected_paths, graph_dir):
         "Reviewed registry merge requires strict finalized inputs",
     )
     directory, build = native
+    if "mediadive_reviewed_mim" in names:
+        from kg_microbe.transform_utils.mim_registry.overlay import ReviewedMediaDiveOverlay
+
+        return ReviewedMediaDiveOverlay(config, admission, selected_paths, graph_dir, directory, build)
     require(
         set(names) == {SOURCE}
         and sorted(Path(p).resolve() for p in selected_paths)

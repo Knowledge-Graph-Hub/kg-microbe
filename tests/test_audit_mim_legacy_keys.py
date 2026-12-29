@@ -155,6 +155,7 @@ def test_source_drift_and_conflicting_claims(inputs, tmp_path, monkeypatch):
     original = audit._rows
 
     def changing(source, path):
+        """Simulate an edit immediately after reading the provider inventory."""
         yield from original(source, path)
         if source == "source":
             with path.open("a") as stream:

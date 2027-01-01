@@ -7,40 +7,48 @@ It checks one historical input selection. A gap means the active catalog lacks a
 
 Use the KG-Microbe Poetry environment and three local inputs.
 
-- Set `GENERATION` to the MediaDive generation containing the pinned `media_detailed.json` and `solutions.json`. The source rehearsal used `resolution-admitted-r2`.
-- Set `CULTUREMECH` to a trusted Git repository containing the [snapshot](https://github.com/CultureBotAI/CultureMech/tree/5430a6f98c45d75cc277b24e85f0d3632e334b97). The command reads the catalog blob and normalized tree directly from Git. This avoids changing a checkout.
+- Set `GENERATION` to the local directory containing the pinned `media_detailed.json` and `solutions.json` files. The source rehearsal used a directory named `resolution-admitted-r2`.
+- Set `CULTUREMECH` to a trusted Git repository containing the [snapshot](https://github.com/CultureBotAI/CultureMech/tree/5430a6f98c45d75cc277b24e85f0d3632e334b97). The audit resolves the catalog file and normalized directory at that commit, checks both Git object IDs and records the revision and paths. It reads Git objects without changing the checkout.
 - Set `CAPTURE` to a directory with the two frozen CultureMech MediaDive API files. The script lists exact digests for both. Without that snapshot, omit `--capture "$CAPTURE"` throughout. Missing comparison fields then mean the optional check did not run.
 
-From the repository root use new output filenames under `data/`. The first invocation checks the source bytes and catalog membership. The pilot and full audit both read the complete normalized catalog to establish absence. Keep the reports private because they include original recipe fields.
+From the repository root use a new output directory inside the ignored report directory. Keep the reports private because they include original recipe fields. The writer creates each file with owner-only access and refuses to overwrite an existing report. The first invocation checks the source bytes and catalog membership. Both the pilot and the full audit read the complete normalized catalog to establish absence.
 
 ```bash
+mkdir -p data/validation/culturemech-source-gaps
+REPORTS=$(mktemp -d data/validation/culturemech-source-gaps/run.XXXXXXXX)
 poetry run python -m scripts.adhoc.audit_culturemech_gaps \
   --generation "$GENERATION" --culturemech "$CULTUREMECH" --capture "$CAPTURE"
 poetry run python -m scripts.adhoc.audit_culturemech_gaps \
   --generation "$GENERATION" --culturemech "$CULTUREMECH" --capture "$CAPTURE" \
-  --pilot --output data/cm-pilot.json
+  --pilot --output "$REPORTS/cm-pilot.json"
+shasum -a 256 "$REPORTS/cm-pilot.json"
 ```
 
-Check that the report contains one row for solution 2269 and a 10 ml reference from solution 4251 at position 11. CultureMech:013264 identifies the **parent**. Confirm the saved digest before continuing.
+Compare the digest printed by `shasum` against the pilot receipt's `sha256` value. Check that the report contains one row for solution 2269 and a 10 ml reference from solution 4251 at position 11. CultureMech:013264 identifies the **parent**. Continue only when the file and checks agree.
 
 ```bash
 poetry run python -m scripts.adhoc.audit_culturemech_gaps \
   --generation "$GENERATION" --culturemech "$CULTUREMECH" --capture "$CAPTURE" \
-  --output data/cm-gaps.json
+  --output "$REPORTS/cm-gaps.json"
+shasum -a 256 "$REPORTS/cm-gaps.json"
 ```
 
 ## Reading the evidence
 
-The catalog has 15,915 active records. Only `media_term.term.id` for a medium and `term.id` for a solution count as direct links. The ingredient comparison field stays separate. The raw provider universe includes references to children with missing definitions. Recipe coordinates use one-based array positions. Each entry retains the original amount, unit and other supplied fields. Embedded copies and standalone records have separate digests. Payload equality compares sorted, compact JSON including metadata and array order. Differences do not by themselves establish different formulations.
+The catalog has 15,915 active records. Only `media_term.term.id` for a medium and `term.id` for a solution count as direct links. The audit includes `kg_microbe_match` in the projection digest only. It never assigns a source link from that field.
+
+The receipt and saved report include counts of gaps and a breakdown by recipe shape. The `nested_positions` counts refer to incoming uses of each child, grouped by the child's own recipe shape. The 256 positions refer to 182 distinct children. They use one-based array positions in standalone solution recipes. The audit checks every embedded child ID against those standalone references and stops if the embedded recipes introduce another child ID. It counts a copied recipe only once. Each position retains the original amount, unit and other supplied fields.
+
+Embedded copies and standalone records have separate digests. With the optional capture, `parent_cm_sha256` and `parent_same_payload` compare the standalone parent even when it has a direct catalog link. Null values mean the earlier standalone parent was absent. Omitted fields mean the comparison was skipped. Equality compares sorted, compact JSON including metadata and array order. Differences alone cannot establish different formulations.
 
 | KG-Microbe solution evidence | IDs without a direct link | Nested occurrences |
 |---|---:|---:|
 | No recipe array or empty recipe | 272 | 78 |
-| Recipe without a named compound | 355 | 143 |
+| Every component references a nested solution | 355 | 143 |
 | Named compound in the recipe | 41 | 32 |
 | Missing standalone definition | 3 | 3 |
 | Total | 671 | 256 |
 
-The 355 recipes contain only nested solution references in this generation. Inspect the nesting before treating any of them as empty. The three missing definitions are 2269, 6420 and 6572. Both snapshots lack their standalone definitions. Among 13 unlinked media, J41 and J663 have identical payloads in the two captures. The remaining 11 lack a medium record in the optional capture.
+The audit reports `nested_only` only when each component carries a solution ID without a compound label or ID. Untyped items or unnamed compound IDs cannot establish a nested recipe. The three missing definitions are 2269, 6420 and 6572. Both snapshots lack their standalone definitions. Among 13 unlinked media, J41 and J663 have identical payloads in the two captures. The remaining 11 lack a medium record in the optional capture.
 
 These counts describe the frozen input pair. Refresh the audit and independently verify each changed payload before relying on a newer catalog. Material registration, parent recipe identity and review of each nested use remain separate decisions.

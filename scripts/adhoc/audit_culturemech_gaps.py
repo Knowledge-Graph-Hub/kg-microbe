@@ -11,6 +11,7 @@ import csv
 import hashlib
 import io
 import json
+import os
 import subprocess
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -20,6 +21,11 @@ import yaml
 MEDIUM = "mediadive.medium:"
 STOCK = "mediadive.solution:"
 PILOT = STOCK + "2269"
+COMMIT = "5430a6f98c45d75cc277b24e85f0d3632e334b97"
+CATALOG_PATH = "data/culturemech_recipe_catalog.tsv"
+NORMALIZED_PATH = "data/normalized_yaml"
+ACTIVE_COUNT = 15915
+GAP_COUNTS = {"mediadive.solution": 671, "mediadive.medium": 13}
 TREE = "51a8acb97ff9b29f1615e49895c29cd453b63a9f"
 CATALOG = "555255b82afab978aa7de3393b29a9cf48a490ff"
 CATALOG_HASH = "1afa4c9798851b24b5442d76ab55bb1cd0bbddc6d4ba63759c85d39f90817b31"
@@ -63,6 +69,10 @@ def captures(folder, manifest):
 def catalog(repo):
     """Check active catalog membership against the pinned normalized Git tree."""
     git = ["git", "--no-replace-objects", "-C", str(repo)]
+    resolved = subprocess.check_output(  # noqa: S603 - fixed revision and paths
+        [*git, "rev-parse", f"{COMMIT}:{CATALOG_PATH}", f"{COMMIT}:{NORMALIZED_PATH}"]
+    ).decode().splitlines()
+    check(resolved == [CATALOG, TREE], "CultureMech revision and paths disagree with pinned objects")
     raw = subprocess.check_output([*git, "cat-file", "blob", CATALOG])  # noqa: S603 - pinned Git blob, no shell
     check(sha(raw) == CATALOG_HASH, "Catalog changed")
     active, seen = {}, set()
@@ -80,8 +90,8 @@ def catalog(repo):
             head, path = item.split("\t", 1)
             mode, kind, oid = head.split()
             check(kind == "blob" and mode in {"100644", "100755"}, "Unexpected catalog member")
-            blobs["data/normalized_yaml/" + path] = oid
-    check(len(active) == 15915 and active.keys() == blobs.keys(), "Catalog and normalized paths differ")
+            blobs[NORMALIZED_PATH + "/" + path] = oid
+    check(len(active) == ACTIVE_COUNT and active.keys() == blobs.keys(), "Catalog and normalized paths differ")
     return git, active, blobs
 
 
@@ -111,8 +121,11 @@ def references(git, active, blobs):
             oid = blobs[name]
             proc.stdin.write(oid.encode() + b"\n")
             proc.stdin.flush()
-            got, kind, size = proc.stdout.readline().decode().split()
+            header = proc.stdout.readline().decode().split()
+            check(len(header) == 3, "Unexpected Git response")
+            got, kind, size = header
             check((got, kind) == (oid, "blob"), "Unexpected Git response")
+            check(size.isdecimal(), "Invalid Git blob size")
             data = proc.stdout.read(int(size))
             check(len(data) == int(size) and proc.stdout.read(1) == b"\n", "Truncated Git response")
             item = project(name, owner, data)
@@ -150,30 +163,44 @@ def shape(record, key):
         return "medium"
     if not record.get("recipe"):
         return "no_recipe"
-    if not any(item.get("compound") for item in record["recipe"]):
-        return "no_named_compound"
-    return "named_compound"
+    if all(is_child(item) for item in record["recipe"]):
+        return "nested_only"
+    if any(item.get("compound") for item in record["recipe"]):
+        return "named_compound"
+    return "no_named_compound"
+
+
+def is_child(item):
+    """Distinguish a solution reference from a compound or an untyped recipe item."""
+    if item.get("solution_id") is None:
+        return False
+    check(item.get("compound_id") is None and not item.get("compound"), "Ambiguous component")
+    return True
 
 
 def inventory(media, solutions):
     """Use one-based array positions for raw recipe coordinates."""
     records = {}
     embedded, nested = defaultdict(list), defaultdict(list)
+    embedded_children = set()
     for mid, medium in media.items():
         check(str(medium["medium"]["id"]) == mid, "Wrong medium ID")
         records[MEDIUM + mid] = medium
         for item in medium.get("solutions", []):
             embedded[STOCK + str(item["id"])].append((MEDIUM + mid, item))
+            for part in item.get("recipe") or []:
+                if is_child(part):
+                    embedded_children.add(STOCK + str(part["solution_id"]))
     for sid, solution in solutions.items():
         parent = STOCK + sid
         check(str(solution["id"]) == sid, "Wrong solution ID")
         records[parent] = solution
         for position, item in enumerate(solution.get("recipe") or [], 1):
-            if item.get("solution_id") is not None:
-                check(item.get("compound_id") is None, "Ambiguous component")
+            if is_child(item):
                 nested[STOCK + str(item["solution_id"])].append(
                     dict(parent=parent, coordinate=f"{parent}#recipe/{position}", item=item)
                 )
+    check(embedded_children <= nested.keys(), "Embedded child missing from standalone recipe references")
     return records, embedded, nested
 
 
@@ -189,7 +216,14 @@ def gaps(native, refs, api=None, pilot=False):
         linked = []
         for item in nested.get(key, []):
             parent = item["parent"]
-            linked.append(dict(**item, parent_ids=refs.get(parent, []), parent_sha256=sha(encode(records[parent]))))
+            raw_parent = encode(records[parent])
+            edge = dict(**item, parent_ids=refs.get(parent, []), parent_sha256=sha(raw_parent))
+            if api is not None:
+                older = api[0].get(parent)
+                old_parent = encode(older) if older is not None else None
+                edge["parent_cm_sha256"] = sha(old_parent) if old_parent is not None else None
+                edge["parent_same_payload"] = old_parent == raw_parent if old_parent is not None else None
+            linked.append(edge)
         result = dict(
             source=key,
             definition=shape(source, key),
@@ -212,25 +246,58 @@ def gaps(native, refs, api=None, pilot=False):
         yield result
 
 
+def summarize(rows, compared):
+    """Report aggregate gap evidence without exposing recipe contents."""
+    stocks = [r for r in rows if r["source"].startswith(STOCK)]
+    totals, occurrences = Counter(), Counter()
+    for row in stocks:
+        totals[row["definition"]] += 1
+        occurrences[row["definition"]] += len(row["nested"])
+    result = dict(
+        solution_shapes=dict(totals),
+        nested_positions=dict(occurrences),
+        referenced_children=sum(bool(row["nested"]) for row in stocks),
+    )
+    if compared:
+        result["different_standalone_solutions"] = sum(row["same_payload"] is False for row in stocks)
+        media = (row for row in rows if row["source"].startswith(MEDIUM))
+        result["identical_media"] = sum(row["same_payload"] is True for row in media)
+    return result
+
+
 def run(args):
     """Plan without writing, or emit one complete report to a new file."""
+    check(not args.pilot or args.output is not None, "--pilot requires --output")
+    if args.output is not None:
+        check(args.output.parent.is_dir(), "Output directory missing")
+        check(not args.output.exists() and not args.output.is_symlink(), "Use a new output")
     native = inventory(*captures(args.generation, RAW))
     api = index_api(*captures(args.capture, API)) if args.capture else None
     inputs = catalog(args.culturemech)
-    report = dict(catalog=CATALOG_HASH, tree=TREE, kgm=RAW, cm=API if api else None, assignment_authorized=False)
+    report = dict(
+        culturemech_commit=COMMIT,
+        catalog_path=CATALOG_PATH,
+        catalog_oid=CATALOG,
+        catalog=CATALOG_HASH,
+        normalized_path=NORMALIZED_PATH,
+        tree=TREE,
+        kgm=RAW,
+        cm=API if api else None,
+        assignment_authorized=False,
+    )
     if not args.output:
         return dict(**report, mode="plan", catalog_records=len(inputs[1]))
-    check(not args.output.exists(), "Use a new output")
     refs = references(*inputs)
     rows = list(gaps(native, refs, api, args.pilot))
     counts = Counter(row["source"].split(":")[0] for row in rows)
-    expected = {"mediadive.solution": 1} if args.pilot else {"mediadive.solution": 671, "mediadive.medium": 13}
+    expected = {"mediadive.solution": 1} if args.pilot else GAP_COUNTS
     check(counts == expected, "Unexpected gap set")
-    payload = encode(dict(**report, pilot=args.pilot, linked=LINKED_HASH, rows=rows)) + b"\n"
-    with args.output.open("xb") as handle:
+    report.update(pilot=args.pilot, linked=LINKED_HASH, counts=counts, summary=summarize(rows, api is not None))
+    payload = encode(dict(**report, rows=rows)) + b"\n"
+    with open(args.output, "xb", opener=lambda path, flags: os.open(path, flags, 0o600)) as handle:
         handle.write(payload)
     check(args.output.read_bytes() == payload, "Report did not persist")
-    return dict(**report, pilot=args.pilot, counts=dict(counts), sha256=sha(payload))
+    return dict(**report, sha256=sha(payload))
 
 
 if __name__ == "__main__":

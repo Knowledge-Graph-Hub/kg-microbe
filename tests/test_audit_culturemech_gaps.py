@@ -17,6 +17,7 @@ def sources():
     media = {"7": {"medium": {"id": 7}, "solutions": [{"id": 7}]}}
     child = {"solution_id": 2269, "solution": "Stock", "recipe_order": 11, "amount": 3, "unit": "ml"}
     stocks = {"7": {"id": 7, "recipe": [child, {"compound": "Water"}, dict(child, amount=10)]}}
+    media["7"]["solutions"][0]["recipe"] = [dict(item) for item in stocks["7"]["recipe"]]
     return media, stocks
 
 
@@ -43,7 +44,7 @@ def test_keep_embedded_definitions_separate():
     """Do not promote a child from a second snapshot or embedded source."""
     media, stocks = sources()
     media["7"]["solutions"].append({"id": 2269, "recipe": [{"compound": "Sugar"}]})
-    api = audit.index_api({"count": 1, "data": list(media.values())}, {"count": 0, "data": []})
+    api = audit.index_api({"count": 1, "data": list(media.values())}, {"count": 1, "data": [stocks["7"]]})
     row = next(audit.gaps(audit.inventory(media, stocks), {}, api, pilot=True))
     assert row["definition"] == row["cm_capture"] == "missing"
     assert row["same_payload"] is None
@@ -154,6 +155,7 @@ def test_catalog_binds_revision_paths_and_active_set(tmp_path, monkeypatch):
     prefix = ["git", "--no-replace-objects", "-C", str(tmp_path)]
 
     def respond(command):
+        """Return the simulated Git response for each expected catalog command."""
         assert command[:4] == prefix
         if command[4] == "rev-parse":
             assert command[5:] == [
@@ -220,15 +222,41 @@ def test_strict_nested_shape_and_embedded_coverage():
     assert audit.shape({"recipe": [{"solution_id": 1}]}, parent) == "nested_only"
     for entry in [{"compound_id": 1}, {"condition": "sample"}]:
         assert audit.shape({"recipe": [{"solution_id": 1}, entry]}, parent) == "no_named_compound"
-    embedded = {"solution_id": 2269}
-    media["7"]["solutions"][0]["recipe"] = [embedded]
     assert len(audit.inventory(media, solutions)[2][audit.PILOT]) == 2
-    embedded["solution_id"] = 9999
-    with pytest.raises(ValueError, match="Embedded child"):
+    media["7"]["solutions"][0]["recipe"][0]["solution_id"] = 9999
+    with pytest.raises(ValueError, match="Embedded recipe"):
         audit.inventory(media, solutions)
-    embedded["compound"] = "Sugar"
+
+
+def test_recipe_copies_require_same_parent_positions_and_values():
+    """A known child alone cannot prove that a copied use has a standalone counterpart."""
+    for damage in ("missing_parent", "amount", "position", "dropped_child"):
+        media, solutions = sources()
+        embedded = media["7"]["solutions"][0]
+        if damage == "missing_parent":
+            embedded["id"] = 999
+        elif damage == "amount":
+            embedded["recipe"][0]["amount"] = 2
+        elif damage == "position":
+            embedded["recipe"].reverse()
+        else:
+            embedded["recipe"].pop()
+        with pytest.raises(ValueError, match="Embedded"):
+            audit.inventory(media, solutions)
+        with pytest.raises(ValueError, match="Embedded"):
+            audit.index_api({"count": 1, "data": list(media.values())}, {"count": 1, "data": [solutions["7"]]})
+
+
+def test_mixed_role_after_compound_is_rejected_in_optional_capture():
+    """Check even a late mixed item in an otherwise unlinked historical recipe."""
+    bad = {"id": 9, "recipe": [{"compound": "Water"}, {"solution_id": 7, "compound": "Sugar"}]}
     with pytest.raises(ValueError, match="Ambiguous component"):
-        audit.inventory(media, solutions)
+        audit.shape(bad, audit.STOCK + "9")
+    with pytest.raises(ValueError, match="Ambiguous component"):
+        audit.index_api({"count": 0, "data": []}, {"count": 1, "data": [bad]})
+    packet = {"medium": {"id": 8}, "solutions": [bad]}
+    with pytest.raises(ValueError, match="Ambiguous component"):
+        audit.index_api({"count": 1, "data": [packet]}, {"count": 0, "data": []})
 
 
 def test_source_id_and_record_role():
@@ -250,6 +278,7 @@ def test_parent_capture_is_optional_and_independent():
     refs = {parent: ["CM1"]}
 
     def edge(api):
+        """Extract the pilot occurrence under the selected comparison snapshot."""
         row = next(audit.gaps(audit.inventory(media, stocks), refs, api, pilot=True))
         return row["nested"][0]
 

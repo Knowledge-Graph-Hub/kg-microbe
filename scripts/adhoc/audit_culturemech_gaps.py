@@ -139,6 +139,24 @@ def references(git, active, blobs):
     return refs
 
 
+def verify_copies(records, embedded):
+    """Count nested positions from a single parent only after checking the complete ordered recipe."""
+    for key, copies in embedded.items():
+        parent = records.get(key)
+        for _, copy in copies:
+            if parent is None:
+                # Keep standalone absence explicit for a leaf with only an embedded definition.
+                check(
+                    not any(is_child(item) for item in copy.get("recipe") or []),
+                    "Embedded child without a standalone parent",
+                )
+            else:
+                check(
+                    encode(copy.get("recipe")) == encode(parent.get("recipe")),
+                    "Embedded recipe differs from standalone parent",
+                )
+
+
 def index_api(media, solutions):
     """Keep standalone definitions separate from copies embedded in media."""
     records = {}
@@ -152,6 +170,9 @@ def index_api(media, solutions):
             if prefix == MEDIUM:
                 for child in entry.get("solutions", []):
                     embedded[STOCK + str(child["id"])].append((key, child))
+            else:
+                shape(entry, key)
+    verify_copies(records, embedded)
     return records, embedded
 
 
@@ -163,7 +184,8 @@ def shape(record, key):
         return "medium"
     if not record.get("recipe"):
         return "no_recipe"
-    if all(is_child(item) for item in record["recipe"]):
+    children = [is_child(item) for item in record["recipe"]]
+    if all(children):
         return "nested_only"
     if any(item.get("compound") for item in record["recipe"]):
         return "named_compound"
@@ -182,15 +204,11 @@ def inventory(media, solutions):
     """Use one-based array positions for raw recipe coordinates."""
     records = {}
     embedded, nested = defaultdict(list), defaultdict(list)
-    embedded_children = set()
     for mid, medium in media.items():
         check(str(medium["medium"]["id"]) == mid, "Wrong medium ID")
         records[MEDIUM + mid] = medium
         for item in medium.get("solutions", []):
             embedded[STOCK + str(item["id"])].append((MEDIUM + mid, item))
-            for part in item.get("recipe") or []:
-                if is_child(part):
-                    embedded_children.add(STOCK + str(part["solution_id"]))
     for sid, solution in solutions.items():
         parent = STOCK + sid
         check(str(solution["id"]) == sid, "Wrong solution ID")
@@ -200,7 +218,7 @@ def inventory(media, solutions):
                 nested[STOCK + str(item["solution_id"])].append(
                     dict(parent=parent, coordinate=f"{parent}#recipe/{position}", item=item)
                 )
-    check(embedded_children <= nested.keys(), "Embedded child missing from standalone recipe references")
+    verify_copies(records, embedded)
     return records, embedded, nested
 
 

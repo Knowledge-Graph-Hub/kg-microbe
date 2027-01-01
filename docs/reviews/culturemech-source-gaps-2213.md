@@ -37,7 +37,9 @@ shasum -a 256 "$REPORTS/cm-gaps.json"
 
 The catalog has 15,915 active records. Only `media_term.term.id` for a medium and `term.id` for a solution count as direct links. The audit includes `kg_microbe_match` in the projection digest only. It never assigns a source link from that field.
 
-The receipt and saved report include counts of gaps and a breakdown by recipe shape. The `nested_positions` counts refer to incoming uses of each child, grouped by the child's own recipe shape. The 256 positions refer to 182 distinct children. They use one-based array positions in standalone solution recipes. The audit checks every embedded child ID against those standalone references and stops if the embedded recipes introduce another child ID. It counts a copied recipe only once. Each position retains the original amount, unit and other supplied fields.
+The receipt and saved report include counts of gaps and a breakdown by recipe shape. The `nested_positions` counts refer to incoming uses of each child, grouped by the child's own recipe shape. The 256 positions refer to 182 distinct children. They use one-based array positions in standalone solution recipes. Each position retains the original amount, unit and other supplied fields.
+
+Within each input snapshot, the audit compares each embedded recipe to the full ordered recipe of the same standalone parent. It stops if they differ or if an embedded recipe contains a child without a standalone parent. This lets the audit count each standalone position once. An embedded leaf with no standalone definition remains separate evidence. The audit rejects mixed compound and solution references anywhere in either snapshot.
 
 Embedded copies and standalone records have separate digests. With the optional capture, `parent_cm_sha256` and `parent_same_payload` compare the standalone parent even when it has a direct catalog link. Null values mean the earlier standalone parent was absent. Omitted fields mean the comparison was skipped. Equality compares sorted, compact JSON including metadata and array order. Differences alone cannot establish different formulations.
 

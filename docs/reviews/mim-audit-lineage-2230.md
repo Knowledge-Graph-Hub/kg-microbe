@@ -26,17 +26,20 @@ fixed and ran the original producer with `--format tsv`.
 
 | Replay input | Git object |
 |---|---|
-| Builder revision | `ab31b0175ee8c56f045ae2371608659f1a215a56` |
-| Builder blob | `79d400df3bd6a16f0aec429aed60e1d90d9736da` |
-| Normalizer blob | `97fc72d50f54bea16be71d52c336d3ba6a603a70` |
-| MIM ingredients tree | `538c5fe7d4059db6df5108b04fbc1b3576ec0ff1` |
+| culturebotai-claw revision | `ab31b0175ee8c56f045ae2371608659f1a215a56` |
+| Producer `scripts/build_unified_ingredient_mapping.py` | `79d400df3bd6a16f0aec429aed60e1d90d9736da` |
+| Producer `plugins/ingredient_name_normalizer.py` | `97fc72d50f54bea16be71d52c336d3ba6a603a70` |
+| MIM `data/ingredients` tree | `538c5fe7d4059db6df5108b04fbc1b3576ec0ff1` |
 | September CultureMech | `ca1406d9fa8752c66dfad50dc5f70459d3e235b7` |
-| December CultureMech | `5430a6f98c45d75cc277b24e85f0d3632e334b97` |
 
 The replay, published TSV and vendored TSV were byte-identical, with
 SHA-256 `832dcda804efb66c0a4224b3c359091760e1c0df3f00a0582c33f0b3f538372f`.
-The diagnostic below checks the publication and the pinned objects.
-It does not run the historical producer. The table's old `mim_id` field
+The gap report used December CultureMech
+`5430a6f98c45d75cc277b24e85f0d3632e334b97` for comparison.
+The diagnostic checks the published TSV, both catalog revisions and the
+path, object ID and type of the producer files and historical trees.
+It does not execute the producer or verify every historical tree member.
+The table's old `mim_id` field
 predates permanent registry IDs.
 
 ## Verify the comparison
@@ -44,8 +47,9 @@ predates permanent registry IDs.
 Use the retained complete receipts and snapshots. Some native receipts
 contain local paths and are kept outside Git. The verifier pins exact
 receipt bytes and reads inputs only from the supplied locations. Run from
-the repository root with both CultureMech revisions and the MIM export
-available in local Git object databases.
+the repository root with both CultureMech revisions, the MIM export and
+the historical culturebotai-claw revision available in local Git object
+databases.
 
 ```sh
 poetry run python -m scripts.adhoc.verify_mim_audit_lineage \
@@ -54,7 +58,8 @@ poetry run python -m scripts.adhoc.verify_mim_audit_lineage \
   --transformed "$FINALIZED_MEDIADIVE_DIRECTORY" \
   --generation "$KGM_MEDIADIVE_DIRECTORY" --capture "$CM_API_DIRECTORY" \
   --table mappings/culturebotai_reviewed_ingredients.tsv \
-  --mim "$MIM_REPOSITORY" --culturemech "$CM_REPOSITORY"
+  --producer "$CLAW_REPOSITORY" --mim "$MIM_REPOSITORY" \
+  --culturemech "$CM_REPOSITORY"
 ```
 
 Exit 1 with `blocked_catalog_mismatch` is the expected historical result.

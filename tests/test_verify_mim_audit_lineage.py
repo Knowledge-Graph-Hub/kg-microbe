@@ -1,6 +1,7 @@
 """Exercise the frozen #2230 diagnostic offline, 2027-01-02."""
 
 import json
+import subprocess
 import sys
 
 import pytest
@@ -24,7 +25,17 @@ def evidence(tmp_path, monkeypatch):
 
     def objects(repo, *args):
         """Stand in for the exact object reads, including the recorded producer."""
+        if args[:2] == ("cat-file", "-t"):
+            return {
+                audit.NORMALIZER: b"blob",
+                audit.BUILDER: b"blob",
+                audit.MATERIALS: b"tree",
+                audit.OLD_TREE: b"tree",
+            }[args[2]]
         return {
+            ("rev-parse", audit.PRODUCER + ":scripts/build_unified_ingredient_mapping.py"): audit.BUILDER.encode(),
+            ("rev-parse", audit.PRODUCER + ":plugins/ingredient_name_normalizer.py"): audit.NORMALIZER.encode(),
+            ("rev-parse", audit.EXPORT + ":data/ingredients"): audit.MATERIALS.encode(),
             ("cat-file", "blob", audit.EXPORT + ":UNIFIED_INGREDIENT_MAPPING.tsv"): table,
             ("cat-file", "commit", audit.EXPORT): b"ab31b0175e ca1406d9fa",
             ("cat-file", "blob", audit.HISTORICAL + ":" + audit.gaps.CATALOG_PATH): b"historical",
@@ -78,7 +89,7 @@ def evidence(tmp_path, monkeypatch):
     receipt = dict(**metadata, sha256=put("gaps", dict(**metadata, rows=[])))
     pin("GAPS", put("receipt", receipt))
     args = ["diagnostic"]
-    for flag in ("mim", "culturemech", "legacy", "transformed", "generation", "capture"):
+    for flag in ("mim", "producer", "culturemech", "legacy", "transformed", "generation", "capture"):
         args.extend(["--" + flag, str(tmp_path)])
     for name in ("receipt", "source", "gaps", "table"):
         args.extend(["--" + name, str(tmp_path / name)])
@@ -155,4 +166,66 @@ def test_mixed_reports(evidence, where, monkeypatch, capsys):
         monkeypatch.setattr(audit, "SOURCE", put("source", source))
     with pytest.raises(SystemExit) as exc:
         audit.main()
+    streams = capsys.readouterr()
+    expected = {"catalog": "Unexpected gap catalog", "edge": "Unrelated edge generation"}.get(
+        where, "Transform input mismatch"
+    )
+    assert exc.value.code == 2 and not streams.out and expected in streams.err
+
+
+def test_git_object_binding(tmp_path, monkeypatch):
+    """Exercise the actual reader in a disposable offline object database."""
+    for name in (
+        "GIT_DIR",
+        "GIT_INDEX_FILE",
+        "GIT_WORK_TREE",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    audit.git(tmp_path, "init", "--quiet", "--template=")
+    (tmp_path / "sample").write_bytes(b"fixture")
+    audit.git(tmp_path, "add", "--", "sample")
+    tree = audit.git(tmp_path, "write-tree").decode().strip()
+    blob = audit.git(tmp_path, "hash-object", "sample").decode().strip()
+    audit.require_object(tmp_path, tree, "sample", blob, "blob")
+    with pytest.raises(ValueError, match="Unexpected object"):
+        audit.require_object(tmp_path, tree, "sample", tree, "blob")
+    with pytest.raises(ValueError, match="Unexpected type"):
+        audit.require_object(tmp_path, tree, "sample", blob, "tree")
+    (tmp_path / ".git" / "objects" / blob[:2] / blob[2:]).unlink()
+    with pytest.raises(subprocess.CalledProcessError):
+        audit.require_object(tmp_path, tree, "sample", blob, "blob")
+
+
+@pytest.mark.parametrize("missing", [audit.NORMALIZER, audit.BUILDER, audit.MATERIALS, audit.OLD_TREE])
+def test_missing_object(evidence, monkeypatch, capsys, missing):
+    """A tree entry alone cannot prove that its target is present."""
+    original = audit.git
+
+    def absent(repo, *args):
+        """Simulate a missing target in a partial checkout."""
+        if args == ("cat-file", "-t", missing):
+            raise subprocess.CalledProcessError(128, "git")
+        return original(repo, *args)
+
+    monkeypatch.setattr(audit, "git", absent)
+    with pytest.raises(SystemExit) as exc:
+        audit.main()
     assert exc.value.code == 2 and not capsys.readouterr().out
+
+
+def test_same_catalog_requires_new_evidence(evidence, monkeypatch, capsys):
+    """Do not report a verified mismatch if the same catalog is selected."""
+    folder, put = evidence
+    monkeypatch.setattr(audit.gaps, "COMMIT", audit.HISTORICAL)
+    monkeypatch.setattr(audit.gaps, "CATALOG_HASH", audit.OLD_CATALOG)
+    monkeypatch.setattr(audit.gaps, "TREE", audit.OLD_TREE)
+    metadata = dict(culturemech_commit=audit.HISTORICAL, catalog=audit.OLD_CATALOG, tree=audit.OLD_TREE)
+    gap = dict(json.loads((folder / "gaps").read_bytes()), **metadata)
+    receipt = dict(json.loads((folder / "receipt").read_bytes()), **metadata, sha256=put("gaps", gap))
+    monkeypatch.setattr(audit, "GAPS", put("receipt", receipt))
+    with pytest.raises(SystemExit) as exc:
+        audit.main()
+    streams = capsys.readouterr()
+    assert exc.value.code == 2 and not streams.out and "Reassess catalog evidence" in streams.err

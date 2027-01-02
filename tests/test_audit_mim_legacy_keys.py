@@ -3,6 +3,9 @@
 import csv
 import hashlib
 import json
+import os
+import stat
+import sys
 
 import pytest
 
@@ -132,6 +135,115 @@ def test_replay_and_private_canary(inputs, tmp_path):
         audit.audit(inputs, pilot="kgmicrobe.compound:absent")
 
 
+def test_pilot_checks_unselected_candidates(inputs, tmp_path):
+    """The pilot restricts output only, even for queued keys with no lookup."""
+    _input(
+        tmp_path,
+        "prior_build",
+        [
+            dict(
+                legacy_key=PRODUCT,
+                direct_evidence="no_current_trial_object",
+                next_review="manual_identity",
+                candidate_mim_id="bad",
+            )
+        ],
+    )
+    with pytest.raises(ValueError, match="earlier-only"):
+        audit.audit(inputs, pilot=BUFFER)
+    _input(
+        tmp_path, "prior_build", [dict(legacy_key=BUFFER, candidate_mim_id=OWNER, next_review="resolve_per_occurrence")]
+    )
+    row = dict(key=PRODUCT, trial_id=OWNER, lookup="missing")
+    _input(tmp_path, "lookup", [dict(key=BUFFER, trial_id=OWNER, lookup="shared", problem="AMBIGUOUS_ALIAS"), row, row])
+    with pytest.raises(ValueError, match="Duplicate"):
+        audit.audit(inputs, pilot=BUFFER)
+
+
+def test_cli_private_receipt(inputs, tmp_path, monkeypatch, capsys):
+    """Under a normal umask even detached files stay private and stdout includes the output hashes."""
+    original = audit.audit
+    monkeypatch.setattr(audit, "audit", lambda paths, pilot: original(inputs, pilot=pilot))
+    argv = ["audit", "--lookup", "a", "--prior-build", "b", "--source", "c", "--mediadive", "d", "--pilot", BUFFER]
+    monkeypatch.setattr(sys, "argv", argv)
+    audit.main()
+    assert "output_sha256" not in json.loads(capsys.readouterr().out)
+    out = tmp_path / "new" / "private"
+    monkeypatch.setattr(sys, "argv", [*argv, "--output", str(out)])
+    previous = os.umask(0o022)
+    try:
+        audit.main()
+    finally:
+        os.umask(previous)
+    for folder in (out.parent, out):
+        assert stat.S_IMODE(folder.stat().st_mode) == 0o700
+    for name in ("keys.tsv", "observations.jsonl", "summary.json"):
+        assert stat.S_IMODE((out / name).stat().st_mode) == 0o600
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt == json.loads((out / "summary.json").read_text())
+    assert receipt["cross_audit_lineage_verified"] is False
+    assert set(receipt["output_sha256"]) == {"keys.tsv", "observations.jsonl"}
+
+
+def test_historical_review_roles_are_distinct(inputs, tmp_path):
+    """A target-only reference must not count as a legacy node ID."""
+    _input(
+        tmp_path,
+        "historical_review",
+        [
+            dict(kg_microbe_node_id=BUFFER, mim_id=BUFFER, culturemech_term_id=SECOND),
+            dict(kg_microbe_node_id="CHEBI:1", mim_id=SECOND),
+        ],
+    )
+    out = tmp_path / "roles"
+    audit.write_audit(out, audit.audit(inputs))
+    with (out / "keys.tsv").open() as stream:
+        rows = {r["key"]: r for r in csv.DictReader(stream, delimiter="\t")}
+    for key, expected in [(BUFFER, ["1", "1", "1", "0"]), (SECOND, ["2", "0", "1", "1"])]:
+        assert [
+            rows[key][column]
+            for column in (
+                "historical_review_rows",
+                "historical_kg_microbe_node_id_rows",
+                "historical_mim_id_rows",
+                "historical_culturemech_term_id_rows",
+            )
+        ] == expected
+
+
+def test_raw_input_digest_and_lines(inputs, tmp_path):
+    """A BOM and a quoted multiline field must retain both digest and physical line numbers."""
+    path = _input(tmp_path, "historical_review", [dict(kg_microbe_node_id=BUFFER, ingredient_name="a\nb")])
+    data = b"\xef\xbb\xbf" + path.read_bytes().replace(b"\n", b"\r\n")
+    path.write_bytes(data)
+    summary, _, observations = audit.audit(inputs, pilot=BUFFER)
+    assert summary["input_sha256"]["historical_review"] == hashlib.sha256(data).hexdigest()
+    (row,) = [item for item in observations[BUFFER] if item["source"] == "historical_review"]
+    assert row["details"]["ingredient_name"] == "a\r\nb"
+    assert row["line_end"] == 3
+
+
+def test_temporary_replacement_during_parse(inputs, monkeypatch):
+    """Reinstating the initial bytes after parsing must not mask a different observation."""
+    original = audit._rows
+
+    def substituted(source, path, *args):
+        """Change just the input consumed by the CSV parser."""
+        if source != "mediadive":
+            yield from original(source, path, *args)
+            return
+        saved = path.read_bytes()
+        try:
+            path.write_bytes(saved.replace(b"position:1", b"position:99"))
+            yield from original(source, path, *args)
+        finally:
+            path.write_bytes(saved)
+
+    monkeypatch.setattr(audit, "_rows", substituted)
+    with pytest.raises(ValueError, match="changed"):
+        audit.audit(inputs)
+
+
 @pytest.mark.parametrize(
     "lookup,resolved,problem",
     [
@@ -154,9 +266,9 @@ def test_source_drift_and_conflicting_claims(inputs, tmp_path, monkeypatch):
     """Fail if a source changes or a trial key is called absent by the queue."""
     original = audit._rows
 
-    def changing(source, path):
+    def changing(source, path, *args):
         """Simulate an edit immediately after reading the provider inventory."""
-        yield from original(source, path)
+        yield from original(source, path, *args)
         if source == "source":
             with path.open("a") as stream:
                 stream.write("\n")

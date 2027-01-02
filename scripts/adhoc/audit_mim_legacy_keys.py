@@ -4,12 +4,17 @@ Audit literal MIM lookups against retained KG-Microbe inputs, 2026-12-29.
 For the MIM successor (#1999 upstream) and KG-Microbe #2196. Read local
 TSVs and report per-key source evidence and fingerprints in a new directory.
 No assignment, ontology traversal, approval, or change to the build selection.
+Use a fresh directory under data/validation/mim-legacy/ for private reports.
+The edge and review digests do not prove shared lineage with another audit.
+Verify the original transform and review input manifests before any join.
 """
 
 import argparse
 import csv
 import hashlib
+import io
 import json
+import os
 import re
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -74,8 +79,23 @@ def _sha(path):
     return digest.hexdigest()
 
 
-def _rows(source, path):
-    with path.open(encoding="utf-8-sig", newline="") as stream:
+class _AuditInput(io.FileIO):
+    """Hash the bytes delivered to the decoder, including any BOM and original line endings."""
+
+    def __init__(self, path):
+        super().__init__(path, "rb")
+        self.digest = hashlib.sha256()
+
+    def readinto(self, buffer):
+        """BufferedReader consumes the file through this method."""
+        size = super().readinto(buffer)
+        if size:
+            self.digest.update(memoryview(buffer)[:size])
+        return size
+
+
+def _rows(source, path, expected):
+    with _AuditInput(path) as raw, io.TextIOWrapper(io.BufferedReader(raw), encoding="utf-8-sig", newline="") as stream:
         options = {"quoting": csv.QUOTE_NONE} if source == "mediadive" else {}
         reader = csv.DictReader(stream, delimiter="\t", strict=True, **options)
         header = reader.fieldnames or []
@@ -86,6 +106,8 @@ def _rows(source, path):
             if None in row or None in row.values():
                 raise ValueError(f"Malformed {source} line {reader.line_num}")
             yield reader.line_num, row
+        if raw.digest.hexdigest() != expected:
+            raise ValueError(f"Inputs changed during audit: {source}")
 
 
 def _lookup(key, observations):
@@ -158,7 +180,7 @@ def audit(inputs, *, pilot=None):
     scanned = Counter()
     producer_counts = Counter()
     for source, path in inputs.items():
-        for line, row in _rows(source, path):
+        for line, row in _rows(source, path, before[source]):
             scanned[source] += 1
             if source == "source":
                 producer_counts[(row["producer"], row["source_scope"])] += 1
@@ -166,7 +188,7 @@ def audit(inputs, *, pilot=None):
             if source in {"lookup", "prior_build"} and not matches:
                 raise ValueError(f"Invalid lookup key at line {line} in {source}")
             for key, columns in matches:
-                if pilot is not None and key != pilot:
+                if pilot is not None and key != pilot and source not in {"lookup", "prior_build"}:
                     continue
                 events[key].append(
                     {
@@ -176,17 +198,21 @@ def audit(inputs, *, pilot=None):
                         "details": {c: row[c] for c in ROLES[source] + DETAILS[source]},
                     }
                 )
-    if not events or set(scanned) != set(inputs):
+    if not events or set(scanned) != set(inputs) or (pilot is not None and pilot not in events):
         raise ValueError("Empty source or unmatched pilot key")
     if before != {source: _sha(path) for source, path in inputs.items()}:
         raise ValueError("Inputs changed during audit")
     states = {key: _lookup(key, rows) for key, rows in sorted(events.items())}
+    if pilot is not None:
+        states = {pilot: states[pilot]}
+        events = {pilot: events[pilot]}
     for rows in events.values():
         rows.sort(key=lambda item: (item["source"], item["line_end"]))
     return (
         {
             "pilot": pilot,
             "assignment_authorized": False,
+            "cross_audit_lineage_verified": False,
             "input_sha256": before,
             "input_rows": dict(scanned),
             "inventory": [{"producer": p, "scope": r, "rows": n} for (p, r), n in sorted(producer_counts.items())],
@@ -198,29 +224,56 @@ def audit(inputs, *, pilot=None):
     )
 
 
+def _new_report(path):
+    """Open an owner-only file exclusively, independent of the normal process umask."""
+    return open(path, "x", encoding="utf-8", newline="", opener=lambda name, flags: os.open(name, flags, 0o600))
+
+
 def write_audit(output, result):
     """Create a new private report with a final summary bound to the output tables."""
     summary, states, events = result
-    output.mkdir(mode=0o700, parents=True, exist_ok=False)
+    for parent in reversed(output.parents):
+        if not parent.exists():
+            parent.mkdir(mode=0o700)
+    output.mkdir(mode=0o700)
     queue = output / "keys.tsv"
     details = output / "observations.jsonl"
-    with queue.open("x", encoding="utf-8", newline="") as table, details.open("x", encoding="utf-8") as log:
+    historical = ROLES["historical_review"]
+    with _new_report(queue) as table, _new_report(details) as log:
         writer = csv.writer(table, delimiter="\t", lineterminator="\n")
         writer.writerow(
-            ["key", "lookup", *(name + "_rows" for name in ROLES), "direct_source_id_rows", "source_target_rows"]
+            [
+                "key",
+                "lookup",
+                *(name + "_rows" for name in ROLES),
+                "direct_source_id_rows",
+                "source_target_rows",
+                *(f"historical_{column}_rows" for column in historical),
+            ]
         )
         for key, status in states.items():
             counts = Counter(item["source"] for item in events[key])
             provider = Counter(c for event in events[key] if event["source"] == "source" for c in event["columns"])
+            roles = Counter(
+                c for event in events[key] if event["source"] == "historical_review" for c in event["columns"]
+            )
             writer.writerow(
-                [key, status, *(counts[name] for name in ROLES), provider["source_id"], provider["source_target_ids"]]
+                [
+                    key,
+                    status,
+                    *(counts[name] for name in ROLES),
+                    provider["source_id"],
+                    provider["source_target_ids"],
+                    *(roles[column] for column in historical),
+                ]
             )
             for event in events[key]:
                 log.write(json.dumps({"key": key, **event}, sort_keys=True) + "\n")
-    with (output / "summary.json").open("x", encoding="utf-8") as stream:
+    with _new_report(output / "summary.json") as stream:
         record = {**summary, "output_sha256": {p.name: _sha(p) for p in (queue, details)}}
         json.dump(record, stream, indent=2, sort_keys=True)
         stream.write("\n")
+    return record
 
 
 def main():
@@ -238,9 +291,8 @@ def main():
         historical_review=ROOT / "mappings/culturebotai_reviewed_ingredients.tsv",
     )
     result = audit(inputs, pilot=args.pilot)
-    if args.output:
-        write_audit(args.output, result)
-    print(json.dumps(result[0], sort_keys=True, indent=2))
+    receipt = write_audit(args.output, result) if args.output else result[0]
+    print(json.dumps(receipt, sort_keys=True, indent=2))
 
 
 if __name__ == "__main__":

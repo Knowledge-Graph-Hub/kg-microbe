@@ -36,6 +36,8 @@ __pypackages__/
 /data/validation-bactotraits-130/
 /data/edge-metadata-20261110/
 /data/edge-quality-20261110/
+# Private legacy-key observations and summaries
+/data/validation/mim-legacy/
 htmlcov/
 .tox/
 .nox/

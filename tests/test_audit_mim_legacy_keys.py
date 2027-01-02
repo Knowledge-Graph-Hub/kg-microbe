@@ -190,21 +190,31 @@ def test_parallel_report_parent(inputs, tmp_path, monkeypatch):
     report = audit.audit(inputs)
     common = tmp_path / "common"
     leaf = common / "first"
+    empty = common / "second"
+    raced = common / "raced"
     mkdir = audit.Path.mkdir
 
     def sibling(path, *args, **kwargs):
-        """Insert a sibling after checking for a missing parent, before the real mkdir."""
+        """Insert a sibling or a blocking file between the parent check and the real mkdir."""
         if path == common and not path.exists():
             mkdir(common, mode=0o700)
-            mkdir(common / "second", mode=0o700)
+            mkdir(empty, mode=0o700)
+        if path == raced and not path.exists():
+            raced.write_text("keep")
         return mkdir(path, *args, **kwargs)
 
     monkeypatch.setattr(audit.Path, "mkdir", sibling)
     audit.write_audit(leaf, report)
-    assert (common / "second").is_dir()
     assert (leaf / "summary.json").is_file()
-    with pytest.raises(FileExistsError):
-        audit.write_audit(leaf, report)
+    assert empty.is_dir() and not list(empty.iterdir())
+    with pytest.raises(FileExistsError) as existing:
+        audit.write_audit(empty, report)
+    assert existing.value.filename == str(empty)
+    assert not list(empty.iterdir())
+    with pytest.raises(FileExistsError) as collision:
+        audit.write_audit(raced / "child", report)
+    assert collision.value.filename == str(raced)
+    assert raced.read_text() == "keep"
     blocker = common / "file"
     blocker.write_text("retain")
     with pytest.raises((NotADirectoryError, FileExistsError)):

@@ -234,7 +234,7 @@ def write_audit(output, result):
     summary, states, events = result
     for parent in reversed(output.parents):
         if not parent.exists():
-            parent.mkdir(mode=0o700)
+            parent.mkdir(mode=0o700, exist_ok=True)
     output.mkdir(mode=0o700)
     queue = output / "keys.tsv"
     details = output / "observations.jsonl"

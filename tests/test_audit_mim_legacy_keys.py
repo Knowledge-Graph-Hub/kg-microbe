@@ -185,6 +185,33 @@ def test_cli_private_receipt(inputs, tmp_path, monkeypatch, capsys):
     assert set(receipt["output_sha256"]) == {"keys.tsv", "observations.jsonl"}
 
 
+def test_parallel_report_parent(inputs, tmp_path, monkeypatch):
+    """A sibling can create the intermediate directory without acquiring our leaf."""
+    report = audit.audit(inputs)
+    common = tmp_path / "common"
+    leaf = common / "first"
+    mkdir = audit.Path.mkdir
+
+    def sibling(path, *args, **kwargs):
+        """Insert a sibling after checking for a missing parent, before the real mkdir."""
+        if path == common and not path.exists():
+            mkdir(common, mode=0o700)
+            mkdir(common / "second", mode=0o700)
+        return mkdir(path, *args, **kwargs)
+
+    monkeypatch.setattr(audit.Path, "mkdir", sibling)
+    audit.write_audit(leaf, report)
+    assert (common / "second").is_dir()
+    assert (leaf / "summary.json").is_file()
+    with pytest.raises(FileExistsError):
+        audit.write_audit(leaf, report)
+    blocker = common / "file"
+    blocker.write_text("retain")
+    with pytest.raises((NotADirectoryError, FileExistsError)):
+        audit.write_audit(blocker / "child", report)
+    assert blocker.read_text() == "retain"
+
+
 def test_historical_review_roles_are_distinct(inputs, tmp_path):
     """A target-only reference must not count as a legacy node ID."""
     _input(

@@ -43,6 +43,10 @@ Within each input snapshot, the audit compares each embedded recipe to the full 
 
 Embedded copies and standalone records have separate digests. With the optional capture, `parent_cm_sha256` and `parent_same_payload` compare the standalone parent even when it has a direct catalog link. Null values mean the earlier standalone parent was absent. Omitted fields mean the comparison was skipped. Equality compares sorted, compact JSON including metadata and array order. Differences alone cannot establish different formulations.
 
+Each embedded use retains the full original solution entry in `item`, including usage quantities and any leaf recipe. Its coordinate ends in `#solutions/<position>` with a one-based position inside that medium. For the solution gaps, the KG-Microbe source has 748 such positions and the optional capture has 698. These are separate observations in each snapshot. Among the 256 nested recipe positions, comparison of the standalone parent gives 217 identical payloads, six different payloads and 33 missing earlier parents. A repeated parent counts at every position.
+
+The receipt reports `cross_audit_lineage_verified` as false. A matching identifier in the legacy audit cannot establish a shared generation. Before combining evidence, verify the transform manifest connecting its KGX edges to these raw hashes and the review manifest connecting the historical table to this catalog revision. See [#2230](https://github.com/Knowledge-Graph-Hub/kg-microbe/issues/2230).
+
 | KG-Microbe solution evidence | IDs without a direct link | Nested occurrences |
 |---|---:|---:|
 | No recipe array or empty recipe | 272 | 78 |

@@ -52,6 +52,27 @@ def test_keep_embedded_definitions_separate():
     assert row["kgm_embedded"][0]["medium_ids"] == []
 
 
+def test_embedded_positions_and_comparisons():
+    """Retain duplicate leaf uses with each original amount, separately per snapshot."""
+    media, stocks = sources()
+    leaves = [dict(id=2269, volume=v, unit="ml", recipe=[{"compound": "Sugar"}]) for v in (2, 7)]
+    media["7"]["solutions"].extend(leaves)
+    native = audit.inventory(media, stocks)
+    api = audit.index_api({"count": 1, "data": [media["7"]]}, {"count": 1, "data": [stocks["7"]]})
+    row = next(audit.gaps(native, {}, api, pilot=True))
+    for key in ("kgm_embedded", "cm_embedded"):
+        assert [r["coordinate"] for r in row[key]] == [audit.MEDIUM + "7#solutions/2", audit.MEDIUM + "7#solutions/3"]
+        assert [r["item"] for r in row[key]] == leaves
+        assert all(audit.sha(audit.encode(r["item"])) == r["sha256"] for r in row[key])
+    plain = audit.summarize(list(audit.gaps(native, {}, pilot=True)), False)
+    assert plain["kgm_embedded_positions"] == 2
+    assert "cm_embedded_positions" not in plain and "nested_parent_comparison" not in plain
+    changed = next(audit.gaps(native, {}, ({audit.STOCK + "7": {"id": 7}}, {}), pilot=True))
+    absent = next(audit.gaps(native, {}, ({}, {}), pilot=True))
+    assert audit.summarize([changed], True)["nested_parent_comparison"]["different"] == 2
+    assert audit.summarize([absent], True)["nested_parent_comparison"]["missing"] == 2
+
+
 def test_payload_comparison_preserves_quantity():
     """A shared ID or matching ingredient list alone does not imply an identical record."""
     media, stocks = sources()
@@ -308,6 +329,7 @@ def test_plan_capture_full_output_and_preflight(tmp_path, monkeypatch):
     monkeypatch.setattr(audit, "references", lambda *a: {})
     plan = audit.run(args)
     assert plan["mode"] == "plan" and plan["catalog_records"] == 1
+    assert plan["cross_audit_lineage_verified"] is False
     assert plan["culturemech_commit"] == audit.COMMIT and plan["catalog_oid"] == audit.CATALOG
     args.output = tmp_path / "report"
     with pytest.raises(ValueError, match="gap set"):
@@ -319,6 +341,9 @@ def test_plan_capture_full_output_and_preflight(tmp_path, monkeypatch):
         "solution_shapes": {"missing": 1, "named_compound": 1},
         "nested_positions": {"missing": 2, "named_compound": 0},
         "referenced_children": 1,
+        "kgm_embedded_positions": 1,
+        "cm_embedded_positions": 1,
+        "nested_parent_comparison": {"equal": 2, "different": 0, "missing": 0},
         "different_standalone_solutions": 0,
         "identical_media": 1,
     }

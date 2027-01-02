@@ -69,9 +69,13 @@ def captures(folder, manifest):
 def catalog(repo):
     """Check active catalog membership against the pinned normalized Git tree."""
     git = ["git", "--no-replace-objects", "-C", str(repo)]
-    resolved = subprocess.check_output(  # noqa: S603 - fixed revision and paths
-        [*git, "rev-parse", f"{COMMIT}:{CATALOG_PATH}", f"{COMMIT}:{NORMALIZED_PATH}"]
-    ).decode().splitlines()
+    resolved = (
+        subprocess.check_output(  # noqa: S603 - fixed revision and paths
+            [*git, "rev-parse", f"{COMMIT}:{CATALOG_PATH}", f"{COMMIT}:{NORMALIZED_PATH}"]
+        )
+        .decode()
+        .splitlines()
+    )
     check(resolved == [CATALOG, TREE], "CultureMech revision and paths disagree with pinned objects")
     raw = subprocess.check_output([*git, "cat-file", "blob", CATALOG])  # noqa: S603 - pinned Git blob, no shell
     check(sha(raw) == CATALOG_HASH, "Catalog changed")
@@ -143,7 +147,7 @@ def verify_copies(records, embedded):
     """Count nested positions from a single parent only after checking the complete ordered recipe."""
     for key, copies in embedded.items():
         parent = records.get(key)
-        for _, copy in copies:
+        for _, _, copy in copies:
             if parent is None:
                 # Keep standalone absence explicit for a leaf with only an embedded definition.
                 check(
@@ -168,8 +172,8 @@ def index_api(media, solutions):
             check(key not in records, "Duplicate API key")
             records[key] = entry
             if prefix == MEDIUM:
-                for child in entry.get("solutions", []):
-                    embedded[STOCK + str(child["id"])].append((key, child))
+                for position, child in enumerate(entry.get("solutions", []), 1):
+                    embedded[STOCK + str(child["id"])].append((key, position, child))
             else:
                 shape(entry, key)
     verify_copies(records, embedded)
@@ -207,8 +211,8 @@ def inventory(media, solutions):
     for mid, medium in media.items():
         check(str(medium["medium"]["id"]) == mid, "Wrong medium ID")
         records[MEDIUM + mid] = medium
-        for item in medium.get("solutions", []):
-            embedded[STOCK + str(item["id"])].append((MEDIUM + mid, item))
+        for position, item in enumerate(medium.get("solutions", []), 1):
+            embedded[STOCK + str(item["id"])].append((MEDIUM + mid, position, item))
     for sid, solution in solutions.items():
         parent = STOCK + sid
         check(str(solution["id"]) == sid, "Wrong solution ID")
@@ -253,8 +257,15 @@ def gaps(native, refs, api=None, pilot=False):
             if copies is None:
                 continue
             result[label + "_embedded"] = [
-                dict(medium=mid, medium_ids=refs.get(mid, []), shape=shape(row, key), sha256=sha(encode(row)))
-                for mid, row in copies.get(key, [])
+                dict(
+                    medium=mid,
+                    medium_ids=refs.get(mid, []),
+                    shape=shape(row, key),
+                    sha256=sha(encode(row)),
+                    coordinate=f"{mid}#solutions/{position}",
+                    item=row,
+                )
+                for mid, position, row in copies.get(key, [])
             ]
         if api is not None:
             other = api[0].get(key)
@@ -275,8 +286,12 @@ def summarize(rows, compared):
         solution_shapes=dict(totals),
         nested_positions=dict(occurrences),
         referenced_children=sum(bool(row["nested"]) for row in stocks),
+        kgm_embedded_positions=sum(len(row["kgm_embedded"]) for row in stocks),
     )
     if compared:
+        result["cm_embedded_positions"] = sum(len(row["cm_embedded"]) for row in stocks)
+        parents = Counter(edge["parent_same_payload"] for row in stocks for edge in row["nested"])
+        result["nested_parent_comparison"] = dict(equal=parents[True], different=parents[False], missing=parents[None])
         result["different_standalone_solutions"] = sum(row["same_payload"] is False for row in stocks)
         media = (row for row in rows if row["source"].startswith(MEDIUM))
         result["identical_media"] = sum(row["same_payload"] is True for row in media)
@@ -302,6 +317,7 @@ def run(args):
         kgm=RAW,
         cm=API if api else None,
         assignment_authorized=False,
+        cross_audit_lineage_verified=False,
     )
     if not args.output:
         return dict(**report, mode="plan", catalog_records=len(inputs[1]))
